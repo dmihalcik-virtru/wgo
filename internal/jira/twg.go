@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/virtru/wgo/internal/config"
 )
@@ -41,7 +42,19 @@ type envelope struct {
 		Kind    string `json:"kind"`
 		Message string `json:"message"`
 	} `json:"error"`
+	Meta struct {
+		Partial bool `json:"partial"`
+	} `json:"meta"`
 }
+
+// exitPartial is twg's exit status for a successful but partial read, such
+// as a bulk-get where some keys were not returned. The envelope still holds
+// the found items and per-item errors for the rest.
+const exitPartial = 3
+
+// maxErrOutput caps how much of twg's raw output an error carries; a failed
+// --full bulk-get can print megabytes of JSON.
+const maxErrOutput = 500
 
 // runContext is the single subprocess boundary for Jira operations. Every
 // call uses agent defaults and asks for an unabridged v2 JSON envelope.
@@ -81,7 +94,7 @@ func runContext(ctx context.Context, args ...string) (json.RawMessage, error) {
 			}
 			return nil, fmt.Errorf("twg %s: %s", strings.Join(args, " "), msg)
 		}
-		if runErr == nil {
+		if runErr == nil || isPartial(runErr, env) {
 			if env.APIVersion != "v2" {
 				return nil, fmt.Errorf("twg %s: unsupported API version %q", strings.Join(args, " "), env.APIVersion)
 			}
@@ -96,10 +109,28 @@ func runContext(ctx context.Context, args ...string) (json.RawMessage, error) {
 		message = strings.TrimSpace(stdout.String())
 	}
 	if IsAuthError(message) {
-		return nil, fmt.Errorf("%w: %s", ErrNotLoggedIn, message)
+		return nil, fmt.Errorf("%w: %s", ErrNotLoggedIn, truncate(message, maxErrOutput))
 	}
 	if runErr != nil {
-		return nil, fmt.Errorf("twg %s: %w: %s", strings.Join(args, " "), runErr, message)
+		return nil, fmt.Errorf("twg %s: %w: %s", strings.Join(args, " "), runErr, truncate(message, maxErrOutput))
 	}
 	return nil, fmt.Errorf("twg %s: invalid JSON envelope: %w", strings.Join(args, " "), parseErr)
+}
+
+// isPartial reports whether twg exited with its partial-result status while
+// still returning a well-formed envelope marked partial.
+func isPartial(runErr error, env envelope) bool {
+	var exitErr *exec.ExitError
+	return errors.As(runErr, &exitErr) && exitErr.ExitCode() == exitPartial && env.Meta.Partial
+}
+
+// truncate shortens s to at most n bytes, noting how much was dropped.
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return fmt.Sprintf("%s… (%d more bytes)", s[:n], len(s)-n)
 }

@@ -124,3 +124,27 @@ func TestTwgRejectsMalformedEnvelope(t *testing.T) {
 	_, err = GetIssueJSONContext(context.Background(), "TEAM-1", "summary")
 	require.ErrorContains(t, err, "invalid JSON envelope")
 }
+
+// twg exits 3 when a bulk read is partial: the envelope is a valid v2
+// response whose missing items carry per-item errors. The found items must
+// survive, not fail the whole batch.
+func TestBulkGetIssuesPartialExitKeepsFoundItems(t *testing.T) {
+	out := `{"apiVersion":"v2","data":{"items":[{"input":"TEAM-1","ok":true,"data":{"key":"TEAM-1"}},{"input":"TEAM-2","ok":false,"error":{"message":"Issue was not returned by Jira bulkfetch"}}]},"meta":{"partial":true}}`
+	withFakeTwg(t, `echo '`+out+`'; exit 3`)
+	items, err := BulkGetIssuesJSONContext(context.Background(), []string{"TEAM-1", "TEAM-2"}, "*all")
+	require.NoError(t, err)
+	require.Len(t, items, 2)
+	assert.NoError(t, items[0].Err)
+	assert.JSONEq(t, `{"key":"TEAM-1"}`, string(items[0].Data))
+	assert.ErrorContains(t, items[1].Err, "Issue was not returned")
+}
+
+// A failing twg's raw output can be megabytes of JSON; the error must not
+// carry all of it.
+func TestTwgFailureMessageIsTruncated(t *testing.T) {
+	withFakeTwg(t, `head -c 20000 /dev/zero | tr '\0' 'x'; exit 2`)
+	_, err := GetIssueJSONContext(context.Background(), "TEAM-1", "summary")
+	require.Error(t, err)
+	assert.Less(t, len(err.Error()), 1200)
+	assert.Contains(t, err.Error(), "exit status 2")
+}
