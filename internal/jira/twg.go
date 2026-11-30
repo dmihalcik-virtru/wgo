@@ -94,7 +94,7 @@ func runContext(ctx context.Context, args ...string) (json.RawMessage, error) {
 			}
 			return nil, fmt.Errorf("twg %s: %s", strings.Join(args, " "), msg)
 		}
-		if runErr == nil || isPartial(runErr, env) {
+		if runErr == nil || isPartialBulkGet(runErr, env, args) {
 			if env.APIVersion != "v2" {
 				return nil, fmt.Errorf("twg %s: unsupported API version %q", strings.Join(args, " "), env.APIVersion)
 			}
@@ -117,11 +117,58 @@ func runContext(ctx context.Context, args ...string) (json.RawMessage, error) {
 	return nil, fmt.Errorf("twg %s: invalid JSON envelope: %w", strings.Join(args, " "), parseErr)
 }
 
-// isPartial reports whether twg exited with its partial-result status while
-// still returning a well-formed envelope marked partial.
-func isPartial(runErr error, env envelope) bool {
+// isPartialBulkGet accepts a bulk response with per-item outcomes. twg exits 3
+// when some keys succeeded and 1 when every key failed; in the latter case,
+// require an error for every requested key before treating the data as usable.
+func isPartialBulkGet(runErr error, env envelope, args []string) bool {
+	if !env.Meta.Partial || len(args) < 4 || args[0] != "jira" || args[1] != "workitem" || args[2] != "bulk-get" {
+		return false
+	}
 	var exitErr *exec.ExitError
-	return errors.As(runErr, &exitErr) && exitErr.ExitCode() == exitPartial && env.Meta.Partial
+	if !errors.As(runErr, &exitErr) {
+		return false
+	}
+	switch exitErr.ExitCode() {
+	case exitPartial:
+		return true
+	case 1:
+		return allBulkItemsFailed(args[3:], env.Data)
+	default:
+		return false
+	}
+}
+
+func allBulkItemsFailed(args []string, data json.RawMessage) bool {
+	requested := make(map[string]bool)
+	for _, arg := range args {
+		if strings.HasPrefix(arg, "-") {
+			break
+		}
+		requested[arg] = true
+	}
+	if len(requested) == 0 {
+		return false
+	}
+	var page struct {
+		Items []struct {
+			Input string `json:"input"`
+			OK    bool   `json:"ok"`
+			Error struct {
+				Code    string `json:"code"`
+				Message string `json:"message"`
+			} `json:"error"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(data, &page); err != nil || len(page.Items) != len(requested) {
+		return false
+	}
+	for _, item := range page.Items {
+		if !requested[item.Input] || item.OK || (strings.TrimSpace(item.Error.Code) == "" && strings.TrimSpace(item.Error.Message) == "") {
+			return false
+		}
+		delete(requested, item.Input)
+	}
+	return len(requested) == 0
 }
 
 // truncate shortens s to at most n bytes, noting how much was dropped.

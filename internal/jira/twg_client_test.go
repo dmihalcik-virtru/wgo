@@ -139,6 +139,25 @@ func TestBulkGetIssuesPartialExitKeepsFoundItems(t *testing.T) {
 	assert.ErrorContains(t, items[1].Err, "Issue was not returned")
 }
 
+// twg exits 1 when every requested key is missing, but still returns a
+// partial envelope with an error for each key.
+func TestBulkGetIssuesAllMissingKeepsPerItemErrors(t *testing.T) {
+	out := `{"apiVersion":"v2","data":{"items":[{"input":"TEAM-1","ok":false,"error":{"message":"first issue not found"}},{"input":"TEAM-2","ok":false,"error":{"message":"second issue not found"}}]},"meta":{"partial":true}}`
+	withFakeTwg(t, `echo '`+out+`'; exit 1`)
+	items, err := BulkGetIssuesJSONContext(context.Background(), []string{"TEAM-1", "TEAM-2"}, "*all")
+	require.NoError(t, err)
+	require.Len(t, items, 2)
+	assert.ErrorContains(t, items[0].Err, "first issue not found")
+	assert.ErrorContains(t, items[1].Err, "second issue not found")
+}
+
+func TestBulkGetIssuesRejectsIncompleteExitOne(t *testing.T) {
+	out := `{"apiVersion":"v2","data":{"items":[{"input":"TEAM-1","ok":false,"error":{"message":"first issue not found"}}]},"meta":{"partial":true}}`
+	withFakeTwg(t, `echo '`+out+`'; exit 1`)
+	_, err := BulkGetIssuesJSONContext(context.Background(), []string{"TEAM-1", "TEAM-2"}, "*all")
+	require.ErrorContains(t, err, "exit status 1")
+}
+
 // A failing twg's raw output can be megabytes of JSON; the error must not
 // carry all of it.
 func TestTwgFailureMessageIsTruncated(t *testing.T) {
