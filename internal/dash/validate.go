@@ -144,6 +144,7 @@ func (s *Snapshot) Validate() error {
 	}
 	v.checkPeople(s.People)
 	v.checkSources(s.Sources)
+	v.checkPlanning(s, byID)
 	v.checkFacts(s, isKind)
 
 	// Cross-references.
@@ -317,6 +318,8 @@ func (v *validator) checkSources(sources map[string]SourceStatus) {
 // checkTicket checks the closed vocabularies of a ticket's Jira facts.
 func (v *validator) checkTicket(id string, t *TicketInfo) {
 	v.enum(id, "status_category", t.StatusCategory, StatusToDo, StatusInProgress, StatusDone)
+	v.enum(id, "board_scope", t.BoardScope, TicketScopeBoard, TicketScopeConfiguredPeopleAndUnassigned)
+	v.enum(id, "planning_state", t.PlanningState, SprintFuture, "none")
 	for _, sp := range t.Sprints {
 		if sp.ID <= 0 {
 			v.addf("ticket facts: %q lists a sprint with no id", id)
@@ -325,6 +328,43 @@ func (v *validator) checkTicket(id string, t *TicketInfo) {
 	}
 	if t.StoryPoints != nil && !t.StoryPointsKnown {
 		v.addf("ticket facts: %q has story_points without story_points_known", id)
+	}
+}
+
+// checkPlanning verifies that the board-wide search's returned membership
+// names tickets in the same snapshot. It does not infer completeness from a
+// count: truncation and unreadable results remain explicit coverage facts.
+func (v *validator) checkPlanning(s *Snapshot, byID map[string]*Node) {
+	p := s.Planning
+	if p == nil {
+		return
+	}
+	if p.Board <= 0 || p.FilterID <= 0 || p.Limit <= 0 || p.Limit > 500 || p.Returned < 0 || p.Returned > p.Limit {
+		v.addf("planning: invalid board, filter, limit or returned count")
+	}
+	if p.FetchedAt.IsZero() {
+		v.addf("planning: no search timestamp")
+	}
+	seenSprints := map[int]bool{}
+	checkKey := func(key string) {
+		if n := byID[jiraTicketID(key)]; n == nil || n.Ticket == nil || n.Ticket.System != "jira" {
+			v.addf("planning: ticket %q is not in the snapshot", key)
+		}
+	}
+	for _, sp := range p.Sprints {
+		if sp.ID <= 0 || seenSprints[sp.ID] {
+			v.addf("planning: duplicate or invalid future sprint %d", sp.ID)
+		}
+		seenSprints[sp.ID] = true
+		if n := byID[sprintNodeID(sp.ID)]; n == nil || n.Sprint == nil || n.Sprint.State != SprintFuture {
+			v.addf("planning: future sprint %d is not in the snapshot", sp.ID)
+		}
+		for _, key := range sp.Keys {
+			checkKey(key)
+		}
+	}
+	for _, key := range p.Candidates {
+		checkKey(key)
 	}
 }
 

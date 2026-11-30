@@ -1296,13 +1296,13 @@
   {
    "name": "a closed set lists its values when nothing is close",
    "query": "sprint_state:open",
-   "error": "\"open\" is not a value of sprint_state at column 14; allowed: active, future, closed, unknown",
+   "error": "\"open\" is not a value of sprint_state at column 14; allowed: active, future, closed, none, unknown",
    "pos": 14
   },
   {
    "name": "a macro does not apply to a closed set",
    "query": "sprint_state:@me",
-   "error": "\"@me\" is not a value of sprint_state at column 14; allowed: active, future, closed, unknown",
+   "error": "\"@me\" is not a value of sprint_state at column 14; allowed: active, future, closed, none, unknown",
    "pos": 14
   },
   {

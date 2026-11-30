@@ -88,7 +88,7 @@ let checks = 0;
 function check(cond, what) { if (!cond) throw new Error(what); checks++; }
 // key presses a key as the keyboard does (Input.dispatchKeyEvent), with
 // Shift when shift is set.
-const KEYS = { Enter: [13, "Enter", "\r"], " ": [32, "Space", " "], Tab: [9, "Tab", ""], Escape: [27, "Escape", ""], ArrowDown: [40, "ArrowDown", ""], ArrowUp: [38, "ArrowUp", ""] };
+const KEYS = { Enter: [13, "Enter", "\r"], " ": [32, "Space", " "], Tab: [9, "Tab", ""], Escape: [27, "Escape", ""], ArrowDown: [40, "ArrowDown", ""], ArrowUp: [38, "ArrowUp", ""], ArrowRight: [39, "ArrowRight", ""] };
 async function key(k, shift) {
   const [vk, code, text] = KEYS[k], modifiers = shift ? 8 : 0;
   await send("Input.dispatchKeyEvent", Object.assign({ type: text ? "keyDown" : "rawKeyDown", key: k, code, windowsVirtualKeyCode: vk, modifiers }, text ? { text } : {}));
@@ -1585,3 +1585,89 @@ async function triageChecks(url) {
 }
 }
 // ---------- end gh-133 ----------
+
+// ---------- gh-120: board-wide sprint planning ----------
+{
+SHOT_SETS.planning = [
+  ["planning-light.png", "light", "#view=planning"],
+  ["planning-dark.png", "dark", "#view=planning"],
+  ["planning-query-light.png", "light", "#view=planning&q=status_category:todo"],
+  ["planning-query-dark.png", "dark", "#view=planning&q=status_category:todo&outside=hide"],
+];
+for (const type of ["protanopia", "deuteranopia", "tritanopia", "achromatopsia"]) {
+  for (const scheme of ["light", "dark"]) SHOT_SETS.planning.push(["planning-" + type + "-" + scheme + ".png", scheme, "#view=planning&q=status_category:todo", "cvd:" + type]);
+}
+SHOT_SETS.planning.viewport = { width: 2200, height: 1000 };
+SUITES.push({ name: "planning view", flag: "planning", checks: planningChecks, deadlineMs: 90000 });
+
+async function planningChecks(planningURL) {
+  const from = events.length;
+  await send("Browser.grantPermissions", { origin: new URL(planningURL).origin, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] }, null);
+  await send("Page.navigate", { url: "about:blank" });
+  await send("Page.navigate", { url: planningURL + "#view=planning" });
+  await waitFor("!!(window.__wgoStore && window.__wgoStore.snap) && document.querySelectorAll('.pv-column').length === 2", "two planning columns");
+  const text = (sel) => evaluate("(() => { const e = document.querySelector(" + JSON.stringify(sel) + "); return e ? e.textContent : null })()");
+  const rows = () => evaluate("Array.from(document.querySelectorAll('.pv-table tr[data-id]')).map(r => r.dataset.id + (r.classList.contains('outside') ? ':outside' : ''))");
+  check((await text(".pv-scope")).includes("Board-wide scope (saved filter 99) · 5 returned of up to 500"), "board-wide coverage is explicit");
+  check((await text(".pv-column:first-child .pv-goal")) === "Prepare release\nAddress support requests", "the sprint goal is verbatim");
+  check((await text(".pv-column:nth-child(2) .pv-goal")) === "no sprint goal", "the absent goal is named");
+  check((await text(".pv-column:first-child .pv-note")).includes("unestimated") && (await text(".pv-column:first-child .pv-note")).includes("unknown status"), "unestimated and unknown status are separate");
+  check((await text(".pv-column:first-child .pv-assignees")).includes("unassigned") && (await text(".pv-note")).includes("No capacity forecast"), "assignee distribution has no capacity estimate");
+  check((await rows()).length === 2 && (await text(".pv-candidates .pv-coverage")).includes("not done and in no active or future sprint"), "unscheduled candidates are scoped");
+  check((await evaluate("getComputedStyle(document.querySelector('.pv-columns')).display")) === "flex" &&
+    (await evaluate("document.querySelector('.pv-candidates').parentElement.classList.contains('pv-columns')")), "future sprints and candidates share the scrollable column area");
+  await evaluate("document.querySelector('.pv-columns').focus()");
+  await key("ArrowRight");
+  check((await evaluate("document.querySelector('.pv-columns').scrollLeft")) > 0, "keyboard arrows scroll to later planning columns");
+
+  await evaluate("window.__wgoStore.setQuery('status_category:todo', { commit: true })");
+  check((await text(".pv-column:first-child .pv-match")) === "1 of 2 tickets match this query", "query changes the first sprint's match count");
+  check((await text(".pv-column:first-child .pv-coverage")).includes("2 tickets returned") && (await text(".pv-column:first-child .pv-labels")).includes("To Do: 3 points · 1 ticket"), "column totals remain for every fetched ticket");
+  check((await rows()).join() === "ticket:jira:TEAM-204,ticket:jira:TEAM-205:outside", "the candidate outside the query is dimmed");
+  await evaluate("document.querySelector('.pv-match button[data-action=outside]').click()");
+  check((await rows()).join() === "ticket:jira:TEAM-204" && (await evaluate("location.hash")).includes("outside=hide"), "the outside toggle hides candidates");
+  await evaluate("document.querySelector('.pv-table tr[data-id]').focus()");
+  await key("Enter");
+  check((await evaluate("Array.from(window.__wgoStore.selection).join()")) === "ticket:jira:TEAM-204", "keyboard Enter selects a candidate");
+  await evaluate("window.__wgoStore.setState({ outside: '' }, { commit: true })");
+  await evaluate("document.querySelector('.pv-table tr[data-id]').focus()");
+  await key("ArrowDown");
+  check((await evaluate("document.activeElement.dataset.id")) === "ticket:jira:TEAM-205", "keyboard ArrowDown reaches the next candidate");
+
+  await send("Runtime.evaluate", { expression: "Array.from(document.querySelectorAll('button')).find(b => b.textContent === 'Copy as Markdown').click()", userGesture: true });
+  await waitFor("document.querySelector('.status').textContent.startsWith('Copied') || !document.querySelector('.copyout').hidden", "planning Markdown copy");
+  const clip = await evaluate("navigator.clipboard.readText()", { userGesture: true });
+  const served = await evaluate("fetch('/api/extract?view=planning&board=42&q=status_category%3Atodo').then(r => r.text())");
+  check(clip === served && clip.includes("Query: `status_category:todo`") && clip.includes("Board-wide scope"), "the copy is the planning extract from the same renderer");
+
+  const truncatedURL = flag("--planning-truncated");
+  if (truncatedURL) {
+    await send("Page.navigate", { url: "about:blank" });
+    await send("Page.navigate", { url: truncatedURL + "#view=planning" });
+    await waitFor("!!document.querySelector('.pv-column')", "truncated planning column");
+    check((await text(".pv")).includes("truncated at 500; counts are partial") &&
+      (await text(".pv-column .pv-coverage")).includes("partial"), "the view marks board-wide counts as partial when the search is truncated");
+  }
+
+  const pausedURL = flag("--planning-paused");
+  if (pausedURL) {
+    await send("Page.navigate", { url: "about:blank" });
+    await send("Page.navigate", { url: pausedURL + "#view=planning" });
+    await waitFor("!!document.querySelector('.pv-column')", "cached planning data during Jira pause");
+    check((await text(".pv")).includes("showing the last fetched search") &&
+      (await rows()).length === 2, "a paused Jira lookup leaves cached planning tickets visible with its reason");
+  }
+
+  for (const [flagName, want] of [["planning-noboard", "No [jira] board"], ["planning-failed", "AUTH_REQUIRED"], ["planning-nosprints", "no future sprints"]]) {
+    const url = flag("--" + flagName);
+    if (!url) continue;
+    await send("Page.navigate", { url: "about:blank" });
+    await send("Page.navigate", { url: url + "#view=planning" });
+    await waitFor("!!(window.__wgoStore && window.__wgoStore.snap) && !!document.querySelector('.pv-gap')", flagName + " explanation");
+    check((await text(".pv-gap")).includes(want) && (await text(".pv-gap")).includes("coverage is unknown"), flagName + " names the missing piece without a zero count");
+  }
+  const problems = events.slice(from).filter((e) => (e.method === "Log.entryAdded" && e.params.entry.level === "error" && !/\/favicon\.ico$/.test(e.params.entry.url || "")) || e.method === "Runtime.exceptionThrown");
+  check(problems.length === 0, "console errors in the planning view: " + JSON.stringify(problems.map((e) => e.params)));
+}
+}
+// ---------- end gh-120 ----------

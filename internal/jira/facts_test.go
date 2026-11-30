@@ -382,3 +382,16 @@ func TestSearchIssuesJSONReadsEveryPage(t *testing.T) {
 	require.Len(t, list, 3)
 	assert.JSONEq(t, `{"key":"TEAM-3"}`, string(list[2]))
 }
+
+func TestSearchIssuesJSONReadsTopLevelPageInfo(t *testing.T) {
+	dir := t.TempDir()
+	first := filepath.Join(dir, "first")
+	second := filepath.Join(dir, "second")
+	require.NoError(t, os.WriteFile(first, []byte(`{"apiVersion":"v2","data":{"issues":[{"key":"TEAM-1"}]},"pageInfo":{"hasNextPage":true,"nextCursor":"cursor2"}}`), 0o644))
+	require.NoError(t, os.WriteFile(second, []byte(`{"apiVersion":"v2","data":{"issues":[{"key":"TEAM-2"}]},"pageInfo":{"hasNextPage":false}}`), 0o644))
+	withFakeTwg(t, "case \"$*\" in *--after*) /bin/cat '"+second+"' ;; *) /bin/cat '"+first+"' ;; esac")
+	list, err := SearchIssuesJSON("sprint = 1234", []string{"key"}, 201)
+	require.NoError(t, err)
+	require.Len(t, list, 2)
+	assert.JSONEq(t, `{"key":"TEAM-2"}`, string(list[1]))
+}

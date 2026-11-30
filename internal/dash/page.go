@@ -83,6 +83,8 @@ var liveAddons = []liveAddon{
 	{Script: "web/live-cigrid.js", Style: "web/live-cigrid.css"},
 	// gh-105: the sprint view.
 	{Script: "web/live-sprint.js", Style: "web/live-sprint.css"},
+	// gh-120: board-wide future sprints and unscheduled candidates.
+	{Script: "web/live-planning.js", Style: "web/live-planning.css"},
 	// gh-104: PR timelines; after the table, whose sort it reuses.
 	{Script: "web/live-timeline.js", Style: "web/live-timeline.css"},
 	// gh-133: the triage view of the operator's open PRs.

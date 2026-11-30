@@ -151,8 +151,10 @@ var fieldRegistry = []Field{
 	{Name: "status_category", Label: "Status category", Type: FieldEnum, Kinds: []NodeKind{KindTicket}, Paths: []string{"ticket.status_category"},
 		Values: []string{StatusToDo, StatusInProgress, StatusDone}},
 	{Name: "sprint", Label: "Sprint (ID or name)", Type: FieldSet, Kinds: []NodeKind{KindTicket}, Paths: []string{"ticket.sprints.id", "ticket.sprints.name"}},
-	{Name: "sprint_state", Label: "Sprint state", Type: FieldSet, Kinds: []NodeKind{KindTicket}, Paths: []string{"ticket.sprints.state"},
-		Values: []string{SprintActive, SprintFuture, SprintClosed}},
+	{Name: "sprint_state", Label: "Sprint state", Type: FieldSet, Kinds: []NodeKind{KindTicket}, Paths: []string{"ticket.sprints.state", "ticket.planning_state"},
+		Values: []string{SprintActive, SprintFuture, SprintClosed, "none"}},
+	{Name: "board_scope", Label: "Jira search scope", Type: FieldEnum, Kinds: []NodeKind{KindTicket}, Paths: []string{"ticket.board_scope"},
+		Values: []string{TicketScopeConfiguredPeopleAndUnassigned, TicketScopeBoard}},
 	// Story points are unknown unless the field was read
 	// (story_points_known); a ticket read without points is unestimated,
 	// known and empty. The second path selects such a ticket, and its

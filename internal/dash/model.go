@@ -71,6 +71,9 @@ const (
 	SourceGitHubInventory = "github_inventory"
 	// SourceJiraSprints is the board's sprints and their tickets (gh-98).
 	SourceJiraSprints = "jira_sprints"
+	// SourceJiraPlanning is a bounded search of the configured board's future
+	// sprints and unscheduled backlog (gh-120).
+	SourceJiraPlanning = "jira_planning"
 	// SourceGitHubTimelines is the followed PRs' review histories (gh-104).
 	SourceGitHubTimelines = "github_timelines"
 )
@@ -101,6 +104,27 @@ type Snapshot struct {
 	// check fared on the open PRs and whether it fails everywhere there
 	// (gh-99). Omitted when no open PR reports its checks.
 	CheckStats map[string][]CheckStat `json:"check_stats,omitempty"`
+	// Planning is the board-wide search's returned membership, when known.
+	Planning *PlanningInfo `json:"planning,omitempty"`
+}
+
+// PlanningInfo states the exact board, saved filter, search limit and
+// returned membership. The source status carries freshness and errors.
+type PlanningInfo struct {
+	Board      int                  `json:"board"`
+	FilterID   int                  `json:"filter_id"`
+	Limit      int                  `json:"limit"`
+	Returned   int                  `json:"returned"`
+	Truncated  bool                 `json:"truncated,omitempty"`
+	Skipped    int                  `json:"skipped,omitempty"`
+	FetchedAt  time.Time            `json:"fetched_at,omitzero"`
+	Sprints    []PlanningSprintInfo `json:"sprints"`
+	Candidates []string             `json:"candidates"`
+}
+
+type PlanningSprintInfo struct {
+	ID   int      `json:"id"`
+	Keys []string `json:"keys"`
 }
 
 // SourceStatus is the freshness of one data source. For remote sources the
@@ -383,6 +407,12 @@ type TicketInfo struct {
 	// followed people, so it says whose ticket it is when the assignee's
 	// account ID cannot; see SprintInfo.Searched.
 	SprintSearch []int `json:"sprint_search,omitempty"`
+	// BoardScope records which Jira search found this ticket. Planning's
+	// board-wide result takes precedence when both searches found it.
+	BoardScope string `json:"board_scope,omitempty"`
+	// PlanningState is "future" or "none" for planning membership. "none"
+	// means no active or future sprint, even if closed sprint history exists.
+	PlanningState string `json:"planning_state,omitempty"`
 	// NotFound is set on a GitHub issue GitHub answered 404 or 410 for: it
 	// does not exist, or the token cannot see it. Status is then
 	// TicketNotFound; the answer is cached for issuecache.NotFoundTTL.

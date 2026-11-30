@@ -161,6 +161,13 @@ func searchSprint(ctx context.Context, sprint int, assignees []string, unassigne
 }
 
 func searchSprintFields(ctx context.Context) []string {
+	return jira.SearchFactFieldsFor(searchFactFieldIDs(ctx))
+}
+
+// searchFactFieldIDs uses configured or previously discovered site-specific
+// fields. A board planning search must know the sprint field before its one
+// bounded search, so it can classify every returned ticket.
+func searchFactFieldIDs(ctx context.Context) jira.FieldIDs {
 	ids := jira.FieldIDs{}
 	blocked := map[string]bool{}
 	if cfg := config.Get(); cfg != nil {
@@ -180,7 +187,7 @@ func searchSprintFields(ctx context.Context) []string {
 			}
 		}
 	}
-	return jira.SearchFactFieldsFor(ids)
+	return ids
 }
 
 // identityRejected reports whether a search failed because Jira does not

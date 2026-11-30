@@ -27,6 +27,7 @@ import (
 	"github.com/virtru/wgo/internal/inventory"
 	"github.com/virtru/wgo/internal/issuecache"
 	"github.com/virtru/wgo/internal/jira"
+	"github.com/virtru/wgo/internal/jiracache"
 	"github.com/virtru/wgo/internal/jj"
 	"github.com/virtru/wgo/internal/launch"
 	"github.com/virtru/wgo/internal/review"
@@ -48,6 +49,7 @@ var (
 	dashLayout  string
 	dashView    string
 	dashSprint  string
+	dashBoard   string
 	dashFixture string
 	// gh-101: the analysis table's sort, for --md.
 	dashSort string
@@ -133,6 +135,10 @@ sprints, with their goals and dates, and every ticket in an active sprint
 assigned to those people or to no one, even one no PR or workspace leads to. Ticket
 facts (status category, type, sprints, story points, parent, team) come
 from twg; [jira.fields] names the site's custom field IDs.
+The Planning view searches the configured board's saved-filter population
+for future sprint tickets and unscheduled, not-done candidates. It states
+the returned count and whether the [jira] planning_limit (default 500) cut
+the search short. Points are shown as fetched, without a capacity forecast.
 
 The last good snapshot is kept in ~/.wgo/cache/dash/ and loaded first.
 
@@ -162,6 +168,10 @@ every view is a link; the same text works here:
                                              dates, points by status and
                                              Jira mismatches; --query
                                              limits the mismatches listed
+  wgo dash --md --view planning             summarize future sprints and
+                                             unscheduled board candidates;
+                                             --query lists matches and
+                                             --board ID checks the board
 
 Saved filters are built in (my-move, review-inbox, shipped, … — each hidden
 until the fields it needs exist) or named under [dash.filters] in
@@ -196,8 +206,9 @@ func init() {
 	dashCmd.Flags().StringVar(&dashCols, "cols", "", "with --md, comma-separated fields to show per row, e.g. prstate,repo")
 	dashCmd.Flags().StringVar(&dashGroup, "group", "", "with --md, section the rows by effort (default), repo or none")
 	dashCmd.Flags().StringVar(&dashLayout, "layout", "", "with --md, bullets (default) or table")
-	dashCmd.Flags().StringVar(&dashView, "view", "", "with --md, the extract view: rows (default), sprint (an active sprint's summary) or triage (your open PRs in wgo pr triage's buckets)")
+	dashCmd.Flags().StringVar(&dashView, "view", "", "with --md, the extract view: rows (default), sprint, planning or triage")
 	dashCmd.Flags().StringVar(&dashSprint, "sprint", "", "with --md --view sprint, the ID of the active sprint to summarize (default: the one with the most tickets for the configured people)")
+	dashCmd.Flags().StringVar(&dashBoard, "board", "", "with --md --view planning, require this Jira board ID in the snapshot")
 	dashCmd.Flags().StringVar(&dashSort, "sort", "", "with --md, sort rows by these fields as the table does, e.g. -waiting,size (- sorts descending; unknown values sort last)")
 	// --fixture serves or prints a saved snapshot instead of collecting one:
 	// for screenshots and for comparing the CLI with the page. Hidden.
@@ -228,7 +239,7 @@ func runDash(ctx context.Context, out io.Writer, flagChanged func(name string) b
 	if flagChanged("query") && dashPreset != "" {
 		return errors.New("give --query or --preset, not both: --preset NAME stands for --query with that saved filter's expression")
 	}
-	for _, name := range []string{"cols", "group", "layout", "view", "sprint", "sort"} {
+	for _, name := range []string{"cols", "group", "layout", "view", "sprint", "board", "sort"} {
 		if flagChanged(name) && !dashMD {
 			return fmt.Errorf("--%s only applies with --md (the Markdown extract); run wgo dash --md --%s …", name, name)
 		}
@@ -244,6 +255,9 @@ func runDash(ctx context.Context, out io.Writer, flagChanged func(name string) b
 		return err
 	}
 	cfg := config.Get()
+	if n := cfg.Jira.PlanningLimit; n < 0 || n > jiracache.DefaultPlanningLimit {
+		return fmt.Errorf("[jira] planning_limit must be from 1 to %d (or omitted for the default), got %d", jiracache.DefaultPlanningLimit, n)
+	}
 	if err := applyDashConfig(cfg.Dash, flagChanged); err != nil {
 		return err
 	}
@@ -279,7 +293,7 @@ func runDash(ctx context.Context, out io.Writer, flagChanged func(name string) b
 	if err != nil {
 		return err
 	}
-	extract := dash.ExtractArgs{Query: expr, Cols: dash.SplitCols(dashCols), Group: dashGroup, Layout: dashLayout, View: dashView, Sprint: dashSprint, Sort: dash.SplitCols(dashSort), Triage: triage}
+	extract := dash.ExtractArgs{Query: expr, Cols: dash.SplitCols(dashCols), Group: dashGroup, Layout: dashLayout, View: dashView, Sprint: dashSprint, Board: dashBoard, Sort: dash.SplitCols(dashSort), Triage: triage}
 	if dashMD {
 		if err := dash.CheckExtractArgs(dash.Fields(), extract); err != nil {
 			return dashQueryFailure(err, expr)
@@ -424,7 +438,8 @@ func newDashCollector(cfg *config.Config, st *store.FileStore, bots []*regexp.Re
 		TicketPrefixes:     dashTicketPrefixes(cfg),
 		GitHubUnavailable:  githubUnavailable(),
 		// The board whose sprints the dash shows (gh-98).
-		JiraBoard: cfg.Jira.Board,
+		JiraBoard:     cfg.Jira.Board,
+		PlanningLimit: cfg.Jira.PlanningLimit,
 		// Thresholds of the derived facts (gh-99), checked by
 		// applyDashConfig.
 		Facts: facts,
@@ -624,10 +639,12 @@ func dashFetchers() dash.Fetchers {
 	if _, err := jira.BinaryPath(); err == nil {
 		f.Jira = jiraFetcherFn()
 		f.Sprints = sprintFetcherFn()
+		f.Planning = planningFetcherFn()
 		f.JiraLogin = jiraLoginFn
 	} else {
 		f.Missing[dash.JobJira] = jira.ErrMissingTWG.Error()
 		f.Missing[dash.JobSprints] = jira.ErrMissingTWG.Error()
+		f.Missing[dash.JobPlanning] = jira.ErrMissingTWG.Error()
 	}
 	return f
 }

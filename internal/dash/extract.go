@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -23,12 +24,15 @@ type ExtractArgs struct {
 	Group string
 	// Layout is bullets (the default) or table (GitHub-flavoured Markdown).
 	Layout string
-	// View is rows (the default) or sprint (gh-105), the summary of the
+	// View is rows (the default), sprint (gh-105), planning (gh-120) or
+	// triage (gh-133). The sprint view is the summary of the
 	// active sprint Sprint names by ID, or by default of the one with the
 	// most tickets for the configured people. Cols, Group, Layout and Sort
 	// apply to rows only.
 	View   string
 	Sprint string
+	// Board, for planning, must match the board in the snapshot when set.
+	Board string
 	// Sort orders the rows by query fields, each optionally prefixed with
 	// "-" for descending, as the analysis table writes sort= (gh-101).
 	// Unknown values sort last in both directions. Empty is the default
@@ -62,9 +66,10 @@ type extractInput struct {
 
 // extractRenderers maps each extract view to its renderer.
 var extractRenderers = map[string]func(*extractInput) (string, error){
-	"rows":   renderRows,
-	"sprint": renderSprint, // gh-105, extract_sprint.go
-	"triage": renderTriage, // gh-133, worklist.go
+	"rows":     renderRows,
+	"sprint":   renderSprint,   // gh-105, extract_sprint.go
+	"planning": renderPlanning, // gh-120, extract_planning.go
+	"triage":   renderTriage,   // gh-133, worklist.go
 }
 
 // pendingViews names extract views a later spec provides, with that spec.
@@ -106,6 +111,26 @@ func CheckExtractArgs(reg *Registry, args ExtractArgs) error {
 	}
 	if args.Sprint != "" && view != "sprint" {
 		return extractArgsError("a sprint only applies to the sprint view; ask for view sprint (--view sprint) to summarize sprint %s", args.Sprint)
+	}
+	if args.Board != "" && view != "planning" {
+		return extractArgsError("a board only applies to the planning view; ask for --view planning to summarize board %s", args.Board)
+	}
+	if view == "planning" {
+		if args.Board != "" {
+			id, err := strconv.Atoi(args.Board)
+			if err != nil || id <= 0 {
+				return extractArgsError("board %q is not a board ID; give the number Jira shows for it", args.Board)
+			}
+		}
+		for _, o := range []struct {
+			name string
+			set  bool
+		}{{"cols", len(args.Cols) > 0}, {"group", args.Group != ""}, {"layout", args.Layout != ""}, {"sort", len(args.Sort) > 0}} {
+			if o.set {
+				return extractArgsError("%s only applies to the rows view; the planning view's summary has fixed sections", o.name)
+			}
+		}
+		return nil
 	}
 	if view == "triage" {
 		for _, o := range []struct {

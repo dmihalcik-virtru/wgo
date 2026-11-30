@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "generation": 7,
+  "generated_at": "2026-11-04T15:00:00Z",
+  "days": 0,
+  "sources": {
+    "jira": {"state": "fresh", "fresh": 5},
+    "jira_sprints": {"state": "fresh", "fresh": 1, "parts": [{"name": "board 42", "state": "fresh", "fetched_at": "2026-11-04T14:50:00Z"}]},
+    "jira_planning": {"state": "fresh", "fresh": 1, "parts": [{"name": "board 42", "state": "fresh", "fetched_at": "2026-11-04T14:55:00Z"}]}
+  },
+  "nodes": [
+    {"id": "effort:ungrouped", "kind": "effort", "label": "Ungrouped", "effort": {"key": "ungrouped", "group": "ungrouped"}},
+    {"id": "sprint:1241", "kind": "sprint", "label": "Platform Sprint 5", "sprint": {"id": 1241, "name": "Platform Sprint 5", "state": "future", "start": "2026-11-09T08:00:00Z", "end": "2026-11-23T08:00:00Z", "goal": "Prepare release\nAddress support requests", "board": 42, "freshness": "fresh", "fetched_at": "2026-11-04T14:50:00Z"}},
+    {"id": "sprint:1242", "kind": "sprint", "label": "Web Sprint 6", "sprint": {"id": 1242, "name": "Web Sprint 6", "state": "future", "start": "2026-11-16T08:00:00Z", "end": "2026-11-30T08:00:00Z", "board": 42, "freshness": "fresh", "fetched_at": "2026-11-04T14:50:00Z"}},
+    {"id": "ticket:jira:TEAM-201", "kind": "ticket", "label": "TEAM-201", "ticket": {"key": "TEAM-201", "system": "jira", "status": "To Do", "title": "Prepare API release", "url": "https://example.atlassian.net/browse/TEAM-201", "assignee": "Alice", "freshness": "fresh", "status_category": "todo", "type": "Story", "sprints": [{"id": 1241, "name": "Platform Sprint 5", "state": "future"}], "story_points": 3, "story_points_known": true, "board_scope": "board", "planning_state": "future"}},
+    {"id": "ticket:jira:TEAM-202", "kind": "ticket", "label": "TEAM-202", "ticket": {"key": "TEAM-202", "system": "jira", "status": "Custom review", "title": "Check migration notes", "url": "https://example.atlassian.net/browse/TEAM-202", "freshness": "fresh", "type": "Task", "sprints": [{"id": 1241, "name": "Platform Sprint 5", "state": "future"}], "story_points_known": true, "board_scope": "board", "planning_state": "future"}},
+    {"id": "ticket:jira:TEAM-203", "kind": "ticket", "label": "TEAM-203", "ticket": {"key": "TEAM-203", "system": "jira", "status": "In Progress", "title": "Update web settings", "url": "https://example.atlassian.net/browse/TEAM-203", "assignee": "Bob", "freshness": "fresh", "status_category": "in_progress", "type": "Story", "sprints": [{"id": 1242, "name": "Web Sprint 6", "state": "future"}], "story_points": 5, "story_points_known": true, "board_scope": "board", "planning_state": "future"}},
+    {"id": "ticket:jira:TEAM-204", "kind": "ticket", "label": "TEAM-204", "ticket": {"key": "TEAM-204", "system": "jira", "status": "To Do", "title": "Document rollback", "url": "https://example.atlassian.net/browse/TEAM-204", "freshness": "fresh", "status_category": "todo", "type": "Task", "sprints": [], "story_points": 2, "story_points_known": true, "parent": {"key": "TEAM-200", "summary": "Release work", "type": "Epic"}, "board_scope": "board", "planning_state": "none"}},
+    {"id": "ticket:jira:TEAM-205", "kind": "ticket", "label": "TEAM-205", "ticket": {"key": "TEAM-205", "system": "jira", "status": "In Progress", "title": "Investigate flaky checks", "url": "https://example.atlassian.net/browse/TEAM-205", "assignee": "Carol", "freshness": "fresh", "status_category": "in_progress", "type": "Bug", "sprints": [], "story_points_known": true, "board_scope": "board", "planning_state": "none"}}
+  ],
+  "edges": [
+    {"source": "effort:ungrouped", "target": "ticket:jira:TEAM-201", "kind": "tracks"},
+    {"source": "effort:ungrouped", "target": "ticket:jira:TEAM-202", "kind": "tracks"},
+    {"source": "effort:ungrouped", "target": "ticket:jira:TEAM-203", "kind": "tracks"},
+    {"source": "effort:ungrouped", "target": "ticket:jira:TEAM-204", "kind": "tracks"},
+    {"source": "effort:ungrouped", "target": "ticket:jira:TEAM-205", "kind": "tracks"},
+    {"source": "ticket:jira:TEAM-201", "target": "sprint:1241", "kind": "in_sprint"},
+    {"source": "ticket:jira:TEAM-202", "target": "sprint:1241", "kind": "in_sprint"},
+    {"source": "ticket:jira:TEAM-203", "target": "sprint:1242", "kind": "in_sprint"}
+  ],
+  "counts": {"days": []},
+  "planning": {
+    "board": 42,
+    "filter_id": 99,
+    "limit": 500,
+    "returned": 5,
+    "fetched_at": "2026-11-04T14:55:00Z",
+    "sprints": [{"id": 1241, "keys": ["TEAM-201", "TEAM-202"]}, {"id": 1242, "keys": ["TEAM-203"]}],
+    "candidates": ["TEAM-204", "TEAM-205"]
+  }
+}

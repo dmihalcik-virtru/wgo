@@ -283,6 +283,7 @@ type JiraConfig struct {
 	DefaultType     string            `mapstructure:"default_type"`     // used by: wgo add --jira (e.g. "Task")
 	ProjectRules    []JiraProjectRule `mapstructure:"project_rules"`    // ordered; first match wins
 	Board           int               `mapstructure:"board"`            // default board id for: wgo standup
+	PlanningLimit   int               `mapstructure:"planning_limit"`   // wgo dash planning search, 1..500 (default 500)
 	Site            string            `mapstructure:"site"`             // Jira host; auto-detected from twg when empty
 	StandupStatuses []string          `mapstructure:"standup_statuses"` // in-flight statuses for: wgo standup
 	// Fields maps the site-specific fields wgo dash reads ([jira.fields]).

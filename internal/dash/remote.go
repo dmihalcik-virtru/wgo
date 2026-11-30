@@ -35,6 +35,8 @@ const (
 	JobIdentity JobKind = "identity"
 	// JobSprints refreshes [jira] board's sprints and their tickets (gh-98).
 	JobSprints JobKind = "sprints"
+	// JobPlanning refreshes the board-wide future sprint and backlog search.
+	JobPlanning JobKind = "planning"
 	// JobTimelines fetches the review histories of up to
 	// MaxTimelinesPerCycle PRs, one after another (gh-104).
 	JobTimelines JobKind = "timelines"
@@ -60,6 +62,8 @@ type Job struct {
 	// each active sprint is searched for (sorted).
 	Board     int
 	Assignees []string
+	// Planning is the board, cap and sprint window of one planning search.
+	Planning jiracache.PlanningRequest
 	// Timeline lookups: the PRs, in the order to fetch them.
 	Timelines []TimelineRequest
 }
@@ -84,6 +88,8 @@ func (j Job) key() string {
 		return "identity"
 	case JobSprints:
 		return "sprints\x00" + strconv.Itoa(j.Board) + "\x00" + strings.Join(j.Assignees, "\x00")
+	case JobPlanning:
+		return fmt.Sprintf("planning\x00%d\x00%d\x00%v\x00%v", j.Planning.Board, j.Planning.Limit, j.Planning.Active, j.Planning.Future)
 	case JobTimelines:
 		// One key for every batch: a batch submitted while another is
 		// pending joins it, so at most one is ever in flight, and a
@@ -106,6 +112,8 @@ type Fetchers struct {
 	Inventory inventory.Fetcher
 	// Sprints reads [jira] board's sprints (gh-98).
 	Sprints jiracache.SprintFetcher
+	// Planning reads the configured board's future sprints and backlog.
+	Planning jiracache.PlanningFetcher
 	// Timelines reads PR review histories (gh-104).
 	Timelines inventory.TimelineFetcher
 	// Missing optionally says why a kind has no fetcher, so a skipped
@@ -132,6 +140,8 @@ func (j Job) describe() string {
 		return "GitHub identity"
 	case JobSprints:
 		return "jira sprints of board " + strconv.Itoa(j.Board)
+	case JobPlanning:
+		return "jira planning of board " + strconv.Itoa(j.Planning.Board)
 	case JobTimelines:
 		return fmt.Sprintf("timelines of %d %s", len(j.Timelines), plural(len(j.Timelines), "PR", "PRs"))
 	case JobTimelinePrune:
@@ -250,6 +260,7 @@ const (
 	rankReviewRequested
 	rankClosedRecent
 	rankSprints
+	rankPlanning
 	rankPR
 	rankTimelines
 	rankTicket
@@ -271,6 +282,8 @@ func jobRank(j Job) int {
 		return rankClosedRecent
 	case JobSprints:
 		return rankSprints
+	case JobPlanning:
+		return rankPlanning
 	case JobPR:
 		return rankPR
 	case JobJira, JobIssue:
@@ -512,6 +525,8 @@ func (r *Refresher) supports(j Job) bool {
 		return r.f.Inventory != nil
 	case JobSprints:
 		return r.f.Sprints != nil
+	case JobPlanning:
+		return r.f.Planning != nil
 	case JobTimelines:
 		return r.f.Timelines != nil
 	case JobTimelinePrune:
@@ -818,6 +833,10 @@ func (r *Refresher) run(ctx context.Context, j Job) error {
 		return r.jiraLookup(ctx, func() bool { return jiracache.LockSprintsRefresh(j.Board, r.opts.Backoff) }, func() error {
 			return jiracache.RefreshSprintsContext(ctx, r.f.Sprints, j.Board, j.Assignees)
 		})
+	case JobPlanning:
+		return r.jiraLookup(ctx, func() bool { return jiracache.LockPlanningRefresh(j.Planning.Board, r.opts.Backoff) }, func() error {
+			return jiracache.RefreshPlanningContext(ctx, r.f.Planning, j.Planning)
+		})
 	case JobTimelines:
 		return r.runTimelines(ctx, j.Timelines)
 	case JobTimelinePrune:
@@ -960,6 +979,8 @@ func (r *Refresher) skipSummary(res BatchResult) string {
 			label = "GitHub identity"
 		case JobSprints:
 			label = "Jira sprint"
+		case JobPlanning:
+			label = "Jira planning"
 		case JobTimelines:
 			label = "GitHub PR timeline"
 		}
