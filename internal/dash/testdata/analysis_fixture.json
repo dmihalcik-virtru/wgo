@@ -1854,6 +1854,8 @@
       "ticket": {
         "key": "TEAM-108",
         "system": "jira",
+        "board_scope": "board",
+        "planning_state": "future",
         "status": "To Do",
         "title": "Translate the settings page",
         "url": "https://example.atlassian.net/browse/TEAM-108",

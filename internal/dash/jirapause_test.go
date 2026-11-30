@@ -20,6 +20,23 @@ const (
 	twgViewFailed   = "ISSUE_NOT_FOUND: not found"
 )
 
+func TestJiraPauseMarksPlanningSource(t *testing.T) {
+	r := &Refresher{jira: newJiraPause(nil)}
+	r.jira.reason = jiraNotLoggedIn
+	s := &Snapshot{Sources: map[string]SourceStatus{
+		SourceJiraPlanning: {State: Stale, Stale: 1, Parts: []SourcePart{{Name: "board 42", State: Stale}}},
+	}}
+	r.markPaused(s)
+	if got := s.Sources[SourceJiraPlanning]; got.State != Error || got.Detail != jiraNotLoggedIn {
+		t.Fatalf("paused planning source: %+v", got)
+	}
+	s.Sources[SourceJiraPlanning] = SourceStatus{State: Unknown, Detail: "no [jira] board is configured"}
+	r.markPaused(s)
+	if got := s.Sources[SourceJiraPlanning]; got.State != Unknown {
+		t.Fatalf("planning without a board: %+v", got)
+	}
+}
+
 // fakeTwg fails or answers Jira lookups like twg, counting its calls.
 type fakeTwg struct {
 	mu sync.Mutex

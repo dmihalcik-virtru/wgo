@@ -37,6 +37,7 @@ type envelope struct {
 	APIVersion string          `json:"apiVersion"`
 	OK         *bool           `json:"ok"`
 	Data       json.RawMessage `json:"data"`
+	PageInfo   paginationInfo  `json:"pageInfo"`
 	Error      struct {
 		Code    string `json:"code"`
 		Kind    string `json:"kind"`
@@ -45,6 +46,11 @@ type envelope struct {
 	Meta struct {
 		Partial bool `json:"partial"`
 	} `json:"meta"`
+}
+
+type paginationInfo struct {
+	HasNextPage bool   `json:"hasNextPage"`
+	NextCursor  string `json:"nextCursor"`
 }
 
 // exitPartial is twg's exit status for a successful but partial read, such
@@ -56,12 +62,22 @@ const exitPartial = 3
 // --full bulk-get can print megabytes of JSON.
 const maxErrOutput = 500
 
-// runContext is the single subprocess boundary for Jira operations. Every
-// call uses agent defaults and asks for an unabridged v2 JSON envelope.
+// runContext returns the data of a twg response. Callers that paginate use
+// runEnvelopeContext to read top-level pageInfo as well.
 func runContext(ctx context.Context, args ...string) (json.RawMessage, error) {
-	path, err := BinaryPath()
+	env, err := runEnvelopeContext(ctx, args...)
 	if err != nil {
 		return nil, err
+	}
+	return env.Data, nil
+}
+
+// runEnvelopeContext is the single subprocess boundary for Jira operations.
+// Every call uses agent defaults and asks for an unabridged v2 JSON envelope.
+func runEnvelopeContext(ctx context.Context, args ...string) (envelope, error) {
+	path, err := BinaryPath()
+	if err != nil {
+		return envelope{}, err
 	}
 	fullArgs := make([]string, 0, len(args)+7)
 	if cfg := config.Get(); cfg != nil && cfg.Jira.Site != "" {
@@ -76,7 +92,7 @@ func runContext(ctx context.Context, args ...string) (json.RawMessage, error) {
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	runErr := cmd.Run()
 	if ctx.Err() != nil {
-		return nil, ctx.Err()
+		return envelope{}, ctx.Err()
 	}
 	var env envelope
 	parseErr := json.Unmarshal(stdout.Bytes(), &env)
@@ -90,18 +106,18 @@ func runContext(ctx context.Context, args ...string) (json.RawMessage, error) {
 				msg = env.Error.Code + ": " + msg
 			}
 			if strings.EqualFold(env.Error.Kind, "authentication") || IsAuthError(msg+" "+env.Error.Kind) {
-				return nil, fmt.Errorf("%w: %s", ErrNotLoggedIn, msg)
+				return envelope{}, fmt.Errorf("%w: %s", ErrNotLoggedIn, msg)
 			}
-			return nil, fmt.Errorf("twg %s: %s", strings.Join(args, " "), msg)
+			return envelope{}, fmt.Errorf("twg %s: %s", strings.Join(args, " "), msg)
 		}
 		if runErr == nil || isPartialBulkGet(runErr, env, args) {
 			if env.APIVersion != "v2" {
-				return nil, fmt.Errorf("twg %s: unsupported API version %q", strings.Join(args, " "), env.APIVersion)
+				return envelope{}, fmt.Errorf("twg %s: unsupported API version %q", strings.Join(args, " "), env.APIVersion)
 			}
 			if len(env.Data) == 0 {
-				return nil, fmt.Errorf("twg %s: response has no data", strings.Join(args, " "))
+				return envelope{}, fmt.Errorf("twg %s: response has no data", strings.Join(args, " "))
 			}
-			return env.Data, nil
+			return env, nil
 		}
 	}
 	message := strings.TrimSpace(stderr.String())
@@ -109,12 +125,12 @@ func runContext(ctx context.Context, args ...string) (json.RawMessage, error) {
 		message = strings.TrimSpace(stdout.String())
 	}
 	if IsAuthError(message) {
-		return nil, fmt.Errorf("%w: %s", ErrNotLoggedIn, truncate(message, maxErrOutput))
+		return envelope{}, fmt.Errorf("%w: %s", ErrNotLoggedIn, truncate(message, maxErrOutput))
 	}
 	if runErr != nil {
-		return nil, fmt.Errorf("twg %s: %w: %s", strings.Join(args, " "), runErr, truncate(message, maxErrOutput))
+		return envelope{}, fmt.Errorf("twg %s: %w: %s", strings.Join(args, " "), runErr, truncate(message, maxErrOutput))
 	}
-	return nil, fmt.Errorf("twg %s: invalid JSON envelope: %w", strings.Join(args, " "), parseErr)
+	return envelope{}, fmt.Errorf("twg %s: invalid JSON envelope: %w", strings.Join(args, " "), parseErr)
 }
 
 // isPartialBulkGet accepts a bulk response with per-item outcomes. twg exits 3

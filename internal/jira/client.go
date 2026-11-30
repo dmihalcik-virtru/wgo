@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -197,6 +199,95 @@ func ListActiveSprints(boardID int) ([]Sprint, error) {
 	return ListSprints(boardID, "active", false)
 }
 
+// BoardFilterIDContext reads the saved filter that defines a board's issue
+// population. The board get response omits the filter; scope query exposes
+// it. A project key alone need not have the same scope as the board.
+func BoardFilterIDContext(ctx context.Context, boardID int) (int, error) {
+	data, err := runContext(ctx, "jira", "board", "scope", "query", "--id", fmt.Sprintf("%d", boardID))
+	if err != nil {
+		return 0, fmt.Errorf("board %d filter: %w", boardID, err)
+	}
+	var value any
+	if err := json.Unmarshal(data, &value); err != nil {
+		return 0, fmt.Errorf("board %d filter: parse board: %w", boardID, err)
+	}
+	if id := boardFilterID(value); id > 0 {
+		return id, nil
+	}
+	return 0, fmt.Errorf("board %d has no readable filter ID in twg jira board scope query; planning needs its saved filter to state board-wide coverage", boardID)
+}
+
+func boardFilterID(value any) int {
+	switch v := value.(type) {
+	case map[string]any:
+		for _, key := range []string{"filterId", "filterID"} {
+			if n := jsonInt(v[key]); n > 0 {
+				return n
+			}
+		}
+		if filter, ok := v["filter"].(map[string]any); ok {
+			if n := jsonInt(filter["id"]); n > 0 {
+				return n
+			}
+		}
+		for _, child := range v {
+			if n := boardFilterID(child); n > 0 {
+				return n
+			}
+		}
+	case []any:
+		for _, item := range v {
+			if n := boardFilterID(item); n > 0 {
+				return n
+			}
+		}
+	}
+	return 0
+}
+
+func jsonInt(value any) int {
+	switch v := value.(type) {
+	case float64:
+		if v > 0 && v == float64(int(v)) {
+			return int(v)
+		}
+	case string:
+		n, _ := strconv.Atoi(v)
+		return n
+	}
+	return 0
+}
+
+// PlanningJQL searches a board's saved-filter population for tickets in
+// future sprints and work not done in no active or future sprint. The JQL
+// functions also exclude sprints from other boards that share this filter's
+// issues. Closed sprint history does not remove an unscheduled ticket.
+func PlanningJQL(filterID int, active, future []int) string {
+	future = slices.Clone(future)
+	slices.Sort(future)
+	future = slices.Compact(future)
+	ids := append(slices.Clone(active), future...)
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+	list := func(values []int) string {
+		parts := make([]string, len(values))
+		for i, n := range values {
+			parts[i] = strconv.Itoa(n)
+		}
+		return strings.Join(parts, ",")
+	}
+	known := "sprint NOT IN openSprints() AND sprint NOT IN futureSprints()"
+	if len(ids) > 0 {
+		known = "sprint NOT IN (" + list(ids) + ") AND " + known
+	}
+	unscheduled := "((" + known + ") OR sprint is EMPTY)"
+	selection := "statusCategory != Done AND " + unscheduled
+	if len(future) > 0 {
+		selection = "sprint in (" + list(future) + ") OR (" + selection + ")"
+	}
+	return fmt.Sprintf("filter = %d AND (%s) ORDER BY updated DESC", filterID, selection)
+}
+
 // SearchIssues runs a JQL search and returns the matching issues. fields is the
 // list of issue fields to request. Pass nil for the default.
 func SearchIssues(jql string, fields []string) ([]Issue, error) {
@@ -324,31 +415,32 @@ func SearchIssuesJSONContext(ctx context.Context, jql string, fields []string, l
 		if cursor != "" {
 			args = append(args, "--after", cursor)
 		}
-		data, err := runContext(ctx, args...)
+		env, err := runEnvelopeContext(ctx, args...)
 		if err != nil {
 			return nil, fmt.Errorf("search issues: %w", err)
 		}
 		var page struct {
 			Issues   []json.RawMessage `json:"issues"`
-			PageInfo struct {
-				HasNextPage bool   `json:"hasNextPage"`
-				NextCursor  string `json:"nextCursor"`
-			} `json:"pageInfo"`
+			PageInfo paginationInfo    `json:"pageInfo"`
 		}
-		if err := json.Unmarshal(data, &page); err != nil {
+		if err := json.Unmarshal(env.Data, &page); err != nil {
 			return nil, fmt.Errorf("parse search results: %w", err)
+		}
+		pageInfo := env.PageInfo
+		if !pageInfo.HasNextPage && pageInfo.NextCursor == "" {
+			pageInfo = page.PageInfo // older twg envelopes nested it in data
 		}
 		issues = append(issues, page.Issues...)
 		if len(issues) > limit {
 			issues = issues[:limit]
 		}
-		if !page.PageInfo.HasNextPage {
+		if !pageInfo.HasNextPage {
 			break
 		}
-		if page.PageInfo.NextCursor == "" || seen[page.PageInfo.NextCursor] {
+		if pageInfo.NextCursor == "" || seen[pageInfo.NextCursor] {
 			return nil, fmt.Errorf("search issues: twg returned a repeated or empty pagination cursor")
 		}
-		cursor = page.PageInfo.NextCursor
+		cursor = pageInfo.NextCursor
 		seen[cursor] = true
 	}
 	return issues, nil

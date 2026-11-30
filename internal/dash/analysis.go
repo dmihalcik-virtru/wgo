@@ -183,6 +183,10 @@ type SprintInfo struct {
 // unassigned tickets.
 const TicketScopeConfiguredPeopleAndUnassigned = "configured_people_and_unassigned"
 
+// TicketScopeBoard is a ticket found by the configured board's saved-filter
+// planning search, irrespective of its assignee.
+const TicketScopeBoard = "board"
+
 // SourcePart is the freshness of one unit a source fetches separately.
 type SourcePart struct {
 	// Name identifies the unit, such as "alice/open-authored" or "board 42".

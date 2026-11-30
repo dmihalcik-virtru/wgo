@@ -122,6 +122,9 @@ func TestLivePageInBrowser(t *testing.T) {
 		// Screenshot sets describe the analysis fixture, not the small
 		// query-vector page used by the core interaction checks.
 		shotView, err := LoadFixture(analysisFixturePath)
+		if os.Getenv("WGO_SHOT_SET") == "planning" {
+			shotView, err = LoadFixture(planningFixturePath)
+		}
 		if err != nil {
 			t.Fatal(err)
 		}

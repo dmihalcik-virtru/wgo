@@ -268,19 +268,19 @@ func oneLine(s string) string {
 	return s
 }
 
-// markPaused shows a Jira pause on the sources it holds up: jira, and
-// jira_sprints when a board is configured, are in error with its reason.
+// markPaused shows a Jira pause on the ticket, sprint and planning sources
+// it holds up, when each has work to look up.
 func (r *Refresher) markPaused(s *Snapshot) {
 	why := r.jira.paused()
 	if why == "" {
 		return
 	}
-	for _, name := range []string{SourceJira, SourceJiraSprints} {
+	for _, name := range []string{SourceJira, SourceJiraSprints, SourceJiraPlanning} {
 		st, ok := s.Sources[name]
 		if !ok || (st.Fresh+st.Stale+st.Unknown+st.Error == 0 && len(st.Parts) == 0) {
 			continue // nothing to look up
 		}
-		if name == SourceJiraSprints && len(st.Parts) == 0 {
+		if (name == SourceJiraSprints || name == SourceJiraPlanning) && len(st.Parts) == 0 {
 			continue // no [jira] board
 		}
 		st.State, st.Detail = Error, why

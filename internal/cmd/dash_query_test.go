@@ -46,14 +46,14 @@ func vectorFixturePath(t *testing.T) string {
 func saveQueryFlags(t *testing.T) {
 	t.Helper()
 	saveDashFlags(t)
-	oq, op, om, oc, og, ol, ov, os2, of, on := dashQuery, dashPreset, dashMD, dashCols, dashGroup, dashLayout, dashView, dashSprint, dashFixture, dashNoOpen
+	oq, op, om, oc, og, ol, ov, os2, ob, of, on := dashQuery, dashPreset, dashMD, dashCols, dashGroup, dashLayout, dashView, dashSprint, dashBoard, dashFixture, dashNoOpen
 	osort := dashSort
 	t.Cleanup(func() {
-		dashQuery, dashPreset, dashMD, dashCols, dashGroup, dashLayout, dashView, dashSprint, dashFixture, dashNoOpen = oq, op, om, oc, og, ol, ov, os2, of, on
+		dashQuery, dashPreset, dashMD, dashCols, dashGroup, dashLayout, dashView, dashSprint, dashBoard, dashFixture, dashNoOpen = oq, op, om, oc, og, ol, ov, os2, ob, of, on
 		dashSort = osort
 	})
 	dashJSON, dashDays, dashPort, dashRefresh = false, dash.DefaultDays, DefaultDashPort, false
-	dashQuery, dashPreset, dashMD, dashCols, dashGroup, dashLayout, dashView, dashSprint, dashFixture, dashNoOpen = "", "", false, "", "", "", "", "", "", false
+	dashQuery, dashPreset, dashMD, dashCols, dashGroup, dashLayout, dashView, dashSprint, dashBoard, dashFixture, dashNoOpen = "", "", false, "", "", "", "", "", "", "", false
 	dashSort = ""
 }
 

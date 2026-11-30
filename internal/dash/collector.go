@@ -75,6 +75,8 @@ type Config struct {
 	// JiraBoard is [jira] board, whose sprints the dash shows (gh-98);
 	// zero means none is configured.
 	JiraBoard int
+	// PlanningLimit bounds one board-wide planning search (default 500).
+	PlanningLimit int
 	// Facts are the [dash.facts] thresholds of the derived attention facts
 	// (gh-99); zero fields mean the defaults.
 	Facts FactThresholds
@@ -124,6 +126,9 @@ func NewCollector(cfg Config) *Collector {
 	}
 	if cfg.InventoryClosedTTL <= 0 {
 		cfg.InventoryClosedTTL = ClosedInventoryTTL(cfg.InventoryTTL)
+	}
+	if cfg.PlanningLimit <= 0 || cfg.PlanningLimit > 500 {
+		cfg.PlanningLimit = 500
 	}
 	c := &Collector{cfg: cfg}
 	if cfg.JJ != nil {

@@ -294,7 +294,7 @@ func TestSprintExtractArgErrors(t *testing.T) {
 		{ExtractArgs{View: "sprint", Group: "repo"}, "group only applies to the rows view"},
 		{ExtractArgs{View: "sprint", Layout: "table"}, "layout only applies to the rows view"},
 		{ExtractArgs{View: "sprint", Sort: []string{"points"}}, "sort only applies to the rows view"},
-		{ExtractArgs{View: "kanban"}, `unknown view "kanban"; the available views are rows and sprint`},
+		{ExtractArgs{View: "kanban"}, `unknown view "kanban"; the available views are planning and rows and sprint and triage`},
 	} {
 		_, err := Extract(v, Fields(), nil, tc.args)
 		if !errors.Is(err, ErrExtractArgs) || !strings.Contains(err.Error(), tc.want) {

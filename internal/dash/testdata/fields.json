@@ -507,12 +507,29 @@
     "ticket"
    ],
    "paths": [
-    "ticket.sprints.state"
+    "ticket.sprints.state",
+    "ticket.planning_state"
    ],
    "values": [
     "active",
     "future",
-    "closed"
+    "closed",
+    "none"
+   ]
+  },
+  {
+   "name": "board_scope",
+   "label": "Jira search scope",
+   "type": "enum",
+   "kinds": [
+    "ticket"
+   ],
+   "paths": [
+    "ticket.board_scope"
+   ],
+   "values": [
+    "configured_people_and_unassigned",
+    "board"
    ]
   },
   {

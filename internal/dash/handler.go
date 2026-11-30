@@ -261,7 +261,7 @@ func (s *server) serveExtract(w http.ResponseWriter, r *http.Request) {
 	p := r.URL.Query()
 	md, err := Extract(v, Fields(), s.opts.Filters, ExtractArgs{
 		Query: p.Get("q"), Cols: SplitCols(p.Get("cols")), Group: p.Get("group"),
-		Layout: p.Get("layout"), View: p.Get("view"), Sprint: p.Get("sprint"), Sort: SplitCols(p.Get("sort")),
+		Layout: p.Get("layout"), View: p.Get("view"), Sprint: p.Get("sprint"), Board: p.Get("board"), Sort: SplitCols(p.Get("sort")),
 		Triage: s.opts.Triage,
 	})
 	if err != nil {

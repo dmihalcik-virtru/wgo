@@ -1,0 +1,38 @@
+/* Board-wide planning view: neutral status ramp with direct text labels. */
+.viewwrap.pv-host { padding: 12px 16px; }
+.pv { font-size: 13px; }
+.pv h2 { margin: 0 0 6px; font-size: 17px; }
+.pv h3 { margin: 0 0 4px; font-size: 15px; }
+.pv h4 { margin: 12px 0 4px; font-size: 12px; }
+.pv p { margin: 4px 0; }
+.pv-scope, .pv-coverage, .pv-dates, .pv-match, .pv-note { color: var(--ink2); font-size: 12px; }
+.pv-gap { max-width: 75ch; }
+.pv-columns { display: flex; gap: 12px; margin: 14px 0 20px; align-items: flex-start; overflow-x: auto; padding-bottom: 10px; }
+.pv-columns:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pv-column { flex: 0 0 300px; padding: 10px 12px; border: 1px solid var(--grid); border-radius: 6px; min-width: 0; }
+.pv-goal { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
+.pv-goal.empty { color: var(--ink2); font-style: italic; }
+.pv-points { display: flex; gap: 2px; min-height: 15px; margin: 7px 0; }
+.pv-seg { display: block; min-width: 0; height: 15px; padding: 0; border: 0; border-radius: 2px; cursor: pointer; background: var(--pv-fill); }
+.pv .done { --pv-fill: var(--ink2); }
+.pv .in_progress { --pv-fill: var(--muted); }
+.pv .todo { --pv-fill: var(--axis); }
+.pv-empty { color: var(--ink2); font-style: italic; font-size: 12px; }
+.pv-labels, .pv-assignees { list-style: none; padding: 0; margin: 4px 0 0; }
+.pv-labels li, .pv-assignees li { margin: 2px 0; }
+.pv-part { border: 1px solid transparent; border-radius: 3px; background: none; color: var(--ink); padding: 2px 4px; text-align: left; font-size: 12px; cursor: pointer; }
+.pv-part[aria-pressed=true] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.pv-swatch { display: inline-block; background: var(--pv-fill); width: 9px; height: 9px; margin-right: 5px; border-radius: 2px; }
+.pv-candidates { flex: 0 0 560px; min-width: 0; padding: 10px 12px; border: 1px solid var(--grid); border-radius: 6px; }
+.pv-match button { margin-left: 8px; font-size: 12px; }
+.pv-scroll { overflow-x: auto; }
+.pv-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.pv-table th, .pv-table td { padding: 5px 8px; border-bottom: 1px solid var(--grid); text-align: left; vertical-align: top; }
+.pv-table th { color: var(--ink2); white-space: nowrap; }
+.pv-table td:first-child, .pv-table td:nth-child(4) { white-space: nowrap; }
+.pv-table tr[data-id] { cursor: pointer; }
+.pv-table tr.outside td { opacity: .45; }
+.pv-table tr.selected td { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); opacity: 1; }
+.pv-table tr.selected td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.pv-table tr:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (max-width: 700px) { .pv-column { flex-basis: min(300px, 85vw); } .pv-candidates { flex-basis: min(560px, 85vw); } }

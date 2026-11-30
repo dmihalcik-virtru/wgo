@@ -127,6 +127,7 @@ func (c *Collector) addSprints(b *builder, effortNode func(string) string, jira 
 					continue
 				}
 				tid := c.sprintTicketNode(b, t, boardPart.State, res, jira, addJob)
+				b.nodes[tid].Ticket.BoardScope = TicketScopeConfiguredPeopleAndUnassigned
 				// The search found it in this sprint: a known sprint list
 				// that lacks it is older than the search, so add it rather
 				// than let the facts contradict the edge.
