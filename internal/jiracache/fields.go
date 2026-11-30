@@ -17,12 +17,15 @@ import (
 const FieldsTTL = 7 * 24 * time.Hour
 
 // Fields are a site's custom field IDs found by discovery, keyed like
-// [jira.fields]. An empty ID was not found.
+// [jira.fields]. An empty ID was not found. TeamAssignmentVerified marks a
+// team ID checked against the exact display name for the Jira write command;
+// older read-only discovery also accepts a field named just "Team".
 type Fields struct {
-	StoryPoints string `json:"story_points,omitempty"`
-	Sprint      string `json:"sprint,omitempty"`
-	Team        string `json:"team,omitempty"`
-	EpicLink    string `json:"epic_link,omitempty"`
+	StoryPoints            string `json:"story_points,omitempty"`
+	Sprint                 string `json:"sprint,omitempty"`
+	Team                   string `json:"team,omitempty"`
+	EpicLink               string `json:"epic_link,omitempty"`
+	TeamAssignmentVerified bool   `json:"team_assignment_verified,omitempty"`
 }
 
 type fieldsEntry struct {

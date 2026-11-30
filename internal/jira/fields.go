@@ -14,8 +14,8 @@ var fieldNames = []struct{ name, field string }{
 	{"story points", FieldStoryPoints},
 	{"story point estimate", FieldStoryPoints},
 	{"sprint", FieldSprint},
-	{"team", FieldTeam},
 	{"team assignment", FieldTeam},
+	{"team", FieldTeam},
 	{"epic link", FieldEpicLink},
 }
 

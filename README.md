@@ -1576,6 +1576,27 @@ discovered stays unknown, and the dashboard says which key to set. It never
 shows a blank as "none". Find a site's IDs in any ticket's JSON:
 `twg jira workitem field update-metadata --id TEAM-123 -o json`.
 
+To fill blank **Team Assignment** values below a Jira parent, preview the
+changes first, then opt in to Jira writes with `--apply`:
+
+```sh
+wgo jira team sync --parent DSPX-5729
+wgo jira team sync --parent DSPX-5729 --apply
+wgo jira team sync --team Signet
+wgo jira team sync --team Signet --apply
+```
+
+`--epic KEY` is an alias for `--parent KEY`. A team scope selects every epic
+with that Team Assignment. The command follows direct Jira parents through
+child epics, tickets, and sub-tasks. It sets only blank values, leaves an
+explicit child team intact, and stops at that child's subtree. Preview makes
+no Jira updates; `wgo .`, `wgo dash`, and other read-only commands never run
+this sync. Apply re-reads values before each update and reports changed,
+unchanged, skipped, and failed items. Re-running it leaves already assigned
+work unchanged. Only the resolved `Team Assignment` custom field is written;
+`twg`'s separate `--team` update flag is not used. If discovery cannot identify
+one exact field, set `[jira.fields] team = "customfield_<id>"` for the site.
+
 The board's sprints are cached for 15 minutes in
 `~/.wgo/cache/jira/sprints/board-<id>.json`. Each active sprint's search
 is bounded to 200 tickets that are unassigned or assigned to the people the
