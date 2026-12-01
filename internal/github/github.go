@@ -141,6 +141,7 @@ func PRBranch(owner, repo string, number int) (string, error) {
 // fork PRs).
 type PRHeadInfo struct {
 	Ref      string // headRefName, the branch on the head repo
+	BaseRef  string // baseRefName, the target branch on the base repo
 	OID      string // headRefOid, the 40-char commit id
 	RepoSlug string // headRepository.FullName ("owner/repo")
 }
@@ -159,6 +160,7 @@ func GetPRHeadRef(slug string, number int) (*PRHeadInfo, error) {
 	}
 	return &PRHeadInfo{
 		Ref:      pr.Head.Ref,
+		BaseRef:  pr.Base.Ref,
 		OID:      pr.Head.SHA,
 		RepoSlug: pr.Head.Repo.FullName,
 	}, nil

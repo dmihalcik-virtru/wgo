@@ -279,25 +279,31 @@ func runTo(rawURL string) error {
 
 	logTo("resolved branch: %s", branch)
 
-	// 4. Search for existing checkout
-	existing, err := findExistingCheckout(jjc, cfg, parsed.Owner, parsed.Repo, workspaceBookmarkNames(parsed, branch))
-	if err == nil && existing != "" {
+	// 4. Search for existing checkout, sharing any matched main clones with
+	// step 5 so discovery and remote inspection do not run twice on a miss.
+	bookmarks := workspaceBookmarkNames(parsed, branch)
+	canonical := canonicalWorktreePath(cfg, parsed, branch)
+	existing, clones := lookupExistingCheckout(jjc, cfg, parsed.Owner, parsed.Repo, bookmarks, canonical)
+	if existing != "" {
 		logTo("found existing checkout")
 		fmt.Println(existing)
 		return nil
 	}
 
 	// 5. Find or clone the repo
-	repoPath, err := findOrCloneRepo(jjc, cfg, parsed.Owner, parsed.Repo)
-	if err != nil {
-		return err
+	var repoPath string
+	if len(clones) > 0 {
+		repoPath = clones[0]
+		logTo("using existing clone: %s", repoPath)
+	} else {
+		repoPath, err = cloneOrInitRepo(jjc, cfg, parsed.Owner, parsed.Repo, true)
+		if err != nil {
+			return err
+		}
 	}
 
-	// 6. Fetch latest (best-effort)
-	logTo("fetching latest...")
-	_ = jjc.GitFetch(repoPath, "", nil)
-
-	// 7. Create workspace
+	// 6. Create workspace (each URL arm fetches only the refs it needs rather
+	// than importing every ref on origin).
 	wtPath, err := createWorktree(jjc, repoPath, cfg, parsed, branch)
 	if err != nil {
 		return err
@@ -344,20 +350,23 @@ func runToBranch(jjc jj.Client, cfg *config.Config, parsed *gh.ParsedURL) error 
 		if toOnParent != "" {
 			logTo("warning: --on is ignored for a trunk checkout")
 		}
-		logTo("fetching latest...")
-		_ = jjc.GitFetch(repoPath, "", nil)
+		logTo("fetching %s...", branch)
+		_ = jjc.GitFetch(repoPath, "", uniqueStrings(branch))
 		return printMainsCheckout(jjc, cfg, repoPath, branch)
 	}
 
-	existing, err := findExistingCheckout(jjc, cfg, parsed.Owner, parsed.Repo, workspaceBookmarkNames(parsed, branch))
-	if err == nil && existing != "" {
+	bookmarks := workspaceBookmarkNames(parsed, branch)
+	canonical := canonicalWorktreePath(cfg, parsed, branch)
+	existing := findExistingCheckoutForBranch(jjc, cfg, repoPath, parsed.Owner, parsed.Repo, bookmarks, canonical)
+	if existing != "" {
 		logTo("found existing checkout")
 		fmt.Println(existing)
 		return nil
 	}
 
-	logTo("fetching latest...")
-	_ = jjc.GitFetch(repoPath, "", nil)
+	fetchRefs := uniqueStrings(branch, localTrunk)
+	logTo("fetching %s...", strings.Join(fetchRefs, ", "))
+	_ = jjc.GitFetch(repoPath, "", fetchRefs)
 
 	wtPath, err := createWorktree(jjc, repoPath, cfg, parsed, branch)
 	if err != nil {
@@ -515,23 +524,9 @@ func runToLocal(short string) error {
 		return runTo(rawURL)
 	}
 
-	// No branch: find any checkout of owner/repo
-	disc := discovery.FromConfig(cfg)
-	repos, err := disc.DiscoverAll()
-	if err != nil {
-		return fmt.Errorf("discovery: %w", err)
-	}
-	for _, r := range repos {
-		if !matchesRemote(jjc, r.Path, owner, repo) {
-			continue
-		}
-		// Discovery walk order is arbitrary, so the first match is often a
-		// secondary workspace under worktrees_dir. "owner/repo" with no branch
-		// means the repo itself, which is the main clone.
-		mainPath := r.Path
-		if r.IsWorktree && r.MainRepoPath != "" {
-			mainPath = r.MainRepoPath
-		}
+	// No branch: find the main clone of owner/repo without scanning every
+	// secondary workspace's remotes.
+	if mainPath := firstMatchingMainRepo(jjc, cfg, owner, repo); mainPath != "" {
 		logTo("found existing checkout")
 		return printMainsCheckout(jjc, cfg, mainPath, localTrunkBookmark(jjc, mainPath))
 	}
@@ -574,65 +569,6 @@ func workspaceBookmarkNames(parsed *gh.ParsedURL, branch string) []string {
 	return append(names, branch)
 }
 
-// findExistingCheckout searches discovered repos for one whose origin
-// matches owner/repo and has a workspace whose @ carries any of bookmarks.
-func findExistingCheckout(jjc jj.Client, cfg *config.Config, owner, repo string, bookmarks []string) (string, error) {
-	disc := discovery.FromConfig(cfg)
-	repos, err := disc.DiscoverAll()
-	if err != nil {
-		return "", err
-	}
-
-	// currentBookmark yields "" for a workspace with no bookmark, which must
-	// not match a caller that passed an empty name through.
-	carries := func(path string) bool {
-		cur := currentBookmark(jjc, path)
-		return cur != "" && slices.Contains(bookmarks, cur)
-	}
-
-	for _, r := range repos {
-		if !matchesRemote(jjc, r.Path, owner, repo) {
-			continue
-		}
-
-		// Check the workspace at r.Path itself first.
-		if carries(r.Path) {
-			return r.Path, nil
-		}
-
-		// Then check sibling workspaces.
-		workspaces, err := jjc.ListWorkspaces(r.Path)
-		if err != nil {
-			continue
-		}
-		for _, ws := range workspaces {
-			if carries(ws.Path) {
-				return ws.Path, nil
-			}
-		}
-	}
-
-	return "", fmt.Errorf("not found")
-}
-
-// matchesRemote checks if any of a repo's remotes match the given owner/repo.
-// This handles fork setups where origin is a fork and upstream is the canonical repo.
-func matchesRemote(jjc jj.Client, repoPath, owner, repo string) bool {
-	target := owner + "/" + repo
-	remotes, err := jjc.RemoteURLs(repoPath)
-	if err != nil {
-		return false
-	}
-	for _, remoteURL := range remotes {
-		// Handle HTTPS (github.com/owner/repo.git) and SSH (git@github.com:owner/repo.git)
-		remoteURL = strings.TrimSuffix(remoteURL, ".git")
-		if strings.HasSuffix(remoteURL, target) {
-			return true
-		}
-	}
-	return false
-}
-
 // findOrCloneRepo locates an existing clone or creates one, falling back to an
 // empty local repo when the clone fails.
 func findOrCloneRepo(jjc jj.Client, cfg *config.Config, owner, repo string) (string, error) {
@@ -655,22 +591,14 @@ func findOrCloneRepoNoInit(jjc jj.Client, cfg *config.Config, owner, repo string
 }
 
 func findOrCloneRepoOpt(jjc jj.Client, cfg *config.Config, owner, repo string, initOnCloneFailure bool) (string, error) {
-	// Search existing repos
-	disc := discovery.FromConfig(cfg)
-	repos, err := disc.DiscoverAll()
-	if err == nil {
-		for _, r := range repos {
-			if matchesRemote(jjc, r.Path, owner, repo) {
-				mainPath := r.Path
-				if r.IsWorktree && r.MainRepoPath != "" {
-					mainPath = r.MainRepoPath
-				}
-				logTo("using existing clone: %s", mainPath)
-				return mainPath, nil
-			}
-		}
+	if mainPath := firstMatchingMainRepo(jjc, cfg, owner, repo); mainPath != "" {
+		logTo("using existing clone: %s", mainPath)
+		return mainPath, nil
 	}
+	return cloneOrInitRepo(jjc, cfg, owner, repo, initOnCloneFailure)
+}
 
+func cloneOrInitRepo(jjc jj.Client, cfg *config.Config, owner, repo string, initOnCloneFailure bool) (string, error) {
 	// Clone into mains_dir
 	if cfg.Worktree.MainsDir == "" {
 		return "", fmt.Errorf("worktree.mains_dir not configured; cannot clone")
@@ -783,14 +711,7 @@ func createWorktree(jjc jj.Client, repoPath string, cfg *config.Config, parsed *
 		logTo("enabling colocation for %s...", repoPath)
 	}
 
-	var wtPath string
-	if parsed.Type == gh.URLTypePR {
-		wtPath = filepath.Join(cfg.Worktree.WorktreesDir,
-			"pr-"+parsed.Identifier+"-"+gh.SanitizeBranch(branch),
-			parsed.Owner, parsed.Repo)
-	} else {
-		wtPath = filepath.Join(cfg.Worktree.WorktreesDir, gh.SanitizeBranch(branch), parsed.Repo)
-	}
+	wtPath := worktreeDestPath(cfg.Worktree.WorktreesDir, parsed, branch)
 
 	// Check if path already exists (e.g. from a previous run).
 	if info, err := os.Stat(wtPath); err == nil && info.IsDir() {
@@ -799,8 +720,7 @@ func createWorktree(jjc jj.Client, repoPath string, cfg *config.Config, parsed *
 		// comparing against `branch` alone never matched and every re-run tried
 		// to move @ onto a bookmark that by construction does not exist.
 		want := workspaceBookmarkNames(parsed, branch)
-		cur := currentBookmark(jjc, wtPath)
-		if cur != "" && slices.Contains(want, cur) {
+		if workspaceCarriesAny(jjc, wtPath, want) {
 			logTo("workspace path already exists")
 			return wtPath, nil
 		}
@@ -834,6 +754,9 @@ func createWorktree(jjc jj.Client, repoPath string, cfg *config.Config, parsed *
 	case gh.URLTypeIssue:
 		startPoint := ""
 		if toOnParent != "" {
+			fetchRefs := uniqueStrings(toOnParent, branch)
+			logTo("fetching %s...", strings.Join(fetchRefs, ", "))
+			_ = jjc.GitFetch(repoPath, "", fetchRefs)
 			exists, err := bookmarkExists(jjc, repoPath, toOnParent)
 			if err != nil {
 				return "", err
@@ -848,8 +771,15 @@ func createWorktree(jjc jj.Client, repoPath string, cfg *config.Config, parsed *
 		} else {
 			defaultBranch, err := defaultBranchFor(jjc, repoPath)
 			if err != nil {
-				defaultBranch = "main"
+				if local := localTrunkBookmark(jjc, repoPath); local != "" {
+					defaultBranch = local
+				} else {
+					defaultBranch = "main"
+				}
 			}
+			fetchRefs := uniqueStrings(defaultBranch, branch)
+			logTo("fetching %s...", strings.Join(fetchRefs, ", "))
+			_ = jjc.GitFetch(repoPath, "", fetchRefs)
 			if err := ensureTrunk(jjc, repoPath, defaultBranch, parsed.Repo); err != nil {
 				return "", fmt.Errorf("bootstrap %s: %w", defaultBranch, err)
 			}
@@ -874,7 +804,8 @@ func createWorktree(jjc jj.Client, repoPath string, cfg *config.Config, parsed *
 		// target PR and fetch every member. A lone PR resolves to a one-entry
 		// stack, so the common single-PR case falls out of the same code path.
 		logTo("resolving stack for PR #%d...", num)
-		members, err := stack.ResolveStack(gh.NewClient(), repoPath, stack.PRRef{Number: num})
+		ghClient := gh.NewClient(gh.WithSlugResolver(func(string) (string, error) { return baseSlug, nil }))
+		members, err := stack.ResolveStack(ghClient, repoPath, stack.PRRef{Number: num})
 		if err != nil || len(members) == 0 {
 			// Degrade to single-PR checkout when stack resolution is unavailable.
 			if err != nil {
@@ -885,7 +816,8 @@ func createWorktree(jjc jj.Client, repoPath string, cfg *config.Config, parsed *
 				return "", e
 			}
 			members = []stack.StackMember{{
-				Branch: info.Ref, PRNumber: num, HeadSlug: info.RepoSlug, HeadOID: info.OID,
+				Branch: info.Ref, PRNumber: num, Base: info.BaseRef,
+				HeadSlug: info.RepoSlug, HeadOID: info.OID,
 			}}
 		}
 
@@ -894,14 +826,13 @@ func createWorktree(jjc jj.Client, repoPath string, cfg *config.Config, parsed *
 			named = &members[len(members)-1]
 		}
 
-		// (A) Fetch every head branch: batch same-repo refs into one fetch;
-		// each fork head comes from its own remote.
-		var sameRepoRefs []string
+		// (A) Fetch every head branch plus the stack's base ref (and --on
+		// parent when given): batch same-repo refs into one fetch; each fork
+		// head comes from its own remote.
 		forkRemote := map[int]string{}
 		for i := range members {
 			m := &members[i]
-			if m.HeadSlug == "" || m.HeadSlug == baseSlug {
-				sameRepoRefs = append(sameRepoRefs, m.Branch)
+			if m.HeadSlug == "" || strings.EqualFold(m.HeadSlug, baseSlug) {
 				continue
 			}
 			remote := fmt.Sprintf("pr-%d-fork", m.PRNumber)
@@ -915,11 +846,16 @@ func createWorktree(jjc jj.Client, repoPath string, cfg *config.Config, parsed *
 				return "", fmt.Errorf("fetch %s from %s: %w", m.Branch, remote, err)
 			}
 		}
+		sameRepoRefs, auxOriginRefs := prOriginFetchRefs(baseSlug, members, toOnParent)
 		if len(sameRepoRefs) > 0 {
-			logTo("fetching %d branch(es) from origin...", len(sameRepoRefs))
-			if err := jjc.GitFetch(repoPath, "origin", sameRepoRefs); err != nil {
+			originRefs := append(sameRepoRefs, auxOriginRefs...)
+			logTo("fetching %d branch(es) from origin...", len(originRefs))
+			if err := jjc.GitFetch(repoPath, "origin", originRefs); err != nil {
 				return "", fmt.Errorf("fetch stack from origin: %w", err)
 			}
+		} else if len(auxOriginRefs) > 0 {
+			logTo("fetching %d base branch(es) from origin...", len(auxOriginRefs))
+			_ = jjc.GitFetch(repoPath, "origin", auxOriginRefs)
 		}
 
 		// (B) Track or pin a bookmark per member (see trackOrPinMember).
@@ -1295,4 +1231,44 @@ func chooseLandingNode(members []stack.StackMember, bmFor map[int]string, named 
 
 func recordStackParent(_, _, _ string) error {
 	return nil
+}
+
+// uniqueStrings returns non-empty values in order, dropping duplicates.
+func uniqueStrings(vals ...string) []string {
+	seen := make(map[string]bool, len(vals))
+	var out []string
+	for _, v := range vals {
+		if v == "" || seen[v] {
+			continue
+		}
+		seen[v] = true
+		out = append(out, v)
+	}
+	return out
+}
+
+// prOriginFetchRefs splits the origin branches needed for a PR checkout into:
+//   - sameRepo: head branches of stack members hosted in baseSlug (required)
+//   - aux: base branches (such as trunk) and --on parent not already in
+//     sameRepo, so trunk@origin stays fresh and merged PR commits whose head
+//     branch was deleted on GitHub are still brought down via their base ref.
+func prOriginFetchRefs(baseSlug string, members []stack.StackMember, onParent string) (sameRepo, aux []string) {
+	seen := map[string]bool{}
+	for _, m := range members {
+		if (m.HeadSlug == "" || strings.EqualFold(m.HeadSlug, baseSlug)) && m.Branch != "" && !seen[m.Branch] {
+			seen[m.Branch] = true
+			sameRepo = append(sameRepo, m.Branch)
+		}
+	}
+	for _, m := range members {
+		if m.Base != "" && !seen[m.Base] {
+			seen[m.Base] = true
+			aux = append(aux, m.Base)
+		}
+	}
+	if onParent != "" && !seen[onParent] {
+		seen[onParent] = true
+		aux = append(aux, onParent)
+	}
+	return sameRepo, aux
 }
