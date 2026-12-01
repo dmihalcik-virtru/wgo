@@ -58,7 +58,23 @@ Ensure `wgo` and `jj` (`>=0.42`) are installed. The plugin automatically prepend
 
 ## Installation
 
-### 1. Install the runtime plugin and slash commands
+Run `wgo setup opencode` to install the runtime plugin, slash commands, and
+`./plugins/wgo` registration from the running `wgo` binary. The command keeps
+existing JSONC comments, permissions, and unrelated plugins. Use
+`wgo setup opencode --dry-run` to preview every change,
+`wgo setup opencode --check` to diagnose missing tools or installed-file drift,
+and `wgo setup opencode --uninstall` to remove files recorded in its manifest.
+Pass `--commands=false` to skip installing slash commands. The config directory
+comes from `OPENCODE_CONFIG_DIR`, then `XDG_CONFIG_HOME/opencode`, then
+`~/.config/opencode`.
+
+The command does not merge the example shell permissions, `cli.json`, or
+`AGENTS.md` below; review and add those settings to suit your environment.
+It refuses to replace an existing plugin directory or command file that it did
+not install. If you previously copied or symlinked these files manually, move
+them aside before using the command.
+
+### Manual installation: runtime plugin and slash commands
 
 From the root of your `wgo` checkout, symlink (recommended so updates track `wgo`) or copy `plugins/wgo` and `commands/*.md` into `~/.config/opencode/`:
 
