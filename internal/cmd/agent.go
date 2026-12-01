@@ -393,13 +393,6 @@ func runAgentStart(w io.Writer, o agentStartOpts) error {
 // inferred ID, because `agent start --session` adopted it, is not inferred
 // and is kept.
 func dropInferredDuplicate(state *store.State, tool, wsRoot string, pid int, start int64) bool {
-	if tool == "opencode" {
-		// OpenCode conversations share one daemon PID. A hook for one session
-		// cannot identify a different inferred session by that process. An
-		// inferred session keyed by OPENCODE_SESSION_ID is adopted by its hook
-		// through UpsertAgentSession instead of needing a separate deletion.
-		return false
-	}
 	id := store.InferredAgentSessionID(tool, wsRoot)
 	sess := state.GetAgentSession(id)
 	if sess == nil || sess.Source != store.SourceInferred || recordsOtherAgent(*sess, pid, start) {
@@ -706,6 +699,10 @@ func heartbeatAgent(wsRoot, repoPath, branch string, branchKnown bool) {
 		now := agentNow()
 		changed := state.PruneAgentSessions(now, agentPolicy()) > 0
 
+		if openCodeSessionID != "" {
+			return heartbeatOpenCodeSession(state, openCodeSessionID, wsRoot, repoPath, branch, branchKnown, now, self, changed)
+		}
+
 		var managed []store.AgentSession
 		var inferred *store.AgentSession
 		for _, sess := range state.AgentSessionsIn(wsRoot) {
@@ -718,23 +715,23 @@ func heartbeatAgent(wsRoot, repoPath, branch string, branchKnown bool) {
 				inferred = &sess
 			}
 		}
+		if name == "opencode" && len(managed) > 0 {
+			// OpenCode conversations share one daemon PID, so without
+			// OPENCODE_SESSION_ID we cannot tell which managed conversation
+			// owns this process; leave them alone and drop any inferred
+			// duplicate in this workspace.
+			if inferred != nil {
+				pid, start := self()
+				changed = dropInferredDuplicate(state, name, wsRoot, pid, start) || changed
+			}
+			return changed, nil
+		}
 		target := store.AgentSession{
 			ID: inferredID, Tool: name,
 			WorktreePath: wsRoot, RepoPath: repoPath, Branch: branch, Source: store.SourceInferred,
 		}
 		existing := inferred
-		own, ok := store.AgentSession{}, false
-		if openCodeSessionID != "" {
-			for _, sess := range managed {
-				if sess.ID == openCodeSessionID && proc.Check(procInspector, sess.PID, sess.ProcStart) != proc.Exited {
-					own, ok = sess, true
-					break
-				}
-			}
-		} else {
-			own, ok = ownSession(managed, self)
-		}
-		if ok {
+		if own, ok := ownSession(managed, self); ok {
 			if inferred != nil {
 				pid, start := self()
 				changed = dropInferredDuplicate(state, name, wsRoot, pid, start) || changed
@@ -762,6 +759,93 @@ func heartbeatAgent(wsRoot, repoPath, branch string, branchKnown bool) {
 	if err != nil {
 		debugf("agent heartbeat: %v", err)
 	}
+}
+
+// heartbeatOpenCodeSession handles an env-detected OpenCode heartbeat keyed by
+// OPENCODE_SESSION_ID. Because sessionID is global across workspaces, it checks
+// state by ID first so commands run from a child workspace of a group folder or
+// from another directory (e.g. `wgo -C /mains/repo .`) cannot relocate or
+// clobber an existing session's workspace and bookmark, and an exited explicit
+// session is never resurrected.
+func heartbeatOpenCodeSession(
+	state *store.State,
+	sessionID, wsRoot, repoPath, branch string,
+	branchKnown bool,
+	now time.Time,
+	self func() (int, int64),
+	changed bool,
+) (bool, error) {
+	cur := state.GetAgentSession(sessionID)
+	if cur != nil {
+		if cur.Source != store.SourceInferred {
+			if proc.Check(procInspector, cur.PID, cur.ProcStart) == proc.Exited {
+				return changed, nil
+			}
+			if cur.WorktreePath != wsRoot {
+				if editedWorkspace(cur.WorktreePath, filepath.Join(wsRoot, "x")) != wsRoot {
+					return changed, nil
+				}
+				if now.Sub(cur.LastActivity) < heartbeatThrottle {
+					return changed, nil
+				}
+				if _, err := state.UpsertAgentSession(store.AgentSession{
+					ID: cur.ID, Tool: cur.Tool, WorktreePath: cur.WorktreePath,
+				}, now); err != nil {
+					return false, err
+				}
+				return true, nil
+			}
+			if state.GetAgentSession(store.InferredAgentSessionID("opencode", wsRoot)) != nil {
+				pid, start := self()
+				changed = dropInferredDuplicate(state, "opencode", wsRoot, pid, start) || changed
+			}
+			bookmarkChanged := branchKnown && branch != cur.Branch
+			if now.Sub(cur.LastActivity) < heartbeatThrottle && !bookmarkChanged {
+				return changed, nil
+			}
+			saved, err := state.UpsertAgentSession(store.AgentSession{
+				ID: cur.ID, Tool: cur.Tool, WorktreePath: cur.WorktreePath, RepoPath: repoPath, Branch: branch,
+			}, now)
+			if err != nil {
+				return false, err
+			}
+			if branchKnown {
+				state.SetAgentBookmark(saved.ID, branch)
+			}
+			return true, nil
+		}
+		if cur.WorktreePath != wsRoot {
+			if editedWorkspace(cur.WorktreePath, filepath.Join(wsRoot, "x")) != wsRoot {
+				return changed, nil
+			}
+			if now.Sub(cur.LastActivity) < heartbeatThrottle {
+				return changed, nil
+			}
+			if _, err := state.UpsertAgentSession(store.AgentSession{
+				ID: cur.ID, Tool: cur.Tool, WorktreePath: cur.WorktreePath, Source: store.SourceInferred,
+			}, now); err != nil {
+				return false, err
+			}
+			return true, nil
+		}
+		bookmarkChanged := branchKnown && branch != cur.Branch
+		if now.Sub(cur.LastActivity) < heartbeatThrottle && !bookmarkChanged {
+			return changed, nil
+		}
+	}
+	pid, start := self()
+	saved, err := state.UpsertAgentSession(store.AgentSession{
+		ID: sessionID, Tool: "opencode",
+		WorktreePath: wsRoot, RepoPath: repoPath, Branch: branch,
+		Source: store.SourceInferred, PID: pid, ProcStart: start,
+	}, now)
+	if err != nil {
+		return false, err
+	}
+	if branchKnown {
+		state.SetAgentBookmark(saved.ID, branch)
+	}
+	return true, nil
 }
 
 // ownSession picks, from the managed sessions of one tool in one workspace

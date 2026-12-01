@@ -23,12 +23,17 @@ func TestOpenCodeEditedPath(t *testing.T) {
 	for _, tc := range []struct {
 		name, tool, input, want string
 	}{
+		{"edit v2 path", "edit", `{"path":"/ws/api/main.go"}`, "/ws/api/main.go"},
+		{"write v2 path", "write", `{"path":"/ws/api/main.go"}`, "/ws/api/main.go"},
 		{"edit camel", "edit", `{"filePath":"/ws/api/../api/main.go"}`, "/ws/api/main.go"},
 		{"write snake", "write", `{"file_path":"/ws/api/main.go"}`, "/ws/api/main.go"},
 		{"patch camel", "patch", `{"filePath":"/ws/api/main.go"}`, "/ws/api/main.go"},
+		{"mixed case patch", "Patch", `{"path":"/ws/api/main.go"}`, "/ws/api/main.go"},
 		{"multiedit snake", "multiedit", `{"file_path":"/ws/api/main.go"}`, "/ws/api/main.go"},
 		{"relative edit", "edit", `{"filePath":"api/main.go"}`, ""},
+		{"relative v2 path", "edit", `{"path":"api/main.go"}`, ""},
 		{"read only", "read", `{"filePath":"/ws/api/main.go"}`, ""},
+		{"read v2 path", "read", `{"path":"/ws/api/main.go"}`, ""},
 		{"search", "grep", `{"file_path":"/ws/api/main.go"}`, ""},
 		{"malformed input", "edit", `{`, ""},
 	} {

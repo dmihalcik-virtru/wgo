@@ -133,8 +133,9 @@ func (p hookPayload) eventName() string {
 // working in it.
 var fileEditTools = map[string]bool{"Edit": true, "MultiEdit": true, "Write": true, "NotebookEdit": true}
 
-// OpenCode sends lower-case tool names and filePath (or file_path). Reads
-// are deliberately excluded so they cannot move a session's edit focus.
+// OpenCode sends lower-case tool names and path (V2), filePath (V1), or
+// file_path. Reads are deliberately excluded so they cannot move a session's
+// edit focus.
 var openCodeFileEditTools = map[string]bool{"edit": true, "write": true, "patch": true, "multiedit": true}
 
 // antigravityFileEditTools are the Antigravity tools whose toolCall.args.TargetFile
@@ -149,10 +150,13 @@ var antigravityFileEditTools = map[string]bool{
 // editedWorkspace), never run or passed to jj.
 func (p hookPayload) editedPath() string {
 	var path string
-	if (fileEditTools[p.ToolName] || openCodeFileEditTools[p.ToolName]) && len(p.ToolInput) > 0 {
+	isClaudeEdit := fileEditTools[p.ToolName]
+	isOpenCodeEdit := openCodeFileEditTools[strings.ToLower(p.ToolName)]
+	if (isClaudeEdit || isOpenCodeEdit) && len(p.ToolInput) > 0 {
 		var in struct {
 			FilePath      string `json:"file_path"`
 			FilePathCamel string `json:"filePath"`
+			Path          string `json:"path"`
 			NotebookPath  string `json:"notebook_path"`
 		}
 		if json.Unmarshal(p.ToolInput, &in) == nil {
@@ -160,7 +164,10 @@ func (p hookPayload) editedPath() string {
 			if path == "" {
 				path = in.FilePathCamel
 			}
-			if path == "" && fileEditTools[p.ToolName] {
+			if path == "" && isOpenCodeEdit {
+				path = in.Path
+			}
+			if path == "" && isClaudeEdit {
 				path = in.NotebookPath
 			}
 		}
