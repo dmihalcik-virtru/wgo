@@ -302,11 +302,8 @@ func runTo(rawURL string) error {
 		}
 	}
 
-	// 6. Fetch latest (best-effort)
-	logTo("fetching latest...")
-	_ = jjc.GitFetch(repoPath, "", nil)
-
-	// 7. Create workspace
+	// 6. Create workspace (each URL arm fetches only the refs it needs rather
+	// than importing every ref on origin).
 	wtPath, err := createWorktree(jjc, repoPath, cfg, parsed, branch)
 	if err != nil {
 		return err
@@ -353,8 +350,8 @@ func runToBranch(jjc jj.Client, cfg *config.Config, parsed *gh.ParsedURL) error 
 		if toOnParent != "" {
 			logTo("warning: --on is ignored for a trunk checkout")
 		}
-		logTo("fetching latest...")
-		_ = jjc.GitFetch(repoPath, "", nil)
+		logTo("fetching %s...", branch)
+		_ = jjc.GitFetch(repoPath, "", uniqueStrings(branch))
 		return printMainsCheckout(jjc, cfg, repoPath, branch)
 	}
 
@@ -367,8 +364,9 @@ func runToBranch(jjc jj.Client, cfg *config.Config, parsed *gh.ParsedURL) error 
 		return nil
 	}
 
-	logTo("fetching latest...")
-	_ = jjc.GitFetch(repoPath, "", nil)
+	fetchRefs := uniqueStrings(branch, localTrunk)
+	logTo("fetching %s...", strings.Join(fetchRefs, ", "))
+	_ = jjc.GitFetch(repoPath, "", fetchRefs)
 
 	wtPath, err := createWorktree(jjc, repoPath, cfg, parsed, branch)
 	if err != nil {
@@ -756,6 +754,9 @@ func createWorktree(jjc jj.Client, repoPath string, cfg *config.Config, parsed *
 	case gh.URLTypeIssue:
 		startPoint := ""
 		if toOnParent != "" {
+			fetchRefs := uniqueStrings(toOnParent, branch)
+			logTo("fetching %s...", strings.Join(fetchRefs, ", "))
+			_ = jjc.GitFetch(repoPath, "", fetchRefs)
 			exists, err := bookmarkExists(jjc, repoPath, toOnParent)
 			if err != nil {
 				return "", err
@@ -770,8 +771,15 @@ func createWorktree(jjc jj.Client, repoPath string, cfg *config.Config, parsed *
 		} else {
 			defaultBranch, err := defaultBranchFor(jjc, repoPath)
 			if err != nil {
-				defaultBranch = "main"
+				if local := localTrunkBookmark(jjc, repoPath); local != "" {
+					defaultBranch = local
+				} else {
+					defaultBranch = "main"
+				}
 			}
+			fetchRefs := uniqueStrings(defaultBranch, branch)
+			logTo("fetching %s...", strings.Join(fetchRefs, ", "))
+			_ = jjc.GitFetch(repoPath, "", fetchRefs)
 			if err := ensureTrunk(jjc, repoPath, defaultBranch, parsed.Repo); err != nil {
 				return "", fmt.Errorf("bootstrap %s: %w", defaultBranch, err)
 			}
@@ -796,7 +804,8 @@ func createWorktree(jjc jj.Client, repoPath string, cfg *config.Config, parsed *
 		// target PR and fetch every member. A lone PR resolves to a one-entry
 		// stack, so the common single-PR case falls out of the same code path.
 		logTo("resolving stack for PR #%d...", num)
-		members, err := stack.ResolveStack(gh.NewClient(), repoPath, stack.PRRef{Number: num})
+		ghClient := gh.NewClient(gh.WithSlugResolver(func(string) (string, error) { return baseSlug, nil }))
+		members, err := stack.ResolveStack(ghClient, repoPath, stack.PRRef{Number: num})
 		if err != nil || len(members) == 0 {
 			// Degrade to single-PR checkout when stack resolution is unavailable.
 			if err != nil {
@@ -807,7 +816,8 @@ func createWorktree(jjc jj.Client, repoPath string, cfg *config.Config, parsed *
 				return "", e
 			}
 			members = []stack.StackMember{{
-				Branch: info.Ref, PRNumber: num, HeadSlug: info.RepoSlug, HeadOID: info.OID,
+				Branch: info.Ref, PRNumber: num, Base: info.BaseRef,
+				HeadSlug: info.RepoSlug, HeadOID: info.OID,
 			}}
 		}
 
@@ -816,14 +826,13 @@ func createWorktree(jjc jj.Client, repoPath string, cfg *config.Config, parsed *
 			named = &members[len(members)-1]
 		}
 
-		// (A) Fetch every head branch: batch same-repo refs into one fetch;
-		// each fork head comes from its own remote.
-		var sameRepoRefs []string
+		// (A) Fetch every head branch plus the stack's base ref (and --on
+		// parent when given): batch same-repo refs into one fetch; each fork
+		// head comes from its own remote.
 		forkRemote := map[int]string{}
 		for i := range members {
 			m := &members[i]
-			if m.HeadSlug == "" || m.HeadSlug == baseSlug {
-				sameRepoRefs = append(sameRepoRefs, m.Branch)
+			if m.HeadSlug == "" || strings.EqualFold(m.HeadSlug, baseSlug) {
 				continue
 			}
 			remote := fmt.Sprintf("pr-%d-fork", m.PRNumber)
@@ -837,11 +846,16 @@ func createWorktree(jjc jj.Client, repoPath string, cfg *config.Config, parsed *
 				return "", fmt.Errorf("fetch %s from %s: %w", m.Branch, remote, err)
 			}
 		}
+		sameRepoRefs, auxOriginRefs := prOriginFetchRefs(baseSlug, members, toOnParent)
 		if len(sameRepoRefs) > 0 {
-			logTo("fetching %d branch(es) from origin...", len(sameRepoRefs))
-			if err := jjc.GitFetch(repoPath, "origin", sameRepoRefs); err != nil {
+			originRefs := append(sameRepoRefs, auxOriginRefs...)
+			logTo("fetching %d branch(es) from origin...", len(originRefs))
+			if err := jjc.GitFetch(repoPath, "origin", originRefs); err != nil {
 				return "", fmt.Errorf("fetch stack from origin: %w", err)
 			}
+		} else if len(auxOriginRefs) > 0 {
+			logTo("fetching %d base branch(es) from origin...", len(auxOriginRefs))
+			_ = jjc.GitFetch(repoPath, "origin", auxOriginRefs)
 		}
 
 		// (B) Track or pin a bookmark per member (see trackOrPinMember).
@@ -1217,4 +1231,44 @@ func chooseLandingNode(members []stack.StackMember, bmFor map[int]string, named 
 
 func recordStackParent(_, _, _ string) error {
 	return nil
+}
+
+// uniqueStrings returns non-empty values in order, dropping duplicates.
+func uniqueStrings(vals ...string) []string {
+	seen := make(map[string]bool, len(vals))
+	var out []string
+	for _, v := range vals {
+		if v == "" || seen[v] {
+			continue
+		}
+		seen[v] = true
+		out = append(out, v)
+	}
+	return out
+}
+
+// prOriginFetchRefs splits the origin branches needed for a PR checkout into:
+//   - sameRepo: head branches of stack members hosted in baseSlug (required)
+//   - aux: base branches (such as trunk) and --on parent not already in
+//     sameRepo, so trunk@origin stays fresh and merged PR commits whose head
+//     branch was deleted on GitHub are still brought down via their base ref.
+func prOriginFetchRefs(baseSlug string, members []stack.StackMember, onParent string) (sameRepo, aux []string) {
+	seen := map[string]bool{}
+	for _, m := range members {
+		if (m.HeadSlug == "" || strings.EqualFold(m.HeadSlug, baseSlug)) && m.Branch != "" && !seen[m.Branch] {
+			seen[m.Branch] = true
+			sameRepo = append(sameRepo, m.Branch)
+		}
+	}
+	for _, m := range members {
+		if m.Base != "" && !seen[m.Base] {
+			seen[m.Base] = true
+			aux = append(aux, m.Base)
+		}
+	}
+	if onParent != "" && !seen[onParent] {
+		seen[onParent] = true
+		aux = append(aux, onParent)
+	}
+	return sameRepo, aux
 }

@@ -74,3 +74,22 @@ func TestChooseLandingNode_PinnedBookmarks(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "pr-1-a", got, "--on resolves via stack membership to the pinned bookmark")
 }
+
+func TestPROriginFetchRefs(t *testing.T) {
+	// Same-repo stack: stack heads come back in sameRepo, and only the bottom
+	// base ("main") lands in aux (interior bases "a" and "b" are already in
+	// sameRepo).
+	same, aux := prOriginFetchRefs("opentdf/tests", stackMembers(), "")
+	assert.Equal(t, []string{"a", "b", "c"}, same)
+	assert.Equal(t, []string{"main"}, aux)
+
+	// Fork-only PR with an explicit --on branch outside the stack: sameRepo is
+	// empty (the fork head is fetched from pr-<N>-fork), while aux still carries
+	// the base branch and --on parent so origin's refs for them are refreshed.
+	forkOnly := []stack.StackMember{{
+		Branch: "fix", PRNumber: 42, Base: "main", HeadSlug: "contrib/tests",
+	}}
+	same, aux = prOriginFetchRefs("opentdf/tests", forkOnly, "release/1.2")
+	assert.Empty(t, same)
+	assert.Equal(t, []string{"main", "release/1.2"}, aux)
+}

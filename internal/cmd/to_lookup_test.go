@@ -370,3 +370,38 @@ func TestLookupExistingCheckoutSkipsOrphansRigsAndWrongOwner(t *testing.T) {
 	assert.Empty(t, gotCollision, "must not hand back org-b's workspace for org-a")
 	assert.Equal(t, []string{cloneA}, clonesA)
 }
+
+// TestRunToBranchFetchesOnlyTargetAndTrunk verifies that checking out a branch
+// from origin brings down the requested branch without importing unrelated
+// remote branches.
+func TestRunToBranchFetchesOnlyTargetAndTrunk(t *testing.T) {
+	f := newMainsFixture(t)
+
+	// Push two new branches from a separate producer clone to the shared bare
+	// remote so f.RepoPath knows neither of them yet.
+	remote := filepath.Join(filepath.Dir(f.Cfg.Worktree.MainsDir), "remotes", testOwner, testRepo+".git")
+	producer := filepath.Join(t.TempDir(), "producer")
+	mustJJ(t, filepath.Dir(producer), "git", "clone", "--colocate", remote, producer)
+	mustJJ(t, producer, "config", "set", "--repo", "user.name", "wgo-test")
+	mustJJ(t, producer, "config", "set", "--repo", "user.email", "wgo-test@example.com")
+
+	mustJJ(t, producer, "new", "main@origin", "-m", "wanted work")
+	jjtest.Bookmark(t, producer, "wanted", "@")
+	mustJJ(t, producer, "git", "push", "--bookmark", "wanted")
+
+	mustJJ(t, producer, "new", "main@origin", "-m", "unrelated noise")
+	jjtest.Bookmark(t, producer, "unrelated-noise", "@")
+	mustJJ(t, producer, "git", "push", "--bookmark", "unrelated-noise")
+
+	captureStdout(t, func() {
+		require.NoError(t, runToBranch(f.JJ, f.Cfg, branchURL("wanted")))
+	})
+
+	wantedOK, err := bookmarkExists(f.JJ, f.RepoPath, "wanted")
+	require.NoError(t, err)
+	assert.True(t, wantedOK, "target branch should have been fetched")
+
+	noiseOK, err := bookmarkExists(f.JJ, f.RepoPath, "unrelated-noise")
+	require.NoError(t, err)
+	assert.False(t, noiseOK, "unrelated remote branch must not be fetched by `wgo to`")
+}
