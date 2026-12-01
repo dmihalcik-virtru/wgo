@@ -520,6 +520,14 @@
     out.push({ kind: "spec", label: "Spec", title: "Open spec/<ticket>.md for this bookmark's ticket" });
     return out;
   };
+  // A selected OpenCode agent can resume its own conversation. The server
+  // checks the current snapshot and validates the session ID again.
+  L.agentResumeButton = function (boot, agent) {
+    if (!boot || !boot.token || !boot.action_api || boot.resume !== "opencode" || !agent ||
+        agent.tool !== "opencode" || !agent.workspace_id ||
+        typeof agent.session_id !== "string" || !/^ses_[A-Za-z0-9]+$/.test(agent.session_id)) return null;
+    return { kind: "resume", label: "Resume this session", title: "Open this OpenCode conversation in a terminal tab" };
+  };
   // actionResult turns an action response into what the page shows: ok is
   // false when nothing was launched (only something to copy), text is the
   // launcher's account, copy is the command or path to copy, and tried
@@ -2173,6 +2181,7 @@
           var cul = el("ul", null, null, detailBox);
           (a.conflicts_with || []).forEach(function (sid) { var li = el("li", null, null, cul), oid = "agent:" + sid; if (store.idx.byId.has(oid)) selButton(li, sid, oid); else li.textContent = sid; });
         }
+        if (L.agentResumeButton(BOOT, a)) renderActions(detailBox, a.workspace_id, n.id);
       }
       var rl = L.reviewLink(store.links, id);
       if (rl && localURL(rl.url)) {
@@ -2677,38 +2686,41 @@
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, manual); else manual();
     }, "Copy " + text);
   }
-  function renderActions(parent, wsId) {
-    var specs = L.actionButtons(BOOT);
+  function renderActions(parent, wsId, agentId) {
+    var specs = agentId ? [L.agentResumeButton(BOOT, store.idx.byId.get(agentId).agent)] : L.actionButtons(BOOT);
     var acts = el("div", "actions", null, parent);
     if (!specs.length) {
       var ob = button(acts, "Open tab", null, null); ob.disabled = true;
       ob.title = "This wgo dash server is read-only.";
       return;
     }
+    var targetId = agentId || wsId;
     specs.forEach(function (a) {
-      var key = a.kind + "\n" + wsId;
-      var b = button(acts, a.label, null, function () { runAction(a, wsId); }, a.label + " for this workspace");
+      var key = a.kind + "\n" + targetId;
+      var b = button(acts, a.label, null, function () { runAction(a, wsId, agentId); }, a.label + " for this workspace");
       b.title = a.title;
       b.disabled = store.busy.has(key);
     });
     var r = store.actionResult;
-    if (!r || r.wsId !== wsId) return;
+    if (!r || r.targetId !== targetId) return;
     var box = el("div", r.ok ? "act-result" : "act-result err", null, parent);
     box.setAttribute("role", "status");
     el("div", null, r.label + ": " + r.text, box);
     if (r.tried) el("div", "meta", r.tried, box);
     if (r.copy) copyBox(box, r.copy);
   }
-  function runAction(a, wsId) {
-    var key = a.kind + "\n" + wsId;
+  function runAction(a, wsId, agentId) {
+    var targetId = agentId || wsId, key = a.kind + "\n" + targetId;
     store.busy.add(key);
-    store.actionResult = { wsId: wsId, label: a.label, ok: true, text: "working…" };
+    store.actionResult = { targetId: targetId, label: a.label, ok: true, text: "working…" };
     renderDetail();
-    postJSON(BOOT.action_api, { kind: a.kind, workspace_id: wsId }).then(function (res) {
+    var body = { kind: a.kind, workspace_id: wsId };
+    if (agentId) body.agent_id = agentId;
+    postJSON(BOOT.action_api, body).then(function (res) {
       var v = L.actionResult(res);
-      store.actionResult = { wsId: wsId, label: a.label, ok: v.ok, text: v.text, copy: v.copy, tried: v.tried };
+      store.actionResult = { targetId: targetId, label: a.label, ok: v.ok, text: v.text, copy: v.copy, tried: v.tried };
     }, function (e) {
-      store.actionResult = { wsId: wsId, label: a.label, ok: false, text: L.actionError(e) };
+      store.actionResult = { targetId: targetId, label: a.label, ok: false, text: L.actionError(e) };
     }).then(function () { store.busy.delete(key); renderDetail(); }, function (e) {
       store.busy.delete(key); renderDetail();
       if (window.console) console.error("wgo dash:", e);

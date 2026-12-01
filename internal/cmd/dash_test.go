@@ -543,6 +543,9 @@ func TestDashLaunchConfigDegrades(t *testing.T) {
 	if got := dashLaunchConfig("wgo dash", good, &warn); got.Terminal != "command" || got.Resume != "claude" || got.Editor != good.Editor || warn.Len() != 0 {
 		t.Fatalf("good config: %+v %q", got, warn.String())
 	}
+	if got := dashLaunchConfig("wgo dash", config.DashConfig{Resume: "opencode"}, &warn); got.Resume != "opencode" || warn.Len() != 0 {
+		t.Fatalf("OpenCode config: %+v %q", got, warn.String())
+	}
 	got := dashLaunchConfig("wgo dash", config.DashConfig{Terminal: "kitty", Resume: "bash -c evil", Editor: "zed"}, &warn)
 	if got.Terminal != "" || got.TerminalCommand != nil || got.Resume != "" || got.Editor != "zed" {
 		t.Fatalf("degraded = %+v", got)

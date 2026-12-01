@@ -103,6 +103,11 @@ func TestMatchesToolScriptRuntime(t *testing.T) {
 	assert.True(t, MatchesTool(in, Info{PID: 10, Name: "language_server"}, "antigravity"), "Antigravity desktop language_server")
 	assert.False(t, MatchesTool(in, Info{PID: 11, Name: "language_server"}, "antigravity"), "unrelated language_server must not match")
 	assert.True(t, MatchesTool(in, Info{PID: 12, Name: "node"}, "antigravity"), "node-hosted agy CLI")
+	assert.True(t, MatchesTool(in, Info{Name: "opencode"}, "opencode"))
+	assert.True(t, MatchesTool(in, Info{Name: "opencode-cli"}, "opencode"), "OpenCode's shared service")
+	assert.True(t, MatchesTool(in, Info{Name: "OpenCode"}, "opencode"), "desktop app")
+	assert.True(t, MatchesTool(in, Info{Name: "OpenCode Helper"}, "opencode"), "desktop helper")
+	assert.False(t, MatchesTool(in, Info{Name: "opencoded"}, "opencode"))
 	assert.False(t, MatchesTool(in, Info{Name: "claudette"}, "claude"))
 	assert.False(t, MatchesTool(in, Info{Name: "claude"}, ""))
 }

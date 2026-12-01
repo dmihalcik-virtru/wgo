@@ -286,6 +286,17 @@ test("action buttons need the page token; Resume only when configured", () => {
   assert.equal(L.actionButtons({ token: "t", action_api: "/a" })[0].label, "Open tab");
 });
 
+test("selected OpenCode agent offers a session resume action", () => {
+  const boot = { token: "t", action_api: "/api/action", resume: "opencode" };
+  const agent = { tool: "opencode", workspace_id: "ws-0123456789abcdef", session_id: "ses_abc123" };
+  assert.equal(L.agentResumeButton(boot, agent).label, "Resume this session");
+  assert.equal(L.agentResumeButton({ ...boot, resume: "claude" }, agent), null);
+  assert.equal(L.agentResumeButton({ ...boot, token: "" }, agent), null);
+  assert.equal(L.agentResumeButton(boot, { ...agent, workspace_id: "" }), null);
+  assert.equal(L.agentResumeButton(boot, { ...agent, session_id: "ses_bad;command" }), null);
+  assert.equal(L.agentResumeButton(boot, { ...agent, tool: "claude" }), null);
+});
+
 test("action results show the method, fallbacks and what to copy", () => {
   const ok = L.actionResult({ launched: true, method: "ghostty", message: "Opened a new Ghostty tab." });
   assert.deepEqual(ok, { ok: true, text: "Opened a new Ghostty tab.", copy: "", tried: "" });

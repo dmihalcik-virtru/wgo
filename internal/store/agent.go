@@ -110,9 +110,9 @@ type AgentPolicy struct {
 	// MaxAge bounds how long an unverifiable (no process identity) explicit or
 	// hook session is kept after its last activity.
 	MaxAge time.Duration
-	// AntigravityMaxAge bounds hook conversations even when the Antigravity app
-	// process is alive, since one process can outlive many conversations.
-	AntigravityMaxAge time.Duration
+	// DaemonConversationMaxAge bounds Antigravity and OpenCode hook
+	// conversations even while their shared app or daemon process is alive.
+	DaemonConversationMaxAge time.Duration
 	// Procs verifies recorded process identities. Nil verifies nothing, so
 	// every recorded identity counts as unverifiable rather than exited.
 	Procs proc.Inspector
@@ -122,22 +122,22 @@ type AgentPolicy struct {
 // whatever its process: its identity records which agent it belongs to, not
 // that the statusline keeping it is still running. For any other session a
 // verified live process wins over quiet time, so a long-running quiet agent
-// never expires (#61), except for an Antigravity hook conversation: its app
-// process does not prove the conversation is still open. A recorded process
+// never expires (#61), except for Antigravity and OpenCode hook conversations:
+// their shared process does not prove the conversation is still open. A recorded process
 // that definitely exited or was reused makes the session gone. When the process
 // cannot be checked (sandboxed lookup, unsupported platform, a PID recorded on
 // another machine), the session is treated as having no identity: uncertain,
 // never deleted on that basis alone.
 func (s AgentSession) Liveness(now time.Time, p AgentPolicy) AgentLiveness {
 	quiet := now.Sub(s.LastActivity)
-	if s.Source == SourceHook && s.Tool == "antigravity" {
+	if s.Source == SourceHook && (s.Tool == "antigravity" || s.Tool == "opencode") {
 		if s.HasProcess() && proc.Check(p.Procs, s.PID, s.ProcStart) == proc.Exited {
 			return LivenessGone
 		}
 		if quiet <= p.Window {
 			return LivenessActive
 		}
-		limit := p.AntigravityMaxAge
+		limit := p.DaemonConversationMaxAge
 		if limit <= 0 {
 			limit = p.MaxAge
 		}

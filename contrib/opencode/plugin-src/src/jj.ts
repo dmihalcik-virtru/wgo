@@ -170,6 +170,7 @@ export async function sendAgentHook(
   sessionID: string,
   cwd: string,
   editedFilePath?: string,
+  editTool?: string,
 ): Promise<void> {
   if (!sessionID) return
   if (event !== "SessionEnd" && !isTrackableWgoDir(cwd)) return
@@ -180,8 +181,8 @@ export async function sendAgentHook(
     cwd,
   }
   if (editedFilePath && path.isAbsolute(editedFilePath)) {
-    payload.tool_name = "Edit"
-    payload.tool_input = { file_path: editedFilePath }
+    payload.tool_name = editTool
+    payload.tool_input = { filePath: editedFilePath }
   }
 
   await runCommand("wgo", ["agent", "hook", event, "--tool", "opencode"], {

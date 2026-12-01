@@ -76,7 +76,8 @@ type DashConfig struct {
 	// is replaced by the workspace directory; no shell is involved.
 	TerminalCommand []string `mapstructure:"terminal_command"`
 	// Resume names the agent tool the Resume action starts in a new tab:
-	// "claude" (claude --continue) or "codex" (codex resume --last). Empty
+	// "claude" (claude --continue), "codex" (codex resume --last), or
+	// "opencode" (opencode --continue, or -s for a selected session). Empty
 	// hides Resume.
 	Resume string `mapstructure:"resume"`
 	// Editor is an editor executable preferred over code and xed for the
@@ -702,7 +703,7 @@ gh_stack = "auto"
 # port = 8766                   # loopback port (--port overrides)
 # terminal = "ghostty"          # Open tab: ghostty | iterm | terminal | command
 # terminal_command = ["wezterm", "start", "--cwd", "{workspace}"]  # for "command", or the fallback after Ghostty
-# resume = "claude"             # Resume action: "claude" or "codex"; empty hides it
+# resume = "claude"             # Resume action: "claude", "codex", or "opencode"; empty hides it
 # editor = "zed"                # Editor/Plan/Spec: one executable, no arguments; tried before code, then xed
 # refresh_seconds = 30          # background re-collection interval (5 to 3600)
 # days = 14                     # activity window (--days overrides)

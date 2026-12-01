@@ -1474,9 +1474,13 @@ terminal = "ghostty"       # Open tab: ghostty | iterm | terminal | command
 # argv for terminal = "command", and the fallback after Ghostty when set.
 # An element that is exactly "{workspace}" becomes the workspace path; no shell.
 terminal_command = ["wezterm", "start", "--cwd", "{workspace}"]
-resume = "claude"          # Resume: "claude" or "codex"; unset hides Resume
+resume = "claude"          # Resume: "claude", "codex", or "opencode"; unset hides Resume
 editor = "zed"             # tried before code and xed; one executable, no arguments
 ```
+
+With `resume = "opencode"`, a workspace's Resume button runs
+`opencode --continue`. Selecting an OpenCode agent session offers a separate
+button that resumes that conversation with `opencode -s <sessionID>`.
 
 An out-of-range `port`, `days` or `refresh_seconds` stops `wgo dash` with
 an error naming the setting; these are never silently adjusted. `--json`

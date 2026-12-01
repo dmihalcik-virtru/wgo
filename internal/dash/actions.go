@@ -97,6 +97,10 @@ type ActionOptions struct {
 type actionRequest struct {
 	Kind        string `json:"kind"`
 	WorkspaceID string `json:"workspace_id"`
+	// AgentID is the selected agent node for a session-specific Resume.
+	// The server resolves it from the current snapshot; no command or session
+	// ID supplied by the browser is passed directly to the launcher.
+	AgentID string `json:"agent_id,omitempty"`
 }
 
 // ackRequest is the only body /api/ack accepts.
@@ -201,6 +205,10 @@ func (s *server) serveAction(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, reject(http.StatusBadRequest, `Resume is not configured: set resume = "claude" under [dash] in ~/.wgo/config.toml`))
 		return
 	}
+	if req.AgentID != "" && req.Kind != ActionResume {
+		s.writeError(w, reject(http.StatusBadRequest, "agent_id is only supported for Resume"))
+		return
+	}
 	// The request was accepted; a disconnecting browser must not abort a
 	// launch halfway (launch.RunTimeout still bounds it).
 	ctx := context.WithoutCancel(r.Context())
@@ -241,7 +249,11 @@ func (s *server) planAction(ctx context.Context, req actionRequest) (launch.Acti
 	case ActionTerminal:
 		return launch.Action{Kind: launch.KindTerminal, Dir: dir}, "", nil
 	case ActionResume:
-		return launch.Action{Kind: launch.KindResume, Dir: dir}, "", nil
+		id, e := s.resumeSessionID(req, dir)
+		if e != nil {
+			return launch.Action{}, "", e
+		}
+		return launch.Action{Kind: launch.KindResume, Dir: dir, SessionID: id}, "", nil
 	case ActionEditor:
 		return launch.Action{Kind: launch.KindEditor, Dir: dir}, "", nil
 	case ActionReveal:
@@ -252,6 +264,39 @@ func (s *server) planAction(ctx context.Context, req actionRequest) (launch.Acti
 		return s.specFile(ctx, t, dir)
 	}
 	return launch.Action{}, "", reject(http.StatusBadRequest, "unknown action %q", req.Kind)
+}
+
+// resumeSessionID resolves a selected agent node against the current
+// snapshot and the freshly resolved workspace. Workspace Resume has no
+// AgentID and uses the configured tool's --continue fallback.
+func (s *server) resumeSessionID(req actionRequest, dir string) (string, *httpError) {
+	if req.AgentID == "" {
+		return "", nil
+	}
+	if s.opts.Actions.Resume != "opencode" {
+		return "", reject(http.StatusBadRequest, "selected-session Resume requires dash.resume = \"opencode\"")
+	}
+	if s.opts.Source == nil {
+		return "", reject(http.StatusNotFound, "the selected agent is not in the current dashboard snapshot; reload the page")
+	}
+	v := s.opts.Source.Current()
+	if v == nil || v.Snapshot == nil {
+		return "", reject(http.StatusNotFound, "the selected agent is not in the current dashboard snapshot; reload the page")
+	}
+	for _, n := range v.Snapshot.Nodes {
+		if n.ID != req.AgentID || n.Kind != KindAgent || n.Agent == nil {
+			continue
+		}
+		a := n.Agent
+		if a.Tool != "opencode" || a.WorkspaceID != req.WorkspaceID || canonicalPath(a.Path) != dir || n.ID != agentNodeID(a.SessionID) {
+			break
+		}
+		if _, err := launch.ResumeSessionArgv("opencode", a.SessionID); err != nil {
+			return "", reject(http.StatusBadRequest, "the selected OpenCode session has an invalid ID")
+		}
+		return a.SessionID, nil
+	}
+	return "", reject(http.StatusNotFound, "the selected OpenCode agent is no longer in this workspace; reload the page")
 }
 
 // planFile opens the plan at the workspace's Active Branches entry, or the

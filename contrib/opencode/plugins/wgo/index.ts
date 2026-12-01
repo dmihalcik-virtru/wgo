@@ -194,7 +194,7 @@ export default Plugin.define({
       if (focusChanged || now - state.lastToolHookAt >= TOOL_HOOK_THROTTLE_MS) {
         state.lastToolHookAt = now
         if (editedPath) state.lastEditedPath = editedPath
-        void sendAgentHook("PostToolUse", event.sessionID, state.cwd, editedPath)
+        void sendAgentHook("PostToolUse", event.sessionID, state.cwd, editedPath, event.tool)
       }
 
       const toolLower = event.tool.toLowerCase()

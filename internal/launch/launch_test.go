@@ -116,6 +116,10 @@ func TestResumeAllowlist(t *testing.T) {
 	if again, _ := ResumeArgv("claude"); again[0] != "claude" {
 		t.Fatal("ResumeArgv returned the allowlist's own slice")
 	}
+	argv, err = ResumeArgv("opencode")
+	if err != nil || !slices.Equal(argv, []string{"opencode", "--continue"}) {
+		t.Fatalf("opencode: %q %v", argv, err)
+	}
 	for _, bad := range []string{"bash", "claude --dangerously-skip-permissions", "rm -rf /", "Claude", "/usr/bin/claude"} {
 		if _, err := ResumeArgv(bad); err == nil {
 			t.Errorf("ResumeArgv(%q) accepted", bad)
@@ -133,6 +137,44 @@ func TestResumeAllowlist(t *testing.T) {
 	r = newSystem(Config{}, f, "darwin").Launch(context.Background(), Action{Kind: KindResume, Dir: "/w"})
 	if r.Launched || len(f.calls) != 0 || !strings.Contains(r.Message, "not configured") {
 		t.Fatalf("unconfigured resume: %+v calls %q", r, f.calls)
+	}
+}
+
+func TestOpenCodeSessionResumeArgv(t *testing.T) {
+	argv, err := ResumeSessionArgv("opencode", "ses_dcd690ff8ffek1qGWY3IlIMgcY")
+	if err != nil || !slices.Equal(argv, []string{"opencode", "-s", "ses_dcd690ff8ffek1qGWY3IlIMgcY"}) {
+		t.Fatalf("selected OpenCode session: %q %v", argv, err)
+	}
+	for _, tc := range []struct{ tool, id string }{
+		{"opencode", "ses_"}, {"opencode", "other_123"},
+		{"opencode", "ses_a;touch /tmp/pwned"}, {"opencode", "ses_a b"},
+		{"opencode", "ses_" + strings.Repeat("a", 125)}, {"claude", "ses_abc"},
+	} {
+		if _, err := ResumeSessionArgv(tc.tool, tc.id); err == nil {
+			t.Errorf("accepted %q session %q", tc.tool, tc.id)
+		}
+	}
+
+	f := &fakeRunner{}
+	r := newSystem(Config{Resume: "opencode"}, f, "darwin").Launch(context.Background(), Action{
+		Kind: KindResume, Dir: nasty, SessionID: "ses_abc123",
+	})
+	if !r.Launched || !slices.Equal(f.calls[0], GhosttyArgv(nasty, "opencode -s ses_abc123\n")) {
+		t.Fatalf("selected session launch: %+v %q", r, f.calls)
+	}
+	f = &fakeRunner{}
+	r = newSystem(Config{Resume: "opencode"}, f, "linux").Launch(context.Background(), Action{
+		Kind: KindResume, Dir: "/w x", SessionID: "ses_abc123",
+	})
+	if r.Launched || r.Copy != "cd '/w x' && opencode -s ses_abc123" || len(f.calls) != 0 {
+		t.Fatalf("selected session copy: %+v %q", r, f.calls)
+	}
+	f = &fakeRunner{}
+	r = newSystem(Config{Resume: "opencode"}, f, "darwin").Launch(context.Background(), Action{
+		Kind: KindResume, Dir: "/w", SessionID: "ses_a;touch /tmp/pwned",
+	})
+	if r.Launched || len(f.calls) != 0 || !strings.Contains(r.Message, "expected an OpenCode ses_ ID") {
+		t.Fatalf("invalid session launch: %+v %q", r, f.calls)
 	}
 }
 

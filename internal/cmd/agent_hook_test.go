@@ -19,6 +19,26 @@ import (
 // testdata/hooks.
 const hookSessionID = "3f0e8c7a-1b2c-4d5e-8f90-123456789abc"
 
+func TestOpenCodeEditedPath(t *testing.T) {
+	for _, tc := range []struct {
+		name, tool, input, want string
+	}{
+		{"edit camel", "edit", `{"filePath":"/ws/api/../api/main.go"}`, "/ws/api/main.go"},
+		{"write snake", "write", `{"file_path":"/ws/api/main.go"}`, "/ws/api/main.go"},
+		{"patch camel", "patch", `{"filePath":"/ws/api/main.go"}`, "/ws/api/main.go"},
+		{"multiedit snake", "multiedit", `{"file_path":"/ws/api/main.go"}`, "/ws/api/main.go"},
+		{"relative edit", "edit", `{"filePath":"api/main.go"}`, ""},
+		{"read only", "read", `{"filePath":"/ws/api/main.go"}`, ""},
+		{"search", "grep", `{"file_path":"/ws/api/main.go"}`, ""},
+		{"malformed input", "edit", `{`, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := hookPayload{ToolName: tc.tool, ToolInput: json.RawMessage(tc.input)}
+			assert.Equal(t, tc.want, p.editedPath())
+		})
+	}
+}
+
 func runHookFixture(t *testing.T, name, event string) {
 	t.Helper()
 	f, err := os.Open(filepath.Join("testdata", "hooks", name))

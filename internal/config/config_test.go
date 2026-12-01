@@ -212,7 +212,7 @@ func TestDashConfig(t *testing.T) {
 port = 8799
 terminal = "command"
 terminal_command = ["wezterm", "start", "--cwd", "{workspace}"]
-resume = "claude"
+resume = "opencode"
 editor = "~/bin/myedit"
 refresh_seconds = 45
 days = 21
@@ -224,7 +224,7 @@ days = 21
 		Port:            8799,
 		Terminal:        "command",
 		TerminalCommand: []string{"wezterm", "start", "--cwd", "{workspace}"},
-		Resume:          "claude",
+		Resume:          "opencode",
 		Editor:          filepath.Join(home, "bin", "myedit"),
 		RefreshSeconds:  45,
 		Days:            21,

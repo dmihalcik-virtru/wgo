@@ -35,9 +35,9 @@ const (
 	// agentMaxAge bounds how long a session without a verifiable process is
 	// kept after its last activity, so abandoned sessions cannot accumulate.
 	agentMaxAge = 24 * time.Hour
-	// antigravityMaxAge caps hook conversations even while the app stays open:
-	// the app process identifies the host, not one conversation's lifetime.
-	antigravityMaxAge = time.Hour
+	// daemonConversationMaxAge caps hook conversations while a shared app or
+	// service stays open: its process does not identify one conversation.
+	daemonConversationMaxAge = time.Hour
 	// agentAncestorDepth bounds the walk up the process tree when looking for
 	// the agent process behind a hook or `agent start`.
 	agentAncestorDepth = 16
@@ -52,7 +52,7 @@ var (
 )
 
 func agentPolicy() store.AgentPolicy {
-	return store.AgentPolicy{Window: agentStaleAfter, MaxAge: agentMaxAge, AntigravityMaxAge: antigravityMaxAge, Procs: procInspector}
+	return store.AgentPolicy{Window: agentStaleAfter, MaxAge: agentMaxAge, DaemonConversationMaxAge: daemonConversationMaxAge, Procs: procInspector}
 }
 
 // Flag values, one set per subcommand so their defaults never interfere.
@@ -75,8 +75,8 @@ effort. Sessions come from three places:
 
   wgo agent start      an explicit session, for any tool or script
   wgo agent hook       Claude Code, Codex, Antigravity, or OpenCode hooks (see contrib/)
-  wgo . / statusline   inside Claude Code (CLAUDECODE set) or Antigravity
-                       (ANTIGRAVITY_AGENT set), a heartbeat that refreshes its
+  wgo . / statusline   inside Claude Code, Antigravity, or OpenCode, a
+                       heartbeat that refreshes its
                        agent's session in the workspace, or keeps a single
                        inferred one when that agent has none
 
@@ -85,9 +85,9 @@ an inferred session is removed, whatever its process. Otherwise a session whose
 agent process is verified alive (PID and start time match) stays live however
 quiet it is; a session whose recorded process has exited is removed; any other
 session (no recorded process, or one wgo cannot check) is shown as uncertain
-and removed after 24 hours or by "wgo agent stop". Antigravity hook conversations
-become uncertain after 10 minutes and expire after 1 hour without a hook event,
-even while the app remains open.`,
+and removed after 24 hours or by "wgo agent stop". Antigravity and OpenCode
+hook conversations become uncertain after 10 minutes and expire after 1 hour
+without a hook event, even while the app or daemon remains open.`,
 	RunE: func(_ *cobra.Command, _ []string) error {
 		return runAgentStatus(os.Stdout, false)
 	},
@@ -393,6 +393,13 @@ func runAgentStart(w io.Writer, o agentStartOpts) error {
 // inferred ID, because `agent start --session` adopted it, is not inferred
 // and is kept.
 func dropInferredDuplicate(state *store.State, tool, wsRoot string, pid int, start int64) bool {
+	if tool == "opencode" {
+		// OpenCode conversations share one daemon PID. A hook for one session
+		// cannot identify a different inferred session by that process. An
+		// inferred session keyed by OPENCODE_SESSION_ID is adopted by its hook
+		// through UpsertAgentSession instead of needing a separate deletion.
+		return false
+	}
 	id := store.InferredAgentSessionID(tool, wsRoot)
 	sess := state.GetAgentSession(id)
 	if sess == nil || sess.Source != store.SourceInferred || recordsOtherAgent(*sess, pid, start) {
@@ -609,8 +616,8 @@ func runAgentStatus(w io.Writer, asJSON bool) error {
 		case store.LivenessLive:
 			notes = append(notes, fmt.Sprintf("quiet %s, process alive", quietFor(now, o.LastActivity)))
 		case store.LivenessUncertain:
-			if o.Tool == "antigravity" && o.Source == store.SourceHook {
-				notes = append(notes, fmt.Sprintf("uncertain: quiet %s, app process cannot confirm this conversation", quietFor(now, o.LastActivity)))
+			if (o.Tool == "antigravity" || o.Tool == "opencode") && o.Source == store.SourceHook {
+				notes = append(notes, fmt.Sprintf("uncertain: quiet %s, shared process cannot confirm this conversation", quietFor(now, o.LastActivity)))
 			} else {
 				notes = append(notes, fmt.Sprintf("uncertain: quiet %s, no process to check", quietFor(now, o.LastActivity)))
 			}
@@ -639,14 +646,17 @@ func quietFor(now, last time.Time) string {
 }
 
 // detectAgent returns the agent name when wgo is running inside a recognized
-// agent, or "" otherwise. Claude Code sets CLAUDECODE and Antigravity sets
-// ANTIGRAVITY_AGENT in the environment.
+// agent, or "" otherwise. Claude Code sets CLAUDECODE, Antigravity sets
+// ANTIGRAVITY_AGENT, and OpenCode sets OPENCODE or OPENCODE_SESSION_ID.
 func detectAgent() string {
 	if os.Getenv("CLAUDECODE") != "" {
 		return "claude"
 	}
 	if os.Getenv("ANTIGRAVITY_AGENT") != "" {
 		return "antigravity"
+	}
+	if os.Getenv("OPENCODE") != "" || os.Getenv("OPENCODE_SESSION_ID") != "" {
+		return "opencode"
 	}
 	return ""
 }
@@ -663,8 +673,9 @@ func detectAgent() string {
 // that can be this agent's (see ownSession), it refreshes that session (last
 // activity and bookmark, never its status) and drops the inferred session if
 // it is this agent's duplicate (see dropInferredDuplicate). Otherwise it
-// keeps a single inferred session per tool and workspace, recording this
-// agent's process to show whose it is; it expires on the quiet timeout. A
+// keeps an inferred session, keyed by OpenCode's session ID when available
+// or by tool and workspace otherwise. It records the agent process and
+// expires on the quiet timeout. A
 // crashed session, or another agent's, is never refreshed, so one agent's
 // statusline cannot keep it looking active.
 func heartbeatAgent(wsRoot, repoPath, branch string, branchKnown bool) {
@@ -679,6 +690,15 @@ func heartbeatAgent(wsRoot, repoPath, branch string, branchKnown bool) {
 	}
 	// This agent's process, found only when a decision needs it.
 	self := sync.OnceValues(func() (int, int64) { return agentProcess(name, 0) })
+	// OpenCode's session ID distinguishes conversations that share a daemon
+	// process. It also lets a hook adopt an earlier inferred heartbeat by ID.
+	inferredID := store.InferredAgentSessionID(name, wsRoot)
+	openCodeSessionID := ""
+	if name == "opencode" {
+		if id := os.Getenv("OPENCODE_SESSION_ID"); len(id) > len("ses_") && strings.HasPrefix(id, "ses_") && store.ValidAgentSessionID(id) {
+			openCodeSessionID, inferredID = id, id
+		}
+	}
 	// MutateState holds a lock across load+save so this hot-path write can't
 	// clobber a concurrent state mutation. Returning changed=false (throttled,
 	// nothing pruned) skips the write entirely.
@@ -694,16 +714,27 @@ func heartbeatAgent(wsRoot, repoPath, branch string, branchKnown bool) {
 			}
 			if sess.Source != store.SourceInferred {
 				managed = append(managed, sess)
-			} else if inferred == nil {
+			} else if sess.ID == inferredID {
 				inferred = &sess
 			}
 		}
 		target := store.AgentSession{
-			ID: store.InferredAgentSessionID(name, wsRoot), Tool: name,
+			ID: inferredID, Tool: name,
 			WorktreePath: wsRoot, RepoPath: repoPath, Branch: branch, Source: store.SourceInferred,
 		}
 		existing := inferred
-		if own, ok := ownSession(managed, self); ok {
+		own, ok := store.AgentSession{}, false
+		if openCodeSessionID != "" {
+			for _, sess := range managed {
+				if sess.ID == openCodeSessionID && proc.Check(procInspector, sess.PID, sess.ProcStart) != proc.Exited {
+					own, ok = sess, true
+					break
+				}
+			}
+		} else {
+			own, ok = ownSession(managed, self)
+		}
+		if ok {
 			if inferred != nil {
 				pid, start := self()
 				changed = dropInferredDuplicate(state, name, wsRoot, pid, start) || changed

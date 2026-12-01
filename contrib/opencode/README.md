@@ -2,7 +2,7 @@
 
 `contrib/opencode/` provides first-party [OpenCode V2](https://opencode.ai) (`>=2.4`) integration for `wgo` and Jujutsu (`jj`) across the OpenCode background server, terminal UI (TUI), and OpenCode Desktop app:
 
-- **Agent session lifecycle (`wgo agent hook --tool opencode`)** — reports OpenCode sessions (`SessionStart`, `UserPromptSubmit`, `PostToolUse`, `Notification`, `Interrupt`, `Stop`, `SessionEnd`) so `wgo agent status`, `wgo statusline`, `wgo .`, and `wgo dash` show OpenCode sessions alongside Claude Code, Codex, and Antigravity. File edits inside multi-repo workspace groups or `wgo rig` folders record `Focus` automatically, and a 60-minute idle reaper cleans up abandoned tabs in the long-lived `opencode` background service.
+- **Agent session lifecycle (`wgo agent hook --tool opencode`)** — reports OpenCode sessions (`SessionStart`, `UserPromptSubmit`, `PostToolUse`, `Notification`, `Interrupt`, `Stop`, `SessionEnd`) so `wgo agent status`, `wgo statusline`, `wgo .`, and `wgo dash` show OpenCode sessions alongside Claude Code, Codex, and Antigravity. Native `edit`, `write`, `patch`, and `multiedit` events track `Focus` inside multi-repo workspace groups or `wgo rig` folders. Quiet conversations expire after an hour even if the background service remains open.
 - **Dynamic session guardrails** — injects per-session instructions (`ctx.session.instructions.entry`) when `@` exceeds ~200 changed lines (`JJ_CHANGE_LINE_LIMIT`, excluding lockfiles/vendor/generated code) or when a main `jj` clone has work stranded off `trunk()`, and removes them automatically once resolved.
 - **Jujutsu VCS provider (`id: "jj"`)** — registers `jj` as the default VCS provider in `jj` repositories (both colocated main clones and non-colocated secondary `jj` workspaces without `.git/`), implementing `info`, `base` (`trunk()`), `branches` (local bookmarks), `status` (`jj diff -r @`), and `diff` (`working`, `committed`, and branch modes). All reads pass `--ignore-working-copy`.
 - **`wgo-jj` worktree strategy (`id: "wgo-jj"`)** — creates secondary `jj` workspaces at `<worktrees_dir>/<slug>/<repo>` (reading `worktrees_dir` from `~/.wgo/config.toml`), creates a matching bookmark when none is given, lists `jj` workspaces, and safely forgets/removes secondary workspaces while refusing to delete main clones or non-empty `@` changes without `force`.
@@ -340,3 +340,7 @@ wgo agent status
 wgo agent status --json
 wgo .
 ```
+
+Set `resume = "opencode"` under `[dash]` in `~/.wgo/config.toml` to resume
+the last workspace conversation, or select an OpenCode agent in the dashboard
+to resume its specific session.
