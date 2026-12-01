@@ -1,0 +1,5 @@
+node_modules/
+plugin-src/node_modules/
+plugin-src/dist/
+dist/
+.DS_Store

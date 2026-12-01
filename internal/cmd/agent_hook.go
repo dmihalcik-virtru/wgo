@@ -37,15 +37,15 @@ const codexHookRemoveLockTimeout = 2 * time.Second
 var agentHookCmd = &cobra.Command{
 	Use:   "hook [event]",
 	Short: "Update agent sessions from an agent hook JSON event on stdin",
-	Long: `Update agent sessions from a Claude Code, Codex, or Antigravity hook.
+	Long: `Update agent sessions from a Claude Code, Codex, Antigravity, or OpenCode hook.
 
 The agent passes hook data as JSON on stdin; wgo reads session_id (or
 Antigravity's conversationId), cwd (falling back to workspacePaths) and
 hook_event_name (or hookEventName) from it, plus tool_name/tool_input or
 toolCall for file edits, and ignores everything else. Hook data is never placed
 on a command line or passed to a shell. The event argument overrides
-hook_event_name when given. Pass --tool codex for Codex hooks or
---tool antigravity for Antigravity hooks.
+hook_event_name when given. Pass --tool codex for Codex hooks,
+--tool antigravity for Antigravity hooks, or --tool opencode for OpenCode hooks.
 
   SessionStart, Stop, Notification,
   Interrupt                             the session is waiting for input
@@ -78,8 +78,8 @@ way it exits 0, so it never disrupts the agent.
 The jj lookups (run with --ignore-working-copy, so they never snapshot)
 share a 2s budget, and the wait for the state file's lock is also 2s (8s for
 Claude Code SessionEnd, 2s for Codex SessionEnd, which are never retried).
-See contrib/claude-code-hooks.md, contrib/codex-hooks.md, and
-contrib/antigravity-hooks.md.`,
+See contrib/claude-code-hooks.md, contrib/codex-hooks.md,
+contrib/antigravity-hooks.md, and contrib/opencode/README.md.`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: func(_ *cobra.Command, args []string) error {
 		event := ""

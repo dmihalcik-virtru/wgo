@@ -25,7 +25,7 @@ go.work.sum
 .env
 
 # generated binary
-wgo
+/wgo
 
 # Claude Code per-user local settings (not shared)
 .claude/settings.local.json
