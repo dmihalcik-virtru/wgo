@@ -279,18 +279,27 @@ func runTo(rawURL string) error {
 
 	logTo("resolved branch: %s", branch)
 
-	// 4. Search for existing checkout
-	existing, err := findExistingCheckout(jjc, cfg, parsed.Owner, parsed.Repo, workspaceBookmarkNames(parsed, branch))
-	if err == nil && existing != "" {
+	// 4. Search for existing checkout, sharing any matched main clones with
+	// step 5 so discovery and remote inspection do not run twice on a miss.
+	bookmarks := workspaceBookmarkNames(parsed, branch)
+	canonical := canonicalWorktreePath(cfg, parsed, branch)
+	existing, clones := lookupExistingCheckout(jjc, cfg, parsed.Owner, parsed.Repo, bookmarks, canonical)
+	if existing != "" {
 		logTo("found existing checkout")
 		fmt.Println(existing)
 		return nil
 	}
 
 	// 5. Find or clone the repo
-	repoPath, err := findOrCloneRepo(jjc, cfg, parsed.Owner, parsed.Repo)
-	if err != nil {
-		return err
+	var repoPath string
+	if len(clones) > 0 {
+		repoPath = clones[0]
+		logTo("using existing clone: %s", repoPath)
+	} else {
+		repoPath, err = cloneOrInitRepo(jjc, cfg, parsed.Owner, parsed.Repo, true)
+		if err != nil {
+			return err
+		}
 	}
 
 	// 6. Fetch latest (best-effort)
@@ -349,8 +358,10 @@ func runToBranch(jjc jj.Client, cfg *config.Config, parsed *gh.ParsedURL) error 
 		return printMainsCheckout(jjc, cfg, repoPath, branch)
 	}
 
-	existing, err := findExistingCheckout(jjc, cfg, parsed.Owner, parsed.Repo, workspaceBookmarkNames(parsed, branch))
-	if err == nil && existing != "" {
+	bookmarks := workspaceBookmarkNames(parsed, branch)
+	canonical := canonicalWorktreePath(cfg, parsed, branch)
+	existing := findExistingCheckoutForBranch(jjc, cfg, repoPath, parsed.Owner, parsed.Repo, bookmarks, canonical)
+	if existing != "" {
 		logTo("found existing checkout")
 		fmt.Println(existing)
 		return nil
@@ -515,23 +526,9 @@ func runToLocal(short string) error {
 		return runTo(rawURL)
 	}
 
-	// No branch: find any checkout of owner/repo
-	disc := discovery.FromConfig(cfg)
-	repos, err := disc.DiscoverAll()
-	if err != nil {
-		return fmt.Errorf("discovery: %w", err)
-	}
-	for _, r := range repos {
-		if !matchesRemote(jjc, r.Path, owner, repo) {
-			continue
-		}
-		// Discovery walk order is arbitrary, so the first match is often a
-		// secondary workspace under worktrees_dir. "owner/repo" with no branch
-		// means the repo itself, which is the main clone.
-		mainPath := r.Path
-		if r.IsWorktree && r.MainRepoPath != "" {
-			mainPath = r.MainRepoPath
-		}
+	// No branch: find the main clone of owner/repo without scanning every
+	// secondary workspace's remotes.
+	if mainPath := firstMatchingMainRepo(jjc, cfg, owner, repo); mainPath != "" {
 		logTo("found existing checkout")
 		return printMainsCheckout(jjc, cfg, mainPath, localTrunkBookmark(jjc, mainPath))
 	}
@@ -574,65 +571,6 @@ func workspaceBookmarkNames(parsed *gh.ParsedURL, branch string) []string {
 	return append(names, branch)
 }
 
-// findExistingCheckout searches discovered repos for one whose origin
-// matches owner/repo and has a workspace whose @ carries any of bookmarks.
-func findExistingCheckout(jjc jj.Client, cfg *config.Config, owner, repo string, bookmarks []string) (string, error) {
-	disc := discovery.FromConfig(cfg)
-	repos, err := disc.DiscoverAll()
-	if err != nil {
-		return "", err
-	}
-
-	// currentBookmark yields "" for a workspace with no bookmark, which must
-	// not match a caller that passed an empty name through.
-	carries := func(path string) bool {
-		cur := currentBookmark(jjc, path)
-		return cur != "" && slices.Contains(bookmarks, cur)
-	}
-
-	for _, r := range repos {
-		if !matchesRemote(jjc, r.Path, owner, repo) {
-			continue
-		}
-
-		// Check the workspace at r.Path itself first.
-		if carries(r.Path) {
-			return r.Path, nil
-		}
-
-		// Then check sibling workspaces.
-		workspaces, err := jjc.ListWorkspaces(r.Path)
-		if err != nil {
-			continue
-		}
-		for _, ws := range workspaces {
-			if carries(ws.Path) {
-				return ws.Path, nil
-			}
-		}
-	}
-
-	return "", fmt.Errorf("not found")
-}
-
-// matchesRemote checks if any of a repo's remotes match the given owner/repo.
-// This handles fork setups where origin is a fork and upstream is the canonical repo.
-func matchesRemote(jjc jj.Client, repoPath, owner, repo string) bool {
-	target := owner + "/" + repo
-	remotes, err := jjc.RemoteURLs(repoPath)
-	if err != nil {
-		return false
-	}
-	for _, remoteURL := range remotes {
-		// Handle HTTPS (github.com/owner/repo.git) and SSH (git@github.com:owner/repo.git)
-		remoteURL = strings.TrimSuffix(remoteURL, ".git")
-		if strings.HasSuffix(remoteURL, target) {
-			return true
-		}
-	}
-	return false
-}
-
 // findOrCloneRepo locates an existing clone or creates one, falling back to an
 // empty local repo when the clone fails.
 func findOrCloneRepo(jjc jj.Client, cfg *config.Config, owner, repo string) (string, error) {
@@ -655,22 +593,14 @@ func findOrCloneRepoNoInit(jjc jj.Client, cfg *config.Config, owner, repo string
 }
 
 func findOrCloneRepoOpt(jjc jj.Client, cfg *config.Config, owner, repo string, initOnCloneFailure bool) (string, error) {
-	// Search existing repos
-	disc := discovery.FromConfig(cfg)
-	repos, err := disc.DiscoverAll()
-	if err == nil {
-		for _, r := range repos {
-			if matchesRemote(jjc, r.Path, owner, repo) {
-				mainPath := r.Path
-				if r.IsWorktree && r.MainRepoPath != "" {
-					mainPath = r.MainRepoPath
-				}
-				logTo("using existing clone: %s", mainPath)
-				return mainPath, nil
-			}
-		}
+	if mainPath := firstMatchingMainRepo(jjc, cfg, owner, repo); mainPath != "" {
+		logTo("using existing clone: %s", mainPath)
+		return mainPath, nil
 	}
+	return cloneOrInitRepo(jjc, cfg, owner, repo, initOnCloneFailure)
+}
 
+func cloneOrInitRepo(jjc jj.Client, cfg *config.Config, owner, repo string, initOnCloneFailure bool) (string, error) {
 	// Clone into mains_dir
 	if cfg.Worktree.MainsDir == "" {
 		return "", fmt.Errorf("worktree.mains_dir not configured; cannot clone")
@@ -783,14 +713,7 @@ func createWorktree(jjc jj.Client, repoPath string, cfg *config.Config, parsed *
 		logTo("enabling colocation for %s...", repoPath)
 	}
 
-	var wtPath string
-	if parsed.Type == gh.URLTypePR {
-		wtPath = filepath.Join(cfg.Worktree.WorktreesDir,
-			"pr-"+parsed.Identifier+"-"+gh.SanitizeBranch(branch),
-			parsed.Owner, parsed.Repo)
-	} else {
-		wtPath = filepath.Join(cfg.Worktree.WorktreesDir, gh.SanitizeBranch(branch), parsed.Repo)
-	}
+	wtPath := worktreeDestPath(cfg.Worktree.WorktreesDir, parsed, branch)
 
 	// Check if path already exists (e.g. from a previous run).
 	if info, err := os.Stat(wtPath); err == nil && info.IsDir() {
@@ -799,8 +722,7 @@ func createWorktree(jjc jj.Client, repoPath string, cfg *config.Config, parsed *
 		// comparing against `branch` alone never matched and every re-run tried
 		// to move @ onto a bookmark that by construction does not exist.
 		want := workspaceBookmarkNames(parsed, branch)
-		cur := currentBookmark(jjc, wtPath)
-		if cur != "" && slices.Contains(want, cur) {
+		if workspaceCarriesAny(jjc, wtPath, want) {
 			logTo("workspace path already exists")
 			return wtPath, nil
 		}
