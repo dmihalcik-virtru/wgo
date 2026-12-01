@@ -244,8 +244,9 @@ wgo statusline --refresh >/dev/null 2>&1 &
 
 **Agent sessions.** `wgo agent status` lists AI agent sessions across
 workspaces; several agents can share one workspace. Wire up `wgo agent hook`
-using the [Claude Code](contrib/claude-code-hooks.md) or
-[Codex](contrib/codex-hooks.md) recipe. Other tools can use
+using the [Claude Code](contrib/claude-code-hooks.md),
+[Codex](contrib/codex-hooks.md), [Antigravity](contrib/antigravity-hooks.md),
+or [OpenCode](contrib/opencode/README.md) recipe. Other tools can use
 `wgo agent start --json`, `heartbeat` and `stop --session`.
 
 ### Annotate Your Current Branch

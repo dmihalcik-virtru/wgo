@@ -74,7 +74,7 @@ Each session has its own ID, so several agents can share a workspace or an
 effort. Sessions come from three places:
 
   wgo agent start      an explicit session, for any tool or script
-  wgo agent hook       Claude Code, Codex, or Antigravity hooks (see contrib/)
+  wgo agent hook       Claude Code, Codex, Antigravity, or OpenCode hooks (see contrib/)
   wgo . / statusline   inside Claude Code (CLAUDECODE set) or Antigravity
                        (ANTIGRAVITY_AGENT set), a heartbeat that refreshes its
                        agent's session in the workspace, or keeps a single
