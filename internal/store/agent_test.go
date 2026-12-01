@@ -35,7 +35,7 @@ func (deniedProcs) Args(int) ([]string, error) { return nil, errors.New("operati
 var t0 = time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC)
 
 func policy(procs proc.Inspector) AgentPolicy {
-	return AgentPolicy{Window: 10 * time.Minute, MaxAge: 24 * time.Hour, AntigravityMaxAge: time.Hour, Procs: procs}
+	return AgentPolicy{Window: 10 * time.Minute, MaxAge: 24 * time.Hour, DaemonConversationMaxAge: time.Hour, Procs: procs}
 }
 
 func mustUpsert(t *testing.T, s *State, sess AgentSession, now time.Time) AgentSession {
@@ -183,6 +183,14 @@ func TestLivenessRules(t *testing.T) {
 	assert.Equal(t, LivenessUncertain, conversation.Liveness(t0.Add(30*time.Minute), p), "a live app does not prove its conversation is open")
 	assert.Equal(t, LivenessGone, conversation.Liveness(t0.Add(61*time.Minute), p))
 	assert.Equal(t, LivenessGone, conversation.Liveness(t0.Add(time.Minute), policy(fakeProcs{})), "an exited app removes the conversation")
+
+	conversation.Tool = "opencode"
+	assert.Equal(t, LivenessActive, conversation.Liveness(t0.Add(5*time.Minute), p))
+	assert.Equal(t, LivenessUncertain, conversation.Liveness(t0.Add(30*time.Minute), p), "a live daemon does not prove its conversation is open")
+	assert.Equal(t, LivenessGone, conversation.Liveness(t0.Add(61*time.Minute), p))
+	assert.Equal(t, LivenessGone, conversation.Liveness(t0.Add(time.Minute), policy(fakeProcs{})), "an exited daemon removes the conversation immediately")
+	conversation.Source = SourceExplicit
+	assert.Equal(t, LivenessLive, conversation.Liveness(t0.Add(61*time.Minute), p), "explicit sessions keep process liveness")
 }
 
 // TestPruneAgentSessionsFollowsLiveness: pruning removes exactly the gone

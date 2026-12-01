@@ -230,6 +230,11 @@ func actionBody(kind, id string) string {
 	return string(b)
 }
 
+func actionBodyAgent(kind, workspaceID, agentID string) string {
+	b, _ := json.Marshal(map[string]string{"kind": kind, "workspace_id": workspaceID, "agent_id": agentID})
+	return string(b)
+}
+
 func assertNoCORS(t *testing.T, name string, h http.Header) {
 	t.Helper()
 	for k := range h {
@@ -357,6 +362,62 @@ func TestResumeDisabledLaunchesNothing(t *testing.T) {
 	status, _, out := f.post(t, ActionPath, actionBody("resume", f.ids["ws"]), nil)
 	if status != 400 || !strings.Contains(out["error"].(string), "not configured") || len(f.launcher.launches()) != 0 {
 		t.Fatalf("resume disabled: %d %v %v", status, out, f.launcher.launches())
+	}
+}
+
+func TestOpenCodeResumeSelectedAgentAndWorkspaceFallback(t *testing.T) {
+	f := newActionFixture(t, "opencode")
+	f.srv.Close()
+	const sessionID = "ses_dcd690ff8ffek1qGWY3IlIMgcY"
+	agentID := agentNodeID(sessionID)
+	snapshot := &Snapshot{Nodes: []Node{{ID: agentID, Kind: KindAgent, Agent: &AgentInfo{
+		SessionID: sessionID, Tool: "opencode", Path: f.ws, WorkspaceID: f.ids["ws"],
+	}}}}
+	f.srv = newServerOpts(t, HandlerOptions{Source: StaticSource{V: &View{Snapshot: snapshot}}, Token: testToken,
+		Actions: &ActionOptions{Resolver: f.resolver, Launcher: f.launcher, Roots: []string{f.root}, Resume: "opencode"}})
+
+	status, _, out := f.post(t, ActionPath, actionBodyAgent("resume", f.ids["ws"], agentID), nil)
+	if status != 200 || out["ok"] != true || len(f.launcher.launches()) != 1 ||
+		f.launcher.launches()[0] != (launch.Action{Kind: launch.KindResume, Dir: f.ws, SessionID: sessionID}) {
+		t.Fatalf("selected session: %d %v %+v", status, out, f.launcher.launches())
+	}
+	status, _, out = f.post(t, ActionPath, actionBody("resume", f.ids["ws"]), nil)
+	if status != 200 || out["ok"] != true || len(f.launcher.launches()) != 2 ||
+		f.launcher.launches()[1] != (launch.Action{Kind: launch.KindResume, Dir: f.ws}) {
+		t.Fatalf("workspace fallback: %d %v %+v", status, out, f.launcher.launches())
+	}
+
+	for _, tc := range []struct {
+		name, kind, workspaceID, agentID string
+		wantStatus                       int
+	}{
+		{"stale selection", "resume", f.ids["ws"], "agent:ses_missing", 404},
+		{"other workspace", "resume", f.ids["main"], agentID, 404},
+		{"wrong action", "editor", f.ids["ws"], agentID, 400},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			status, _, _ := f.post(t, ActionPath, actionBodyAgent(tc.kind, tc.workspaceID, tc.agentID), nil)
+			if status != tc.wantStatus || len(f.launcher.launches()) != 2 {
+				t.Fatalf("%s: status %d launches %+v", tc.name, status, f.launcher.launches())
+			}
+		})
+	}
+
+	badID := "ses_bad;command"
+	snapshot.Nodes = append(snapshot.Nodes, Node{ID: agentNodeID(badID), Kind: KindAgent, Agent: &AgentInfo{
+		SessionID: badID, Tool: "opencode", Path: f.ws, WorkspaceID: f.ids["ws"],
+	}})
+	status, _, out = f.post(t, ActionPath, actionBodyAgent("resume", f.ids["ws"], agentNodeID(badID)), nil)
+	if status != 400 || !strings.Contains(out["error"].(string), "invalid ID") || len(f.launcher.launches()) != 2 {
+		t.Fatalf("invalid session ID: %d %v %+v", status, out, f.launcher.launches())
+	}
+	wrongPathID := "ses_wrongpath"
+	snapshot.Nodes = append(snapshot.Nodes, Node{ID: agentNodeID(wrongPathID), Kind: KindAgent, Agent: &AgentInfo{
+		SessionID: wrongPathID, Tool: "opencode", Path: f.main, WorkspaceID: f.ids["ws"],
+	}})
+	status, _, _ = f.post(t, ActionPath, actionBodyAgent("resume", f.ids["ws"], agentNodeID(wrongPathID)), nil)
+	if status != 404 || len(f.launcher.launches()) != 2 {
+		t.Fatalf("mismatched session path: %d %+v", status, f.launcher.launches())
 	}
 }
 

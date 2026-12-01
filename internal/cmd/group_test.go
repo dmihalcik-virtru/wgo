@@ -92,6 +92,8 @@ func TestStatuslineInGroupFolder(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("CLAUDECODE", "")
 	t.Setenv("ANTIGRAVITY_AGENT", "")
+	t.Setenv("OPENCODE", "")
+	t.Setenv("OPENCODE_SESSION_ID", "")
 	origRepo, origNoColor := repoFlag, statuslineNoColor
 	t.Cleanup(func() { repoFlag, statuslineNoColor = origRepo, origNoColor })
 	statuslineNoColor = true

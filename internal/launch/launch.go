@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"sort"
@@ -53,6 +54,9 @@ type Action struct {
 	Kind Kind
 	// Dir is the workspace directory (terminal, resume, editor, reveal).
 	Dir string
+	// SessionID selects a specific OpenCode conversation for KindResume.
+	// Empty uses the configured tool's workspace-level resume command.
+	SessionID string
 	// File is the file to open (KindFile), and Line its 1-based line, or 0.
 	File string
 	Line int
@@ -111,9 +115,12 @@ const WorkspacePlaceholder = "{workspace}"
 // resumeTools is the fixed allowlist of agent tools Resume can start, and
 // the argv each one runs. Only trusted local config selects among them.
 var resumeTools = map[string][]string{
-	"claude": {"claude", "--continue"},
-	"codex":  {"codex", "resume", "--last"},
+	"claude":   {"claude", "--continue"},
+	"codex":    {"codex", "resume", "--last"},
+	"opencode": {"opencode", "--continue"},
 }
+
+var openCodeSessionID = regexp.MustCompile(`^ses_[A-Za-z0-9]+$`)
 
 // ResumeTools lists the allowlisted resume tool names, sorted.
 func ResumeTools() []string {
@@ -133,6 +140,19 @@ func ResumeArgv(tool string) ([]string, error) {
 		return nil, fmt.Errorf("resume tool %q is not supported; set dash.resume to one of %s, or leave it empty to hide Resume", tool, strings.Join(ResumeTools(), ", "))
 	}
 	return slices.Clone(argv), nil
+}
+
+// ResumeSessionArgv selects a specific OpenCode session. Its ID is bounded and
+// restricted to the OpenCode ses_ form before it reaches Ghostty's initial
+// input or a copyable command. Other tools only support workspace resume.
+func ResumeSessionArgv(tool, sessionID string) ([]string, error) {
+	if sessionID == "" {
+		return ResumeArgv(tool)
+	}
+	if tool != "opencode" || len(sessionID) > 128 || !openCodeSessionID.MatchString(sessionID) {
+		return nil, fmt.Errorf("cannot resume session %q with %q: expected an OpenCode ses_ ID", sessionID, tool)
+	}
+	return []string{"opencode", "-s", sessionID}, nil
 }
 
 // Config is the trusted local launch configuration (the [dash] section).
@@ -322,7 +342,7 @@ func (s *System) Launch(ctx context.Context, a Action) Result {
 	case KindTerminal:
 		return s.terminal(ctx, a.Dir, nil)
 	case KindResume:
-		argv, err := ResumeArgv(s.cfg.Resume)
+		argv, err := ResumeSessionArgv(s.cfg.Resume, a.SessionID)
 		if s.cfg.Resume == "" {
 			err = errors.New("resume is not configured; set dash.resume = \"claude\" in ~/.wgo/config.toml")
 		}

@@ -115,8 +115,9 @@ func FindAncestor(in Inspector, pid int, maxDepth int, match func(Info) bool) (i
 
 // MatchesTool reports whether a process looks like the named agent tool. It
 // matches the process name first ("claude", "codex", "Cursor Helper",
-// "Antigravity", "agy"), then the basename of argv[0], since a native Claude
-// Code install runs an executable named after its version (comm "2.1.285",
+// "Antigravity", "agy", "opencode-cli", "OpenCode"), then the basename of
+// argv[0], since a native Claude Code install runs an executable named after
+// its version (comm "2.1.285",
 // argv[0] "claude") and Antigravity runs a bundled "language_server" inside
 // Antigravity.app. For script runtimes such as node or bun it also checks the
 // next arguments, which is how an npm-installed CLI shows up.

@@ -35,9 +35,9 @@ const (
 	// agentMaxAge bounds how long a session without a verifiable process is
 	// kept after its last activity, so abandoned sessions cannot accumulate.
 	agentMaxAge = 24 * time.Hour
-	// antigravityMaxAge caps hook conversations even while the app stays open:
-	// the app process identifies the host, not one conversation's lifetime.
-	antigravityMaxAge = time.Hour
+	// daemonConversationMaxAge caps hook conversations while a shared app or
+	// service stays open: its process does not identify one conversation.
+	daemonConversationMaxAge = time.Hour
 	// agentAncestorDepth bounds the walk up the process tree when looking for
 	// the agent process behind a hook or `agent start`.
 	agentAncestorDepth = 16
@@ -52,7 +52,7 @@ var (
 )
 
 func agentPolicy() store.AgentPolicy {
-	return store.AgentPolicy{Window: agentStaleAfter, MaxAge: agentMaxAge, AntigravityMaxAge: antigravityMaxAge, Procs: procInspector}
+	return store.AgentPolicy{Window: agentStaleAfter, MaxAge: agentMaxAge, DaemonConversationMaxAge: daemonConversationMaxAge, Procs: procInspector}
 }
 
 // Flag values, one set per subcommand so their defaults never interfere.
@@ -75,8 +75,8 @@ effort. Sessions come from three places:
 
   wgo agent start      an explicit session, for any tool or script
   wgo agent hook       Claude Code, Codex, Antigravity, or OpenCode hooks (see contrib/)
-  wgo . / statusline   inside Claude Code (CLAUDECODE set) or Antigravity
-                       (ANTIGRAVITY_AGENT set), a heartbeat that refreshes its
+  wgo . / statusline   inside Claude Code, Antigravity, or OpenCode, a
+                       heartbeat that refreshes its
                        agent's session in the workspace, or keeps a single
                        inferred one when that agent has none
 
@@ -85,9 +85,9 @@ an inferred session is removed, whatever its process. Otherwise a session whose
 agent process is verified alive (PID and start time match) stays live however
 quiet it is; a session whose recorded process has exited is removed; any other
 session (no recorded process, or one wgo cannot check) is shown as uncertain
-and removed after 24 hours or by "wgo agent stop". Antigravity hook conversations
-become uncertain after 10 minutes and expire after 1 hour without a hook event,
-even while the app remains open.`,
+and removed after 24 hours or by "wgo agent stop". Antigravity and OpenCode
+hook conversations become uncertain after 10 minutes and expire after 1 hour
+without a hook event, even while the app or daemon remains open.`,
 	RunE: func(_ *cobra.Command, _ []string) error {
 		return runAgentStatus(os.Stdout, false)
 	},
@@ -609,8 +609,8 @@ func runAgentStatus(w io.Writer, asJSON bool) error {
 		case store.LivenessLive:
 			notes = append(notes, fmt.Sprintf("quiet %s, process alive", quietFor(now, o.LastActivity)))
 		case store.LivenessUncertain:
-			if o.Tool == "antigravity" && o.Source == store.SourceHook {
-				notes = append(notes, fmt.Sprintf("uncertain: quiet %s, app process cannot confirm this conversation", quietFor(now, o.LastActivity)))
+			if (o.Tool == "antigravity" || o.Tool == "opencode") && o.Source == store.SourceHook {
+				notes = append(notes, fmt.Sprintf("uncertain: quiet %s, shared process cannot confirm this conversation", quietFor(now, o.LastActivity)))
 			} else {
 				notes = append(notes, fmt.Sprintf("uncertain: quiet %s, no process to check", quietFor(now, o.LastActivity)))
 			}
@@ -639,14 +639,17 @@ func quietFor(now, last time.Time) string {
 }
 
 // detectAgent returns the agent name when wgo is running inside a recognized
-// agent, or "" otherwise. Claude Code sets CLAUDECODE and Antigravity sets
-// ANTIGRAVITY_AGENT in the environment.
+// agent, or "" otherwise. Claude Code sets CLAUDECODE, Antigravity sets
+// ANTIGRAVITY_AGENT, and OpenCode sets OPENCODE or OPENCODE_SESSION_ID.
 func detectAgent() string {
 	if os.Getenv("CLAUDECODE") != "" {
 		return "claude"
 	}
 	if os.Getenv("ANTIGRAVITY_AGENT") != "" {
 		return "antigravity"
+	}
+	if os.Getenv("OPENCODE") != "" || os.Getenv("OPENCODE_SESSION_ID") != "" {
+		return "opencode"
 	}
 	return ""
 }
@@ -663,8 +666,9 @@ func detectAgent() string {
 // that can be this agent's (see ownSession), it refreshes that session (last
 // activity and bookmark, never its status) and drops the inferred session if
 // it is this agent's duplicate (see dropInferredDuplicate). Otherwise it
-// keeps a single inferred session per tool and workspace, recording this
-// agent's process to show whose it is; it expires on the quiet timeout. A
+// keeps an inferred session, keyed by OpenCode's session ID when available
+// or by tool and workspace otherwise. It records the agent process and
+// expires on the quiet timeout. A
 // crashed session, or another agent's, is never refreshed, so one agent's
 // statusline cannot keep it looking active.
 func heartbeatAgent(wsRoot, repoPath, branch string, branchKnown bool) {
@@ -679,12 +683,25 @@ func heartbeatAgent(wsRoot, repoPath, branch string, branchKnown bool) {
 	}
 	// This agent's process, found only when a decision needs it.
 	self := sync.OnceValues(func() (int, int64) { return agentProcess(name, 0) })
+	// OpenCode's session ID distinguishes conversations that share a daemon
+	// process. It also lets a hook adopt an earlier inferred heartbeat by ID.
+	inferredID := store.InferredAgentSessionID(name, wsRoot)
+	openCodeSessionID := ""
+	if name == "opencode" {
+		if id := os.Getenv("OPENCODE_SESSION_ID"); len(id) > len("ses_") && strings.HasPrefix(id, "ses_") && store.ValidAgentSessionID(id) {
+			openCodeSessionID, inferredID = id, id
+		}
+	}
 	// MutateState holds a lock across load+save so this hot-path write can't
 	// clobber a concurrent state mutation. Returning changed=false (throttled,
 	// nothing pruned) skips the write entirely.
 	err = s.MutateState(func(state *store.State) (bool, error) {
 		now := agentNow()
 		changed := state.PruneAgentSessions(now, agentPolicy()) > 0
+
+		if openCodeSessionID != "" {
+			return heartbeatOpenCodeSession(state, openCodeSessionID, wsRoot, repoPath, branch, branchKnown, now, self, changed)
+		}
 
 		var managed []store.AgentSession
 		var inferred *store.AgentSession
@@ -694,12 +711,23 @@ func heartbeatAgent(wsRoot, repoPath, branch string, branchKnown bool) {
 			}
 			if sess.Source != store.SourceInferred {
 				managed = append(managed, sess)
-			} else if inferred == nil {
+			} else if sess.ID == inferredID {
 				inferred = &sess
 			}
 		}
+		if name == "opencode" && len(managed) > 0 {
+			// OpenCode conversations share one daemon PID, so without
+			// OPENCODE_SESSION_ID we cannot tell which managed conversation
+			// owns this process; leave them alone and drop any inferred
+			// duplicate in this workspace.
+			if inferred != nil {
+				pid, start := self()
+				changed = dropInferredDuplicate(state, name, wsRoot, pid, start) || changed
+			}
+			return changed, nil
+		}
 		target := store.AgentSession{
-			ID: store.InferredAgentSessionID(name, wsRoot), Tool: name,
+			ID: inferredID, Tool: name,
 			WorktreePath: wsRoot, RepoPath: repoPath, Branch: branch, Source: store.SourceInferred,
 		}
 		existing := inferred
@@ -731,6 +759,93 @@ func heartbeatAgent(wsRoot, repoPath, branch string, branchKnown bool) {
 	if err != nil {
 		debugf("agent heartbeat: %v", err)
 	}
+}
+
+// heartbeatOpenCodeSession handles an env-detected OpenCode heartbeat keyed by
+// OPENCODE_SESSION_ID. Because sessionID is global across workspaces, it checks
+// state by ID first so commands run from a child workspace of a group folder or
+// from another directory (e.g. `wgo -C /mains/repo .`) cannot relocate or
+// clobber an existing session's workspace and bookmark, and an exited explicit
+// session is never resurrected.
+func heartbeatOpenCodeSession(
+	state *store.State,
+	sessionID, wsRoot, repoPath, branch string,
+	branchKnown bool,
+	now time.Time,
+	self func() (int, int64),
+	changed bool,
+) (bool, error) {
+	cur := state.GetAgentSession(sessionID)
+	if cur != nil {
+		if cur.Source != store.SourceInferred {
+			if proc.Check(procInspector, cur.PID, cur.ProcStart) == proc.Exited {
+				return changed, nil
+			}
+			if cur.WorktreePath != wsRoot {
+				if editedWorkspace(cur.WorktreePath, filepath.Join(wsRoot, "x")) != wsRoot {
+					return changed, nil
+				}
+				if now.Sub(cur.LastActivity) < heartbeatThrottle {
+					return changed, nil
+				}
+				if _, err := state.UpsertAgentSession(store.AgentSession{
+					ID: cur.ID, Tool: cur.Tool, WorktreePath: cur.WorktreePath,
+				}, now); err != nil {
+					return false, err
+				}
+				return true, nil
+			}
+			if state.GetAgentSession(store.InferredAgentSessionID("opencode", wsRoot)) != nil {
+				pid, start := self()
+				changed = dropInferredDuplicate(state, "opencode", wsRoot, pid, start) || changed
+			}
+			bookmarkChanged := branchKnown && branch != cur.Branch
+			if now.Sub(cur.LastActivity) < heartbeatThrottle && !bookmarkChanged {
+				return changed, nil
+			}
+			saved, err := state.UpsertAgentSession(store.AgentSession{
+				ID: cur.ID, Tool: cur.Tool, WorktreePath: cur.WorktreePath, RepoPath: repoPath, Branch: branch,
+			}, now)
+			if err != nil {
+				return false, err
+			}
+			if branchKnown {
+				state.SetAgentBookmark(saved.ID, branch)
+			}
+			return true, nil
+		}
+		if cur.WorktreePath != wsRoot {
+			if editedWorkspace(cur.WorktreePath, filepath.Join(wsRoot, "x")) != wsRoot {
+				return changed, nil
+			}
+			if now.Sub(cur.LastActivity) < heartbeatThrottle {
+				return changed, nil
+			}
+			if _, err := state.UpsertAgentSession(store.AgentSession{
+				ID: cur.ID, Tool: cur.Tool, WorktreePath: cur.WorktreePath, Source: store.SourceInferred,
+			}, now); err != nil {
+				return false, err
+			}
+			return true, nil
+		}
+		bookmarkChanged := branchKnown && branch != cur.Branch
+		if now.Sub(cur.LastActivity) < heartbeatThrottle && !bookmarkChanged {
+			return changed, nil
+		}
+	}
+	pid, start := self()
+	saved, err := state.UpsertAgentSession(store.AgentSession{
+		ID: sessionID, Tool: "opencode",
+		WorktreePath: wsRoot, RepoPath: repoPath, Branch: branch,
+		Source: store.SourceInferred, PID: pid, ProcStart: start,
+	}, now)
+	if err != nil {
+		return false, err
+	}
+	if branchKnown {
+		state.SetAgentBookmark(saved.ID, branch)
+	}
+	return true, nil
 }
 
 // ownSession picks, from the managed sessions of one tool in one workspace

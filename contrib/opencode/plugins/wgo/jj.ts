@@ -170,6 +170,7 @@ export async function sendAgentHook(
   sessionID: string,
   cwd: string,
   editedFilePath?: string,
+  editTool?: string,
 ): Promise<void> {
   if (!sessionID) return
   if (event !== "SessionEnd" && !isTrackableWgoDir(cwd)) return
@@ -180,8 +181,8 @@ export async function sendAgentHook(
     cwd,
   }
   if (editedFilePath && path.isAbsolute(editedFilePath)) {
-    payload.tool_name = "Edit"
-    payload.tool_input = { file_path: editedFilePath }
+    payload.tool_name = (editTool || "edit").toLowerCase()
+    payload.tool_input = { path: editedFilePath }
   }
 
   await runCommand("wgo", ["agent", "hook", event, "--tool", "opencode"], {
@@ -209,6 +210,7 @@ export async function warmWgoCache(cwd: string, force = false): Promise<boolean>
     const res = await runCommand("wgo", ["statusline", "--refresh", "--no-color", "-C", target], {
       cwd: target,
       timeoutMs: 15_000,
+      env: { OPENCODE: "", OPENCODE_SESSION_ID: "" },
     })
     return res.code === 0
   } finally {
@@ -341,9 +343,10 @@ export async function readWgoStatus(
     await warmWgoCache(wsRoot, true)
   }
 
+  const statuslineEnv = { OPENCODE: "", OPENCODE_SESSION_ID: "" }
   const [jsonRes, lineRes, agentsRes, jj] = await Promise.all([
-    runCommand("wgo", ["statusline", "--json", "-C", wsRoot], { cwd: wsRoot, timeoutMs: 5_000, signal }),
-    runCommand("wgo", ["statusline", "--no-color", "-C", wsRoot], { cwd: wsRoot, timeoutMs: 5_000, signal }),
+    runCommand("wgo", ["statusline", "--json", "-C", wsRoot], { cwd: wsRoot, timeoutMs: 5_000, signal, env: statuslineEnv }),
+    runCommand("wgo", ["statusline", "--no-color", "-C", wsRoot], { cwd: wsRoot, timeoutMs: 5_000, signal, env: statuslineEnv }),
     runCommand("wgo", ["agent", "status", "--json"], { cwd: wsRoot, timeoutMs: 4_000, signal }),
     inspectJJChange(wsRoot, signal),
   ])

@@ -85,6 +85,8 @@ func newAgentEnv(t *testing.T) *agentEnv {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("CLAUDECODE", "")
 	t.Setenv("ANTIGRAVITY_AGENT", "")
+	t.Setenv("OPENCODE", "")
+	t.Setenv("OPENCODE_SESSION_ID", "")
 	e := &agentEnv{
 		now: time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC),
 		procs: fakeProcs{
@@ -160,10 +162,12 @@ func agentStatusOut(t *testing.T) string {
 	return buf.String()
 }
 
-// TestDetectAgent gates on the CLAUDECODE and ANTIGRAVITY_AGENT env vars.
+// TestDetectAgent recognizes each agent's shell environment.
 func TestDetectAgent(t *testing.T) {
 	t.Setenv("CLAUDECODE", "")
 	t.Setenv("ANTIGRAVITY_AGENT", "")
+	t.Setenv("OPENCODE", "")
+	t.Setenv("OPENCODE_SESSION_ID", "")
 	assert.Equal(t, "", detectAgent())
 
 	t.Setenv("CLAUDECODE", "1")
@@ -172,6 +176,166 @@ func TestDetectAgent(t *testing.T) {
 	t.Setenv("CLAUDECODE", "")
 	t.Setenv("ANTIGRAVITY_AGENT", "1")
 	assert.Equal(t, "antigravity", detectAgent())
+
+	t.Setenv("ANTIGRAVITY_AGENT", "")
+	t.Setenv("OPENCODE", "1")
+	assert.Equal(t, "opencode", detectAgent())
+	t.Setenv("OPENCODE", "")
+	t.Setenv("OPENCODE_SESSION_ID", "ses_abc123")
+	assert.Equal(t, "opencode", detectAgent())
+}
+
+func TestOpenCodeHeartbeatRefreshesHookSessionWithoutDuplicate(t *testing.T) {
+	e := newAgentEnv(t)
+	e.procs[fakeClaudePID] = proc.Info{PID: fakeClaudePID, PPID: 1, Name: "opencode-cli", Start: fakeClaudeTok}
+	const sessionID = "ses_abc123"
+	state := loadState(t)
+	_, err := state.UpsertAgentSession(store.AgentSession{ID: sessionID, Tool: "opencode", Source: store.SourceHook,
+		WorktreePath: "/ws", Status: store.AgentWaiting, PID: fakeClaudePID, ProcStart: fakeClaudeTok}, e.now)
+	require.NoError(t, err)
+	e.advance(time.Minute)
+	_, err = state.UpsertAgentSession(store.AgentSession{ID: "ses_other", Tool: "opencode", Source: store.SourceHook,
+		WorktreePath: "/ws", Status: store.AgentWorking, PID: fakeClaudePID, ProcStart: fakeClaudeTok}, e.now)
+	require.NoError(t, err)
+	saveState(t, state)
+	otherBefore := state.GetAgentSession("ses_other").LastActivity
+
+	t.Setenv("OPENCODE_SESSION_ID", sessionID)
+	e.advance(5 * time.Minute)
+	heartbeatAgent("/ws", "/ws", "feat", true)
+	state = loadState(t)
+	require.Len(t, state.AgentSessions, 2)
+	sess := state.GetAgentSession(sessionID)
+	require.NotNil(t, sess)
+	assert.Equal(t, e.now, sess.LastActivity.UTC())
+	assert.Equal(t, store.AgentWaiting, sess.Status)
+	assert.Equal(t, otherBefore, state.GetAgentSession("ses_other").LastActivity, "the other conversation on the same daemon is untouched")
+	assert.Nil(t, state.GetAgentSession(store.InferredAgentSessionID("opencode", "/ws")))
+}
+
+func TestOpenCodeHookAdoptsInferredSessionID(t *testing.T) {
+	e := newAgentEnv(t)
+	e.procs[fakeClaudePID] = proc.Info{PID: fakeClaudePID, PPID: 1, Name: "opencode-cli", Start: fakeClaudeTok}
+	const sessionID = "ses_abc123"
+	t.Setenv("OPENCODE", "1")
+	t.Setenv("OPENCODE_SESSION_ID", sessionID)
+	heartbeatAgent("/ws", "/ws", "feat", true)
+	require.Equal(t, store.SourceInferred, loadState(t).GetAgentSession(sessionID).Source)
+
+	e.advance(time.Second)
+	require.NoError(t, runAgentHook(strings.NewReader(`{"session_id":"ses_abc123","hook_event_name":"Stop","cwd":"/ws"}`), "", "opencode"))
+	state := loadState(t)
+	require.Len(t, state.AgentSessions, 1)
+	require.NotNil(t, state.GetAgentSession(sessionID))
+	assert.Equal(t, store.SourceHook, state.GetAgentSession(sessionID).Source)
+}
+
+func TestOpenCodeHeartbeatPreservesManagedSessionAcrossWorkspaces(t *testing.T) {
+	e := newAgentEnv(t)
+	e.procs[fakeClaudePID] = proc.Info{PID: fakeClaudePID, PPID: 1, Name: "opencode-cli", Start: fakeClaudeTok}
+
+	groupRoot := filepath.Join(t.TempDir(), "group")
+	childWS := filepath.Join(groupRoot, "api")
+	require.NoError(t, os.MkdirAll(filepath.Join(childWS, ".jj"), 0o755))
+
+	const sessionID = "ses_group123"
+	state := loadState(t)
+	_, err := state.UpsertAgentSession(store.AgentSession{
+		ID: sessionID, Tool: "opencode", Source: store.SourceHook, Status: store.AgentWorking,
+		WorktreePath: groupRoot, Focus: childWS, RepoPath: "/mains/api", Branch: "feat-api",
+		PID: fakeClaudePID, ProcStart: fakeClaudeTok,
+	}, e.now)
+	require.NoError(t, err)
+	saveState(t, state)
+	t.Setenv("OPENCODE_SESSION_ID", sessionID)
+
+	// Command in an unrelated workspace (e.g. `wgo -C /mains/api .`) must not
+	// relocate the session or clobber its bookmark.
+	before := loadState(t).GetAgentSession(sessionID).LastActivity
+	e.advance(2 * time.Minute)
+	heartbeatAgent("/mains/api", "/mains/api", "main", true)
+	got := loadState(t).GetAgentSession(sessionID)
+	require.NotNil(t, got)
+	assert.Len(t, loadState(t).AgentSessions, 1)
+	assert.Equal(t, groupRoot, got.WorktreePath)
+	assert.Equal(t, childWS, got.Focus)
+	assert.Equal(t, "/mains/api", got.RepoPath)
+	assert.Equal(t, "feat-api", got.Branch)
+	assert.Equal(t, before, got.LastActivity)
+
+	// Command inside a child workspace of the group folder refreshes activity
+	// while preserving the group WorktreePath, Focus, RepoPath, and Branch.
+	e.advance(2 * time.Minute)
+	heartbeatAgent(childWS, "/mains/api", "other-branch", true)
+	got = loadState(t).GetAgentSession(sessionID)
+	require.NotNil(t, got)
+	assert.Len(t, loadState(t).AgentSessions, 1)
+	assert.Equal(t, groupRoot, got.WorktreePath)
+	assert.Equal(t, childWS, got.Focus)
+	assert.Equal(t, "feat-api", got.Branch)
+	assert.Equal(t, e.now, got.LastActivity.UTC())
+}
+
+func TestOpenCodeHeartbeatDoesNotResurrectExitedExplicitSession(t *testing.T) {
+	e := newAgentEnv(t)
+	e.procs[fakeClaudePID] = proc.Info{PID: fakeClaudePID, PPID: 1, Name: "opencode-cli", Start: fakeClaudeTok}
+	const sessionID = "ses_exited123"
+	state := loadState(t)
+	_, err := state.UpsertAgentSession(store.AgentSession{
+		ID: sessionID, Tool: "opencode", Source: store.SourceExplicit, Status: store.AgentWorking,
+		WorktreePath: "/ws", RepoPath: "/ws", Branch: "feat",
+		PID: 99999, ProcStart: 12345, // not in e.procs -> proc.Exited
+	}, e.now)
+	require.NoError(t, err)
+	saveState(t, state)
+	before := loadState(t).GetAgentSession(sessionID).LastActivity
+
+	t.Setenv("OPENCODE_SESSION_ID", sessionID)
+	e.advance(2 * time.Minute) // still within active window, so Prune keeps it
+	heartbeatAgent("/ws", "/ws", "feat", true)
+	got := loadState(t).GetAgentSession(sessionID)
+	require.NotNil(t, got)
+	assert.Equal(t, before, got.LastActivity)
+	assert.Equal(t, 99999, got.PID)
+}
+
+func TestOpenCodeWithoutSessionIDDoesNotRefreshManagedOrKeepDuplicate(t *testing.T) {
+	e := newAgentEnv(t)
+	e.procs[fakeClaudePID] = proc.Info{PID: fakeClaudePID, PPID: 1, Name: "opencode-cli", Start: fakeClaudeTok}
+
+	// 1. An inferred session created with OPENCODE=1 (no OPENCODE_SESSION_ID)
+	// is dropped when a hook session starts on the same workspace.
+	t.Setenv("OPENCODE", "1")
+	t.Setenv("OPENCODE_SESSION_ID", "")
+	heartbeatAgent("/ws", "/ws", "feat", true)
+	inferredID := store.InferredAgentSessionID("opencode", "/ws")
+	require.NotNil(t, loadState(t).GetAgentSession(inferredID))
+
+	e.advance(time.Second)
+	require.NoError(t, runAgentHook(strings.NewReader(`{"session_id":"ses_hook1","hook_event_name":"SessionStart","cwd":"/ws"}`), "", "opencode"))
+	state := loadState(t)
+	assert.Nil(t, state.GetAgentSession(inferredID), "hook session drops workspace inferred duplicate")
+	require.NotNil(t, state.GetAgentSession("ses_hook1"))
+
+	// 2. Subsequent OPENCODE=1 heartbeat without OPENCODE_SESSION_ID neither
+	// refreshes the shared-daemon hook session nor recreates an inferred entry.
+	hookBefore := state.GetAgentSession("ses_hook1").LastActivity
+	e.advance(20 * time.Minute)
+	heartbeatAgent("/ws", "/ws", "feat", true)
+	state = loadState(t)
+	assert.Nil(t, state.GetAgentSession(inferredID))
+	require.NotNil(t, state.GetAgentSession("ses_hook1"))
+	assert.Equal(t, hookBefore, state.GetAgentSession("ses_hook1").LastActivity)
+
+	// 3. A separate inferred session keyed by OPENCODE_SESSION_ID is preserved
+	// when another hook session starts in the same workspace.
+	t.Setenv("OPENCODE_SESSION_ID", "ses_other_inferred")
+	heartbeatAgent("/ws", "/ws", "feat", true)
+	require.NotNil(t, loadState(t).GetAgentSession("ses_other_inferred"))
+	require.NoError(t, runAgentHook(strings.NewReader(`{"session_id":"ses_hook2","hook_event_name":"SessionStart","cwd":"/ws"}`), "", "opencode"))
+	state = loadState(t)
+	assert.NotNil(t, state.GetAgentSession("ses_other_inferred"))
+	assert.NotNil(t, state.GetAgentSession("ses_hook2"))
 }
 
 // TestRunAgentStartRejectsEmptyName: start validates the name before touching

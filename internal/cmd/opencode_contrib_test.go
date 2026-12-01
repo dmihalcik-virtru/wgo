@@ -40,8 +40,8 @@ func TestAgentHookOpenCodeLifecycle(t *testing.T) {
 			"cwd":             cwd,
 		}
 		if editedFilePath != "" {
-			payload["tool_name"] = "Edit"
-			payload["tool_input"] = map[string]string{"file_path": editedFilePath}
+			payload["tool_name"] = "edit"
+			payload["tool_input"] = map[string]string{"path": editedFilePath}
 		}
 		raw, err := json.Marshal(payload)
 		require.NoError(t, err)
