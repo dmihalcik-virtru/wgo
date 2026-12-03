@@ -139,10 +139,7 @@ func dedupe(sorted []string) []string {
 // If the workspace is a worktree, return its main repo path.
 // Otherwise, return the workspace path itself.
 func ResolveMainClone(ws discovery.DiscoveredRepo) string {
-	if ws.IsWorktree && ws.MainRepoPath != "" {
-		return ws.MainRepoPath
-	}
-	return ws.Path
+	return ws.MainRepo()
 }
 
 // NormalizeBookmarkRef creates a normalized bookmark reference using the main
