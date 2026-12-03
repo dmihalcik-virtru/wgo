@@ -221,13 +221,23 @@ func TestBookmarkLifecycle(t *testing.T) {
 	if err := c.BookmarkSet(repo, "feat", "@-", false); err != nil {
 		t.Fatalf("BookmarkSet forward: %v", err)
 	}
-
-	// Move it backward — should fail without allowBackwards, succeed with.
-	if err := c.BookmarkSet(repo, "feat", "root()", false); err == nil {
-		t.Fatalf("BookmarkSet backward without allowBackwards should have failed")
+	bmsFwd, err := c.BookmarkList(repo, jj.BookmarkListOpts{Local: true, Names: []string{"feat"}})
+	if err != nil || len(bmsFwd) != 1 {
+		t.Fatalf("BookmarkList post-forward: bms=%+v err=%v", bmsFwd, err)
 	}
+
+	// Move it backward with allowBackwards. jj < 0.48 requires --allow-backwards
+	// for backward moves; jj >= 0.48 allows them by default and treats the flag
+	// as a no-op, so we assert that the move succeeds and updates the target.
 	if err := c.BookmarkSet(repo, "feat", "root()", true); err != nil {
 		t.Fatalf("BookmarkSet backward with allowBackwards: %v", err)
+	}
+	bmsBack, err := c.BookmarkList(repo, jj.BookmarkListOpts{Local: true, Names: []string{"feat"}})
+	if err != nil || len(bmsBack) != 1 {
+		t.Fatalf("BookmarkList post-backward: bms=%+v err=%v", bmsBack, err)
+	}
+	if bmsBack[0].CommitID == bmsFwd[0].CommitID {
+		t.Fatalf("BookmarkSet backward did not move 'feat' off %s", bmsFwd[0].CommitID)
 	}
 
 	if err := c.BookmarkDelete(repo, "feat"); err != nil {
