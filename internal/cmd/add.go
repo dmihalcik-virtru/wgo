@@ -565,8 +565,12 @@ func addWithWorktreeSource(ticket, desc string, repos []string, priority bool, g
 
 	// Update state annotation with spec path
 	if !skipSpec {
+		stateRepo := specRepoPath
+		if mainRoot, err := resolveMainRepo(jjc, specRepoPath); err == nil {
+			stateRepo = mainRoot
+		}
 		_ = s.MutateState(func(state *store.State) (bool, error) {
-			state.SetSpec(specRepoPath, branchName, specRel, "draft")
+			state.SetSpec(stateRepo, branchName, specRel, "draft")
 			return true, nil
 		})
 	}

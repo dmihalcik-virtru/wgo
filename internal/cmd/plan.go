@@ -138,57 +138,14 @@ func addAnnotation(reason string) error {
 		return err
 	}
 
-	jjc := jj.NewCLI()
-	if !jjc.IsRepo(cwd) {
-		return fmt.Errorf("not a jj repository")
-	}
-
-	root, err := jjc.Root(cwd)
-	if err != nil {
-		return fmt.Errorf("failed to get repository root: %w", err)
-	}
-	repoName := filepath.Base(root)
-
-	branch := currentBookmark(jjc, cwd)
-	if branch == "" {
-		return fmt.Errorf("could not determine current bookmark; check `jj log -r @`")
-	}
-
-	// Load store
 	s, err := store.New()
 	if err != nil {
 		return fmt.Errorf("failed to create store: %w", err)
 	}
 
-	if err := s.EnsureDir(); err != nil {
+	repoName, branch, err := addAnnotationWith(jj.NewCLI(), s, cwd, reason)
+	if err != nil {
 		return err
-	}
-
-	// Load and update state under the lock so a concurrent write can't clobber
-	// the annotation.
-	if err := s.MutateState(func(state *store.State) (bool, error) {
-		state.AddAnnotation(cwd, branch, reason)
-		state.AddRepo(cwd, "")
-		return true, nil
-	}); err != nil {
-		return fmt.Errorf("failed to save state: %w", err)
-	}
-
-	// Load and update plan
-	content, err := s.LoadPlan()
-	if err != nil {
-		return fmt.Errorf("failed to load plan: %w", err)
-	}
-
-	p, err := plan.Parse(content)
-	if err != nil {
-		return fmt.Errorf("failed to parse plan: %w", err)
-	}
-
-	p.AddBranch(repoName, branch, reason)
-
-	if err := s.SavePlan(p.Render()); err != nil {
-		return fmt.Errorf("failed to save plan: %w", err)
 	}
 
 	// Create symlink
@@ -199,6 +156,58 @@ func addAnnotation(reason string) error {
 
 	fmt.Fprintf(os.Stderr, "Added annotation: %s:%s — %s\n", repoName, branch, reason)
 	return nil
+}
+
+func addAnnotationWith(jjc jj.Client, s store.Store, cwd, reason string) (repoName, branch string, err error) {
+	if !jjc.IsRepo(cwd) {
+		return "", "", fmt.Errorf("not a jj repository")
+	}
+
+	mainRoot, err := resolveMainRepo(jjc, cwd)
+	if err != nil {
+		return "", "", err
+	}
+	repoName = filepath.Base(mainRoot)
+
+	branch = currentBookmark(jjc, cwd)
+	if branch == "" {
+		return "", "", fmt.Errorf("could not determine current bookmark; check `jj log -r @`")
+	}
+
+	if err := s.EnsureDir(); err != nil {
+		return "", "", err
+	}
+
+	remoteURL := originRemoteURL(jjc, mainRoot)
+
+	// Load and update state under the lock so a concurrent write can't clobber
+	// the annotation.
+	if err := s.MutateState(func(state *store.State) (bool, error) {
+		state.AddAnnotation(mainRoot, branch, reason)
+		state.AddRepo(mainRoot, remoteURL)
+		return true, nil
+	}); err != nil {
+		return "", "", fmt.Errorf("failed to save state: %w", err)
+	}
+
+	// Load and update plan
+	content, err := s.LoadPlan()
+	if err != nil {
+		return "", "", fmt.Errorf("failed to load plan: %w", err)
+	}
+
+	p, err := plan.Parse(content)
+	if err != nil {
+		return "", "", fmt.Errorf("failed to parse plan: %w", err)
+	}
+
+	p.AddBranch(repoName, branch, reason)
+
+	if err := s.SavePlan(p.Render()); err != nil {
+		return "", "", fmt.Errorf("failed to save plan: %w", err)
+	}
+
+	return repoName, branch, nil
 }
 
 func editPlan() error {

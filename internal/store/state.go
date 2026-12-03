@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -166,22 +168,63 @@ func (s *State) AddAnnotation(repoPath, bookmark, purpose string) {
 
 // GetAnnotation retrieves an annotation for a bookmark.
 func (s *State) GetAnnotation(repoPath, bookmark string) *Annotation {
-	key := repoPath + ":" + bookmark
+	key := AnnotationKey(repoPath, bookmark)
 	if ann, exists := s.Annotations[key]; exists {
 		return &ann
 	}
 	return nil
 }
 
+// LookupAnnotation retrieves an annotation for a bookmark, preferring the
+// canonical mainRepoPath key and falling back to (or merging missing fields
+// from) a legacy workspacePath key.
+func (s *State) LookupAnnotation(mainRepoPath, workspacePath, bookmark string) *Annotation {
+	mainAnn := s.GetAnnotation(mainRepoPath, bookmark)
+	if workspacePath == "" || workspacePath == mainRepoPath {
+		return mainAnn
+	}
+	wsAnn := s.GetAnnotation(workspacePath, bookmark)
+	if mainAnn == nil {
+		return wsAnn
+	}
+	if wsAnn == nil {
+		return mainAnn
+	}
+	merged := mergeAnnotations(*mainAnn, *wsAnn)
+	return &merged
+}
+
+// mergeAnnotations combines two annotations for the same bookmark, preferring
+// non-empty fields from primary and filling gaps from fallback.
+func mergeAnnotations(primary, fallback Annotation) Annotation {
+	out := primary
+	if out.Purpose == "" {
+		out.Purpose = fallback.Purpose
+	}
+	if out.SpecPath == "" {
+		out.SpecPath = fallback.SpecPath
+	}
+	if out.SpecState == "" {
+		out.SpecState = fallback.SpecState
+	}
+	if out.CreatedAt.IsZero() || (!fallback.CreatedAt.IsZero() && fallback.CreatedAt.Before(out.CreatedAt)) {
+		out.CreatedAt = fallback.CreatedAt
+	}
+	if fallback.UpdatedAt.After(out.UpdatedAt) {
+		out.UpdatedAt = fallback.UpdatedAt
+	}
+	return out
+}
+
 // RemoveAnnotation removes an annotation.
 func (s *State) RemoveAnnotation(repoPath, bookmark string) {
-	key := repoPath + ":" + bookmark
+	key := AnnotationKey(repoPath, bookmark)
 	delete(s.Annotations, key)
 }
 
 // SetSpec updates the spec path and state for a bookmark annotation.
 func (s *State) SetSpec(repoPath, bookmark, specPath, specState string) {
-	key := repoPath + ":" + bookmark
+	key := AnnotationKey(repoPath, bookmark)
 	now := time.Now()
 	ann := s.Annotations[key]
 	ann.SpecPath = specPath
@@ -193,8 +236,20 @@ func (s *State) SetSpec(repoPath, bookmark, specPath, specState string) {
 	s.Annotations[key] = ann
 }
 
-// AddRepo adds or updates a repository.
+// AddRepo adds or updates a repository. When remoteURL is empty, an existing
+// RemoteURL for the same path is preserved.
 func (s *State) AddRepo(path, remoteURL string) {
+	if path != "" {
+		path = filepath.Clean(path)
+	}
+	if s.Repos == nil {
+		s.Repos = make(map[string]RepoInfo)
+	}
+	if remoteURL == "" {
+		if existing, exists := s.Repos[path]; exists {
+			remoteURL = existing.RemoteURL
+		}
+	}
 	s.Repos[path] = RepoInfo{
 		RemoteURL: remoteURL,
 		LastSeen:  time.Now(),
@@ -218,4 +273,89 @@ func (s *State) UntrackRepo(path string) {
 			delete(s.Annotations, key)
 		}
 	}
+}
+
+// MigrateRepo moves a tracked repository entry (and its annotations and effort
+// branch references) from oldPath to newPath, merging with any existing data
+// already keyed under newPath. Returns true if state was modified.
+func (s *State) MigrateRepo(oldPath, newPath, remoteURL string) bool {
+	if oldPath == "" || newPath == "" {
+		return false
+	}
+	newPath = filepath.Clean(newPath)
+	if oldPath == newPath {
+		if remoteURL != "" {
+			if existing, ok := s.Repos[newPath]; ok && existing.RemoteURL == "" {
+				existing.RemoteURL = remoteURL
+				s.Repos[newPath] = existing
+				return true
+			}
+		}
+		return false
+	}
+
+	changed := false
+	if s.Repos == nil {
+		s.Repos = make(map[string]RepoInfo)
+	}
+	if oldRepo, exists := s.Repos[oldPath]; exists {
+		target := s.Repos[newPath]
+		if target.RemoteURL == "" {
+			if remoteURL != "" {
+				target.RemoteURL = remoteURL
+			} else {
+				target.RemoteURL = oldRepo.RemoteURL
+			}
+		}
+		if oldRepo.LastSeen.After(target.LastSeen) {
+			target.LastSeen = oldRepo.LastSeen
+		}
+		if target.LastSeen.IsZero() {
+			target.LastSeen = time.Now()
+		}
+		s.Repos[newPath] = target
+		delete(s.Repos, oldPath)
+		changed = true
+	}
+
+	prefix := oldPath + ":"
+	var oldKeys []string
+	for key := range s.Annotations {
+		if strings.HasPrefix(key, prefix) {
+			oldKeys = append(oldKeys, key)
+		}
+	}
+	for _, key := range oldKeys {
+		bookmark := strings.TrimPrefix(key, prefix)
+		oldAnn := s.Annotations[key]
+		newKey := AnnotationKey(newPath, bookmark)
+		if existing, exists := s.Annotations[newKey]; exists {
+			s.Annotations[newKey] = mergeAnnotations(existing, oldAnn)
+		} else {
+			s.Annotations[newKey] = oldAnn
+		}
+		delete(s.Annotations, key)
+		changed = true
+	}
+
+	for id, eff := range s.Efforts {
+		effChanged := false
+		updated := make([]string, 0, len(eff.Branches))
+		for _, ref := range eff.Branches {
+			if bookmark, ok := strings.CutPrefix(ref, prefix); ok {
+				ref = AnnotationKey(newPath, bookmark)
+				effChanged = true
+			}
+			if !slices.Contains(updated, ref) {
+				updated = append(updated, ref)
+			}
+		}
+		if effChanged {
+			eff.Branches = updated
+			s.Efforts[id] = eff
+			changed = true
+		}
+	}
+
+	return changed
 }

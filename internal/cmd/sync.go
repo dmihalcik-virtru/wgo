@@ -74,7 +74,7 @@ func runSync(_ *cobra.Command, _ []string) error {
 	jjc := jj.NewCLI()
 	ghc := github.NewClient()
 
-	repos := repoList(state)
+	repos := trackedMainRepos(jjc, state)
 	if syncRepoFlag != "" {
 		repos = []string{syncRepoFlag}
 	}
@@ -176,12 +176,4 @@ func invalidatePRCache(jjc jj.Client, repo string, r *wgosync.Result) {
 	for _, u := range r.MarkerUpdates {
 		invalidate(u.Bookmark)
 	}
-}
-
-func repoList(state *store.State) []string {
-	out := make([]string, 0, len(state.Repos))
-	for path := range state.Repos {
-		out = append(out, path)
-	}
-	return out
 }

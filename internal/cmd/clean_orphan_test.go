@@ -11,6 +11,7 @@ import (
 	"github.com/virtru/wgo/internal/cleanup"
 	"github.com/virtru/wgo/internal/jj"
 	"github.com/virtru/wgo/internal/jjtest"
+	"github.com/virtru/wgo/internal/store"
 )
 
 func workspaceNames(t *testing.T, c *jj.CLIClient, repo string) []string {
@@ -152,4 +153,74 @@ func TestCleanWorktreesFilterIncludesOrphans(t *testing.T) {
 	}
 	got := cleanup.FilterKinds(cands, worktreeKinds...)
 	require.Len(t, got, 2)
+}
+
+func TestApplyStateUntracksWorktreeAndOrphanPreserveMainClone(t *testing.T) {
+	repo, _ := jjtest.NewRepo(t)
+	ws := jjtest.NewWorkspace(t, repo, "feat-1")
+	orphan := jjtest.NewWorkspace(t, repo, "orphan-1")
+	require.NoError(t, os.RemoveAll(filepath.Join(orphan, ".jj")))
+
+	state := store.NewState()
+	state.AddRepo(repo, "git@github.com:org/repo.git")
+	state.AddAnnotation(repo, "keep", "main annotation")
+	state.AddRepo(ws, "")
+	state.AddAnnotation(ws, "feat-1", "legacy wt annotation")
+	state.AddRepo(orphan, "")
+
+	wtUntrack, ok := buildStateUntrack(cleanup.Candidate{
+		Kind:     cleanup.KindWorktree,
+		RepoPath: repo,
+		Path:     ws,
+	})
+	require.True(t, ok)
+
+	orphanUntrack, ok := buildStateUntrack(cleanup.Candidate{
+		Kind:     cleanup.KindOrphanWorkspace,
+		RepoPath: repo,
+		Path:     orphan,
+	})
+	require.True(t, ok)
+
+	// Guard: even if a worktree candidate somehow names the main repo path,
+	// applyStateUntracks must never untrack the main clone.
+	badUntrack, ok := buildStateUntrack(cleanup.Candidate{
+		Kind:     cleanup.KindWorktree,
+		RepoPath: repo,
+		Path:     repo,
+	})
+	require.True(t, ok)
+
+	// Simulate ws already deleted on disk before applyStateUntracks runs.
+	require.NoError(t, os.RemoveAll(ws))
+
+	changed := applyStateUntracks(state, []stateUntrack{wtUntrack, orphanUntrack, badUntrack})
+	assert.True(t, changed)
+	assert.NotNil(t, state.GetRepo(repo), "main clone must remain tracked")
+	assert.NotNil(t, state.GetAnnotation(repo, "keep"), "main clone annotations must remain")
+	assert.Nil(t, state.GetRepo(ws), "removed worktree legacy entry must be untracked")
+	assert.Nil(t, state.GetAnnotation(ws, "feat-1"), "removed worktree legacy annotations must be cleaned")
+	assert.Nil(t, state.GetRepo(orphan), "forgotten orphan legacy entry must be untracked")
+
+	// Re-running on clean state reports no changes.
+	assert.False(t, applyStateUntracks(state, []stateUntrack{wtUntrack, orphanUntrack}))
+}
+
+func TestApplyStateUntracksFullRepo(t *testing.T) {
+	repo, _ := jjtest.NewRepo(t)
+	state := store.NewState()
+	state.AddRepo(repo, "git@github.com:org/repo.git")
+	state.AddAnnotation(repo, "main", "purpose")
+
+	u, ok := buildStateUntrack(cleanup.Candidate{
+		Kind:     cleanup.KindRepo,
+		RepoPath: repo,
+		Path:     repo,
+	})
+	require.True(t, ok)
+
+	changed := applyStateUntracks(state, []stateUntrack{u})
+	assert.True(t, changed)
+	assert.Nil(t, state.GetRepo(repo))
+	assert.Nil(t, state.GetAnnotation(repo, "main"))
 }

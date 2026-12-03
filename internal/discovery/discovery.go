@@ -17,6 +17,16 @@ type DiscoveredRepo struct {
 	MainRepoPath string // For secondary workspaces, points to the main workspace.
 }
 
+// MainRepo returns the cleaned filesystem path of the repository's main clone.
+// For a secondary workspace whose MainRepoPath is known, it returns
+// MainRepoPath; otherwise it returns Path.
+func (r DiscoveredRepo) MainRepo() string {
+	if r.IsWorktree && r.MainRepoPath != "" {
+		return filepath.Clean(r.MainRepoPath)
+	}
+	return filepath.Clean(r.Path)
+}
+
 // Discovery discovers repositories and workspaces in configured base directories.
 type Discovery struct {
 	baseDirs        []string
@@ -224,8 +234,9 @@ func (d *Discovery) getMainRepoPath(jjPath string) string {
 
 	// Strip trailing /.jj/repo to get the main workspace root.
 	target = filepath.Clean(target)
-	if strings.HasSuffix(target, "/.jj/repo") {
-		return strings.TrimSuffix(target, "/.jj/repo")
+	suffix := string(filepath.Separator) + filepath.Join(".jj", "repo")
+	if strings.HasSuffix(target, suffix) {
+		return strings.TrimSuffix(target, suffix)
 	}
 	return ""
 }

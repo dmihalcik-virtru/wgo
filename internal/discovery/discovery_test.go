@@ -278,4 +278,6 @@ func TestDiscoverySecondaryWorkspace(t *testing.T) {
 	assert.Equal(t, "main", main.Name)
 	assert.Equal(t, "secondary", secondary.Name)
 	assert.Equal(t, mainDir, secondary.MainRepoPath)
+	assert.Equal(t, mainDir, main.MainRepo())
+	assert.Equal(t, mainDir, secondary.MainRepo())
 }

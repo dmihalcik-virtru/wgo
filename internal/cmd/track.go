@@ -30,43 +30,45 @@ func init() {
 }
 
 func trackRepository(path string) error {
-	// Resolve to absolute path
-	absPath, err := filepath.Abs(path)
-	if err != nil {
-		return fmt.Errorf("failed to resolve path: %w", err)
-	}
-
-	jjc := jj.NewCLI()
-	if !jjc.IsRepo(absPath) {
-		return fmt.Errorf("not a jj repository")
-	}
-
-	root, err := jjc.Root(absPath)
-	if err != nil {
-		return fmt.Errorf("failed to get repository root: %w", err)
-	}
-	repoName := filepath.Base(root)
-
-	remotes, _ := jjc.RemoteURLs(absPath)
-	remoteURL := remotes["origin"]
-
-	// Load and update state
 	s, err := store.New()
 	if err != nil {
 		return fmt.Errorf("failed to create store: %w", err)
 	}
+	repoName, mainRoot, err := trackRepositoryWith(jj.NewCLI(), s, path)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(os.Stderr, "Tracked: %s (%s)\n", repoName, mainRoot)
+	return nil
+}
+
+func trackRepositoryWith(jjc jj.Client, s store.Store, path string) (repoName, mainRoot string, err error) {
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		return "", "", fmt.Errorf("failed to resolve path: %w", err)
+	}
+
+	if !jjc.IsRepo(absPath) {
+		return "", "", fmt.Errorf("not a jj repository")
+	}
+
+	mainRoot, err = resolveMainRepo(jjc, absPath)
+	if err != nil {
+		return "", "", err
+	}
+	repoName = filepath.Base(mainRoot)
+	remoteURL := originRemoteURL(jjc, mainRoot)
 
 	if err := s.EnsureDir(); err != nil {
-		return err
+		return "", "", err
 	}
 
 	if err := s.MutateState(func(state *store.State) (bool, error) {
-		state.AddRepo(absPath, remoteURL)
+		state.AddRepo(mainRoot, remoteURL)
 		return true, nil
 	}); err != nil {
-		return fmt.Errorf("failed to save state: %w", err)
+		return "", "", fmt.Errorf("failed to save state: %w", err)
 	}
 
-	fmt.Fprintf(os.Stderr, "Tracked: %s (%s)\n", repoName, absPath)
-	return nil
+	return repoName, mainRoot, nil
 }

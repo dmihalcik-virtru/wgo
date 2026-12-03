@@ -114,7 +114,7 @@ func listRepos(cmd *cobra.Command) error {
 		if p != nil && p.GetBranch(repoName, branch) != nil {
 			why = p.GetBranch(repoName, branch).Reason
 		} else if state != nil {
-			ann := state.GetAnnotation(repo.Path, branch)
+			ann := state.LookupAnnotation(repo.MainRepo(), repo.Path, branch)
 			if ann != nil {
 				why = ann.Purpose
 			}

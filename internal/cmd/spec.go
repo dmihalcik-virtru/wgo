@@ -187,10 +187,7 @@ func specRoots() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	var roots []string
-	for path := range state.Repos {
-		roots = append(roots, path)
-	}
+	roots := trackedMainRepos(jj.NewCLI(), state)
 	if len(roots) == 0 {
 		root, err := repoRoot()
 		if err != nil {
@@ -264,8 +261,12 @@ func runSpecNew(ticket, title string) error {
 				_ = s.SavePlan(p.Render())
 			}
 		}
+		stateRepo := root
+		if mainRoot, err := resolveMainRepo(jjc, root); err == nil {
+			stateRepo = mainRoot
+		}
 		_ = s.MutateState(func(state *store.State) (bool, error) {
-			state.SetSpec(root, branch, specRel, "draft")
+			state.SetSpec(stateRepo, branch, specRel, "draft")
 			return true, nil
 		})
 	}
@@ -352,9 +353,13 @@ func runSpecEdit(args []string) error {
 	jjc := jj.NewCLI()
 	cwd, _ := resolveCwd()
 	if branch := currentBookmark(jjc, cwd); branch != "" {
+		stateRepo := root
+		if mainRoot, err := resolveMainRepo(jjc, root); err == nil {
+			stateRepo = mainRoot
+		}
 		s, _ := store.New()
 		_ = s.MutateState(func(state *store.State) (bool, error) {
-			state.SetSpec(root, branch, filepath.Join("spec", ticket+".md"), string(newStatus))
+			state.SetSpec(stateRepo, branch, filepath.Join("spec", ticket+".md"), string(newStatus))
 			return true, nil
 		})
 	}
@@ -587,10 +592,14 @@ func runSpecLink(ticket string) error {
 	}
 
 	specRel := filepath.Join("spec", ticket+".md")
+	stateRepo := root
+	if mainRoot, err := resolveMainRepo(jjc, root); err == nil {
+		stateRepo = mainRoot
+	}
 	s, _ := store.New()
 	if s.EnsureDir() == nil {
 		_ = s.MutateState(func(state *store.State) (bool, error) {
-			state.SetSpec(root, branch, specRel, "draft")
+			state.SetSpec(stateRepo, branch, specRel, "draft")
 			return true, nil
 		})
 		if content, err := s.LoadPlan(); err == nil {
