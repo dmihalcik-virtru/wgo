@@ -4,7 +4,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -75,32 +74,12 @@ func TestListSprintsPaginatesEachState(t *testing.T) {
 	assert.Equal(t, []int{1, 2, 3}, []int{sprints[0].ID, sprints[1].ID, sprints[2].ID})
 }
 
-func TestTwgCommentWatcherAndMutations(t *testing.T) {
-	args := fakeTwg(t, v2(t, []map[string]any{{"id": "9", "author": map[string]string{"displayName": "Alice"}, "body": "Hi"}}))
-	comments, err := GetCommentsContext(context.Background(), "TEAM-1", 10)
-	require.NoError(t, err)
-	require.Len(t, comments, 1)
-	assert.Equal(t, "Hi", comments[0].Body)
-	assert.Equal(t, []string{"jira", "workitem", "comment", "query", "--issue-id", "TEAM-1", "--first", "10", "--order-by", "+created", "-o", "json", "--output-summary", "none"}, readArgs(t, args))
-
-	fakeTwg(t, v2(t, map[string]any{"watchers": []map[string]string{{"accountId": "a", "displayName": "Alice"}}}))
-	watchers, err := GetWatchersContext(context.Background(), "TEAM-1")
-	require.NoError(t, err)
-	assert.Equal(t, "a", watchers[0].AccountID)
-
-	args = fakeTwg(t, v2(t, map[string]string{"key": "TEAM-7"}))
+func TestTwgCreateIssue(t *testing.T) {
+	args := fakeTwg(t, v2(t, map[string]string{"key": "TEAM-7"}))
 	key, err := CreateIssueContext(context.Background(), "TEAM", "New", "Task", "Body")
 	require.NoError(t, err)
 	assert.Equal(t, "TEAM-7", key)
 	assert.Equal(t, []string{"jira", "workitem", "create", "--space", "TEAM", "--summary", "New", "--type", "Task", "--yes", "--description", "Body", "--description-format", "markdown", "-o", "json", "--output-summary", "none"}, readArgs(t, args))
-
-	args = fakeTwg(t, v2(t, map[string]string{"key": "TEAM-7"}))
-	require.NoError(t, UpdateIssueContext(context.Background(), "TEAM-7", "Changed", "Body"))
-	assert.True(t, strings.Contains(strings.Join(readArgs(t, args), " "), "jira workitem update --id TEAM-7 --summary Changed --description Body --description-format markdown"))
-
-	args = fakeTwg(t, v2(t, map[string]string{"key": "TEAM-7"}))
-	require.NoError(t, TransitionIssueContext(context.Background(), "TEAM-7", "Done"))
-	assert.Equal(t, []string{"jira", "workitem", "transition", "--id", "TEAM-7", "--transition-id", "Done", "-o", "json", "--output-summary", "none"}, readArgs(t, args))
 }
 
 func TestTwgStructuredAuthFailureOnBulkGet(t *testing.T) {

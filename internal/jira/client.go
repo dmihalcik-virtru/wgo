@@ -15,7 +15,7 @@ import (
 )
 
 // Issue represents a Jira work item. Fields preserves the existing standup
-// and spec command interface while twg returns the fields at top level.
+// and add command interface while twg returns the fields at top level.
 type Issue struct {
 	Key    string      `json:"key"`
 	Fields IssueFields `json:"fields"`
@@ -47,15 +47,7 @@ func (f *IssueFields) DescriptionText() string {
 	return extractText(f.Description)
 }
 
-// Comment is a single Jira comment.
-type Comment struct {
-	ID      string
-	Author  User
-	Body    string
-	Created time.Time
-}
-
-// User is a Jira account entry (assignee or watcher).
+// User is a Jira account entry.
 type User struct {
 	AccountID    string `json:"accountId"`
 	DisplayName  string `json:"displayName"`
@@ -486,35 +478,6 @@ func SprintTicketsJQL(sprintID int, assignees []string, unassigned bool) string 
 	return fmt.Sprintf("sprint = %d AND %s ORDER BY updated DESC", sprintID, clause)
 }
 
-// GetComments fetches up to limit comments for the given ticket, newest last.
-func GetComments(ticket string, limit int) ([]Comment, error) {
-	return GetCommentsContext(context.Background(), ticket, limit)
-}
-
-// GetCommentsContext is GetComments, stopped when ctx is done.
-func GetCommentsContext(ctx context.Context, ticket string, limit int) ([]Comment, error) {
-	data, err := runContext(ctx, "jira", "workitem", "comment", "query",
-		"--issue-id", ticket, "--first", fmt.Sprintf("%d", limit), "--order-by", "+created")
-	if err != nil {
-		return nil, fmt.Errorf("list comments %s: %w", ticket, err)
-	}
-	return parseComments(data)
-}
-
-// GetWatchers fetches the watcher list for the given ticket.
-func GetWatchers(ticket string) ([]User, error) {
-	return GetWatchersContext(context.Background(), ticket)
-}
-
-// GetWatchersContext is GetWatchers, stopped when ctx is done.
-func GetWatchersContext(ctx context.Context, ticket string) ([]User, error) {
-	data, err := runContext(ctx, "jira", "workitem", "watcher", "query", "--issue-id", ticket)
-	if err != nil {
-		return nil, fmt.Errorf("list watchers %s: %w", ticket, err)
-	}
-	return parseWatchers(data)
-}
-
 // CreateIssue creates a new Jira work item and returns the new ticket key (e.g. "WGO-123").
 func CreateIssue(project, summary, issueType, description string) (string, error) {
 	return CreateIssueContext(context.Background(), project, summary, issueType, description)
@@ -546,65 +509,6 @@ func CreateIssueContext(ctx context.Context, project, summary, issueType, descri
 		return "", fmt.Errorf("create returned no ticket key; response: %s", data)
 	}
 	return result.Key, nil
-}
-
-// UpdateIssue pushes a new summary and description to an existing Jira ticket.
-func UpdateIssue(ticket, summary, description string) error {
-	return UpdateIssueContext(context.Background(), ticket, summary, description)
-}
-
-// UpdateIssueContext is UpdateIssue, stopped when ctx is done.
-func UpdateIssueContext(ctx context.Context, ticket, summary, description string) error {
-	args := []string{
-		"jira", "workitem", "update",
-		"--id", ticket,
-	}
-	if summary != "" {
-		args = append(args, "--summary", summary)
-	}
-	if description != "" {
-		// Truncate at 32 KB to stay within Jira ADF limits.
-		if len(description) > 32*1024 {
-			description = description[:32*1024]
-		}
-		args = append(args, "--description", description, "--description-format", "markdown")
-	}
-	_, err := runContext(ctx, args...)
-	if err != nil {
-		return fmt.Errorf("update issue %s: %w", ticket, err)
-	}
-	return nil
-}
-
-// TransitionIssue moves a Jira ticket to the given transition ID or status name.
-func TransitionIssue(ticket, jiraStatus string) error {
-	return TransitionIssueContext(context.Background(), ticket, jiraStatus)
-}
-
-// TransitionIssueContext is TransitionIssue, stopped when ctx is done.
-func TransitionIssueContext(ctx context.Context, ticket, jiraStatus string) error {
-	_, err := runContext(ctx, "jira", "workitem", "transition", "--id", ticket, "--transition-id", jiraStatus)
-	if err != nil {
-		return fmt.Errorf("transition %s to %q: %w", ticket, jiraStatus, err)
-	}
-	return nil
-}
-
-// MapSpecStatus maps a wgo spec status to the Jira status name used for transitions.
-// Only terminal states are mapped; "abandoned" is intentionally omitted because
-// there is no standardized "won't do" status in Jira — it varies by project.
-// Returns "" when no transition should be attempted.
-func MapSpecStatus(specStatus string) string {
-	switch specStatus {
-	case "shipped":
-		return "Done"
-	case "in_progress":
-		return "In Progress"
-	case "draft":
-		return "To Do"
-	default:
-		return ""
-	}
 }
 
 // --- JSON parsing helpers ---
@@ -642,47 +546,6 @@ func parseSprints(raw []byte) ([]Sprint, error) {
 		sprints = append(sprints, s)
 	}
 	return sprints, nil
-}
-
-// rawComment matches `twg jira workitem comment query` data.
-type rawComment struct {
-	ID      string          `json:"id"`
-	Author  User            `json:"author"`
-	Body    json.RawMessage `json:"body"`
-	Created string          `json:"created"`
-}
-
-func parseComments(raw []byte) ([]Comment, error) {
-	var raws []rawComment
-	if err := json.Unmarshal(raw, &raws); err != nil {
-		return nil, fmt.Errorf("parse comments: %w", err)
-	}
-	comments := make([]Comment, 0, len(raws))
-	for _, r := range raws {
-		c := Comment{
-			ID:     r.ID,
-			Author: r.Author,
-			Body:   extractText(r.Body),
-		}
-		if t, err := parseJiraTime(r.Created); err == nil {
-			c.Created = t
-		}
-		comments = append(comments, c)
-	}
-	return comments, nil
-}
-
-// rawWatcherList covers `{"watchCount":N,"watchers":[...]}`.
-type rawWatcherList struct {
-	Watchers []User `json:"watchers"`
-}
-
-func parseWatchers(raw []byte) ([]User, error) {
-	var wrapper rawWatcherList
-	if err := json.Unmarshal(raw, &wrapper); err != nil {
-		return nil, fmt.Errorf("parse watchers: %w", err)
-	}
-	return wrapper.Watchers, nil
 }
 
 // extractText extracts plain text from a Jira ADF body or plain string body.
@@ -740,41 +603,4 @@ func parseJiraTime(s string) (time.Time, error) {
 		}
 	}
 	return time.Time{}, fmt.Errorf("unrecognized time format: %q", s)
-}
-
-// MapJiraStatus maps a Jira status to a wgo spec lifecycle state.
-// It uses the statusCategory.key first — that value is standardized across all
-// Jira instances ("new" / "indeterminate" / "done") — and falls back to
-// substring-matching the status name only when the category key is absent.
-// Returns "" if no mapping can be determined.
-func MapJiraStatus(s IssueStatus) string {
-	switch s.StatusCategory.Key {
-	case "done":
-		return "shipped"
-	case "indeterminate":
-		return "in_progress"
-	case "new":
-		return "draft"
-	}
-	// Category key missing: fall back to name-based heuristics.
-	lower := strings.ToLower(s.Name)
-	switch {
-	case containsAny(lower, "done", "closed", "resolved", "released"):
-		return "shipped"
-	case containsAny(lower, "in progress", "in review"):
-		return "in_progress"
-	case containsAny(lower, "to do", "open", "backlog"):
-		return "draft"
-	default:
-		return ""
-	}
-}
-
-func containsAny(s string, subs ...string) bool {
-	for _, sub := range subs {
-		if strings.Contains(s, sub) {
-			return true
-		}
-	}
-	return false
 }
