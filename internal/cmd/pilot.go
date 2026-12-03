@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/virtru/wgo/internal/jj"
 	"github.com/virtru/wgo/internal/pilot"
 	"github.com/virtru/wgo/internal/store"
 )
@@ -69,10 +70,7 @@ func runPilotSummary(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to load state: %w", err)
 	}
 
-	var repos []string
-	for repoPath := range state.Repos {
-		repos = append(repos, repoPath)
-	}
+	repos := trackedMainRepos(jj.NewCLI(), state)
 
 	home, _ := os.UserHomeDir()
 	logsDir := filepath.Join(home, ".wgo", "logs")

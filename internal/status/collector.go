@@ -277,10 +277,11 @@ func (c *Collector) collectOne(ctx context.Context, repo discovery.DiscoveredRep
 	activity.State = c.determineState(status, activity.LastActivity)
 
 	// Annotation from plan or state
-	activity.Annotation = c.lookupAnnotation(repo.Name, repo.Path, branch)
+	mainRepo := repo.MainRepo()
+	activity.Annotation = c.lookupAnnotation(repo.Name, mainRepo, repo.Path, branch)
 
 	// Spec glyph
-	activity.SpecGlyph = specGlyph(repo.Path, branch, c.state)
+	activity.SpecGlyph = specGlyph(mainRepo, repo.Path, branch, c.state)
 
 	// Detect default branch
 	defaultBranch := c.getDefaultBranch(repo.Path)
@@ -435,21 +436,21 @@ func (c *Collector) determineLastActivity(_ context.Context, repoPath string, co
 
 // specGlyph returns the single-character spec status glyph for a branch.
 // It checks the state annotation cache first, then falls back to parsing the spec file.
-func specGlyph(repoPath, branch string, state *store.State) string {
+func specGlyph(mainRepoPath, wsPath, branch string, state *store.State) string {
 	ticket := spec.ParseTicketFromBranch(branch)
 	if ticket == "" {
 		return " "
 	}
 
-	// Cache hit: use annotation SpecState.
+	// Cache hit: use annotation SpecState (checking main clone first, then legacy workspace key).
 	if state != nil {
-		if ann := state.GetAnnotation(repoPath, branch); ann != nil && ann.SpecState != "" {
+		if ann := state.LookupAnnotation(mainRepoPath, wsPath, branch); ann != nil && ann.SpecState != "" {
 			return specStatusGlyph(spec.Status(ann.SpecState))
 		}
 	}
 
-	// Cache miss: parse the spec file directly.
-	specPath, err := spec.FindByTicket(repoPath, ticket)
+	// Cache miss: parse the spec file directly from the workspace.
+	specPath, err := spec.FindByTicket(wsPath, ticket)
 	if err != nil {
 		return "⚠"
 	}
@@ -476,14 +477,14 @@ func specStatusGlyph(s spec.Status) string {
 }
 
 // lookupAnnotation checks plan then state for a branch annotation.
-func (c *Collector) lookupAnnotation(repoName, repoPath, branch string) string {
+func (c *Collector) lookupAnnotation(repoName, mainRepoPath, wsPath, branch string) string {
 	if c.plan != nil {
 		if entry := c.plan.GetBranch(repoName, branch); entry != nil {
 			return entry.Reason
 		}
 	}
 	if c.state != nil {
-		if ann := c.state.GetAnnotation(repoPath, branch); ann != nil {
+		if ann := c.state.LookupAnnotation(mainRepoPath, wsPath, branch); ann != nil {
 			return ann.Purpose
 		}
 	}

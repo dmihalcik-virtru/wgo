@@ -415,6 +415,9 @@ func workspaceInfo(w *wsData, repo, repoSlug, effortID string, annotations map[s
 			}
 		}
 		wi.Annotation = annotations[store.AnnotationKey(w.mainClone, w.bookmark)]
+		if wi.Annotation == "" && w.root != w.mainClone {
+			wi.Annotation = annotations[store.AnnotationKey(w.root, w.bookmark)]
+		}
 	}
 	return wi
 }

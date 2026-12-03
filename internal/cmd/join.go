@@ -179,15 +179,8 @@ func runJoin(ownerRepo string, noPush bool) (retErr error) {
 
 	// 12/13. Look up reason (falling back to branch name) and update state under
 	// the lock so a concurrent wgo process can't clobber the annotation.
-	reason := branch
-	if err := s.MutateState(func(state *store.State) (bool, error) {
-		if ann := state.GetAnnotation(currentWtPath, branch); ann != nil && ann.Purpose != "" {
-			reason = ann.Purpose
-		}
-		state.AddAnnotation(newWtPath, branch, reason)
-		state.AddRepo(newWtPath, "")
-		return true, nil
-	}); err != nil {
+	reason, err := recordJoinedWorkspace(jjc, s, currentWtPath, repoPath, branch)
+	if err != nil {
 		return fmt.Errorf("save state: %w", err)
 	}
 
@@ -233,6 +226,34 @@ func runJoin(ownerRepo string, noPush bool) (retErr error) {
 	// 15. Print path to stdout for cd $(...) usage.
 	fmt.Println(newWtPath)
 	return nil
+}
+
+// recordJoinedWorkspace records the joined repository's MainWorkspaceRoot and
+// bookmark annotation in state.json, inheriting the annotation purpose from the
+// source workspace when present (checking both canonical and legacy keys).
+func recordJoinedWorkspace(jjc jj.Client, s store.Store, currentWtPath, targetRepoPath, branch string) (string, error) {
+	currentMainRoot, err := resolveMainRepo(jjc, currentWtPath)
+	if err != nil {
+		currentMainRoot = filepath.Clean(currentWtPath)
+	}
+	targetMainRoot, err := resolveMainRepo(jjc, targetRepoPath)
+	if err != nil {
+		targetMainRoot = filepath.Clean(targetRepoPath)
+	}
+	remoteURL := originRemoteURL(jjc, targetMainRoot)
+
+	reason := branch
+	if err := s.MutateState(func(state *store.State) (bool, error) {
+		if ann := state.LookupAnnotation(currentMainRoot, currentWtPath, branch); ann != nil && ann.Purpose != "" {
+			reason = ann.Purpose
+		}
+		state.AddAnnotation(targetMainRoot, branch, reason)
+		state.AddRepo(targetMainRoot, remoteURL)
+		return true, nil
+	}); err != nil {
+		return "", err
+	}
+	return reason, nil
 }
 
 // planDescriptionForBranch recovers the human description for branch by
