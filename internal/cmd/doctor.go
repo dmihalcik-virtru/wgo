@@ -2,9 +2,9 @@ package cmd
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -14,24 +14,30 @@ import (
 	"github.com/virtru/wgo/internal/store"
 )
 
-var doctorStrict bool
+var (
+	doctorStrict bool
+	doctorFix    bool
+)
 
 var doctorCmd = &cobra.Command{
 	Use:   "doctor",
-	Short: "Check tracked workspaces for spec compliance",
-	Long: `Walk every tracked workspace and report bookmarks that violate the
-spec policy in config.toml (doctor.spec_required, doctor.exclude_bookmarks).
+	Short: "Check workspaces, main clones, rigs, and tracked state",
+	Long: `Walk every discovered and tracked repository (deduplicated by main clone)
+and report spec policy violations, stranded work on main clones, drifted rigs,
+and stale entries in ~/.wgo/state.json.
+
+By default doctor is strictly read-only. With --fix, it prunes deleted
+entries and migrates secondary-worktree entries in ~/.wgo/state.json (guarded
+against unmounted roots) without modifying any repository on disk.
 
 Reports are written to stdout. With --strict, the command exits 1 if any
-violations are found; otherwise it exits 0.
-
-This replaces the previous pre-commit hook-based enforcement, which is no
-longer possible without a .git directory in pure jj workspaces.`,
+issues are found; otherwise it exits 0.`,
 	RunE: runDoctor,
 }
 
 func init() {
-	doctorCmd.Flags().BoolVar(&doctorStrict, "strict", false, "exit non-zero if any spec violations are found")
+	doctorCmd.Flags().BoolVar(&doctorStrict, "strict", false, "exit non-zero if any issues are found")
+	doctorCmd.Flags().BoolVar(&doctorFix, "fix", false, "prune deleted and migrate secondary-worktree entries in ~/.wgo/state.json (never modifies repositories on disk)")
 	rootCmd.AddCommand(doctorCmd)
 }
 
@@ -55,31 +61,20 @@ func runDoctor(_ *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
+
+	client := jj.NewCLI()
+	if doctorFix {
+		if _, _, err := fixDoctorState(client, s, cfg, os.Stdout); err != nil {
+			return err
+		}
+	}
+
 	state, err := s.LoadState()
 	if err != nil {
 		return err
 	}
 
-	client := jj.NewCLI()
-	var findings []doctorFinding
-
-	repoPaths := make([]string, 0, len(state.Repos))
-	for p := range state.Repos {
-		repoPaths = append(repoPaths, p)
-	}
-	sort.Strings(repoPaths)
-
-	for _, repo := range repoPaths {
-		if !client.IsRepo(repo) {
-			findings = append(findings, doctorFinding{
-				Repo:  repo,
-				Issue: "not a jj repository (missing .jj/)",
-			})
-			continue
-		}
-		findings = append(findings, checkRepo(client, state, cfg, repo)...)
-	}
-	findings = append(findings, checkRigs(client, cfg)...)
+	findings := collectDoctorFindings(client, state, cfg)
 
 	for _, f := range findings {
 		printFinding(f)
@@ -94,6 +89,79 @@ func runDoctor(_ *cobra.Command, _ []string) error {
 		os.Exit(1)
 	}
 	return nil
+}
+
+// fixDoctorState safely prunes deleted entries and migrates secondary-worktree
+// entries in ~/.wgo/state.json. It never modifies any repository on disk.
+func fixDoctorState(client jj.Client, s store.Store, cfg *config.Config, out io.Writer) (pruned, migrated []StateRepoEntry, err error) {
+	state, err := s.LoadState()
+	if err != nil {
+		return nil, nil, err
+	}
+	plan := planStateRepos(cfg, client, state)
+	if !plan.HasFixes() {
+		return nil, nil, nil
+	}
+
+	if err := s.MutateState(func(st *store.State) (bool, error) {
+		pruned, migrated = plan.Apply(st)
+		return len(pruned) > 0 || len(migrated) > 0, nil
+	}); err != nil {
+		return nil, nil, fmt.Errorf("failed to update state: %w", err)
+	}
+
+	if out != nil {
+		for _, e := range pruned {
+			fmt.Fprintf(out, "doctor: pruned stale state.json entry %s\n", e.Path)
+		}
+		for _, e := range migrated {
+			fmt.Fprintf(out, "doctor: migrated state.json entry %s -> %s\n", e.Path, e.MainRoot)
+		}
+	}
+	return pruned, migrated, nil
+}
+
+// collectDoctorFindings gathers all read-only findings across state.Repos,
+// discovered repositories (deduplicated by MainWorkspaceRoot), and rigs.
+func collectDoctorFindings(client jj.Client, state *store.State, cfg *config.Config) []doctorFinding {
+	repos, plan := collectDoctorRepos(cfg, client, state)
+
+	var findings []doctorFinding
+	for _, e := range plan.Entries {
+		switch e.Kind {
+		case StateActionPrune:
+			findings = append(findings, doctorFinding{
+				Repo:  e.Path,
+				Issue: "stale state.json entry (directory gone); run `wgo doctor --fix` to prune",
+			})
+		case StateActionMigrate:
+			findings = append(findings, doctorFinding{
+				Repo:  e.Path,
+				Issue: fmt.Sprintf("secondary workspace tracked in state.json (main clone: %s); run `wgo doctor --fix` to migrate", e.MainRoot),
+			})
+		case StateActionUnmounted:
+			findings = append(findings, doctorFinding{
+				Repo:  e.Path,
+				Issue: fmt.Sprintf("tracked path unavailable (root %s is not mounted or missing); mount it before pruning", e.Root),
+			})
+		case StateActionUnreadable:
+			findings = append(findings, doctorFinding{
+				Repo:  e.Path,
+				Issue: fmt.Sprintf("could not inspect tracked path: %s", e.Detail),
+			})
+		case StateActionNotRepo:
+			findings = append(findings, doctorFinding{
+				Repo:  e.Path,
+				Issue: "not a jj repository (missing .jj/)",
+			})
+		}
+	}
+
+	for _, repo := range repos {
+		findings = append(findings, checkRepo(client, state, cfg, repo)...)
+	}
+	findings = append(findings, checkRigs(client, cfg)...)
+	return findings
 }
 
 func checkRepo(client jj.Client, state *store.State, cfg *config.Config, repo string) []doctorFinding {
@@ -228,7 +296,7 @@ func rigConditionIssue(c rig.Condition) string {
 
 func checkBookmark(state *store.State, cfg *config.DoctorConfig, repo string, ws jj.Workspace, bookmark string) []doctorFinding {
 	var out []doctorFinding
-	ann := state.GetAnnotation(repo, bookmark)
+	ann := state.LookupAnnotation(repo, ws.Path, bookmark)
 
 	if cfg.SpecRequired {
 		if ann == nil || ann.SpecPath == "" {
@@ -242,7 +310,11 @@ func checkBookmark(state *store.State, cfg *config.DoctorConfig, repo string, ws
 	if ann != nil && ann.SpecPath != "" {
 		specPath := ann.SpecPath
 		if !filepath.IsAbs(specPath) {
-			specPath = filepath.Join(repo, specPath)
+			base := ws.Path
+			if base == "" {
+				base = repo
+			}
+			specPath = filepath.Join(base, specPath)
 		}
 		if _, statErr := os.Stat(specPath); statErr != nil {
 			out = append(out, doctorFinding{
