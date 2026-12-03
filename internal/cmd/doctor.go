@@ -165,9 +165,10 @@ func collectDoctorFindings(client jj.Client, state *store.State, cfg *config.Con
 }
 
 func checkRepo(client jj.Client, state *store.State, cfg *config.Config, repo string) []doctorFinding {
-	workspaces, err := client.ListWorkspaces(repo)
+	roClient := readOnlyJJ(client)
+	workspaces, err := roClient.ListWorkspaces(repo)
 	if err != nil {
-		return []doctorFinding{{Repo: repo, Issue: fmt.Sprintf("listing workspaces failed: %v", err)}}
+		return []doctorFinding{{Repo: repo, Issue: fmt.Sprintf("listing workspaces failed: %s", jj.BriefError(err))}}
 	}
 
 	out := checkMainWorkspace(client, cfg, repo)
@@ -179,11 +180,24 @@ func checkRepo(client jj.Client, state *store.State, cfg *config.Config, repo st
 		if rig.IsWorkspace(cfg.Rig.Dir, ws.Path, ws.Name) {
 			continue
 		}
-		current, err := client.CurrentChange(ws.Path)
+		if reason, orphaned, oerr := jj.OrphanReason(ws); oerr != nil {
+			out = append(out, doctorFinding{
+				Repo: repo, Workspace: ws.Name,
+				Issue: fmt.Sprintf("could not inspect workspace: %v", oerr),
+			})
+			continue
+		} else if orphaned {
+			out = append(out, doctorFinding{
+				Repo: repo, Workspace: ws.Name,
+				Issue: fmt.Sprintf("orphaned workspace (%s); run `wgo clean --worktrees` to forget it", reason),
+			})
+			continue
+		}
+		current, err := roClient.CurrentChange(ws.Path)
 		if err != nil {
 			out = append(out, doctorFinding{
 				Repo: repo, Workspace: ws.Name,
-				Issue: fmt.Sprintf("could not read current change: %v", err),
+				Issue: fmt.Sprintf("could not read current change: %s", jj.BriefError(err)),
 			})
 			continue
 		}

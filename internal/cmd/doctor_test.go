@@ -326,3 +326,32 @@ func TestPlanStateReposGuardsUnmountedRoots(t *testing.T) {
 		assert.Equal(t, StateActionUnmounted, byPath[deletedWithoutParent])
 	})
 }
+
+func TestDoctorCheckRepoHandlesStaleAndOrphanWorkspaces(t *testing.T) {
+	f := newMainsFixture(t)
+
+	// Create a secondary workspace with a committed file, then abandon that
+	// commit from the main repo so the workspace's working copy becomes stale.
+	staleWS := filepath.Join(f.WorktreesDir, "stale-ws", testRepo)
+	require.NoError(t, os.MkdirAll(filepath.Dir(staleWS), 0o755))
+	mustJJ(t, f.RepoPath, "workspace", "add", "--name", "stale-ws", staleWS)
+	jjtest.Commit(t, staleWS, "feature", map[string]string{"f.txt": "f\n"})
+	mustJJ(t, f.RepoPath, "abandon", "stale-ws@-")
+
+	// Confirm the workspace really is stale when read without --ignore-working-copy.
+	_, staleErr := f.JJ.CurrentChange(staleWS)
+	require.Error(t, staleErr)
+	require.Contains(t, staleErr.Error(), "working copy is stale")
+
+	// Also create an orphaned workspace (directory deleted on disk).
+	orphanWS := filepath.Join(f.WorktreesDir, "orphan-ws", testRepo)
+	require.NoError(t, os.MkdirAll(filepath.Dir(orphanWS), 0o755))
+	mustJJ(t, f.RepoPath, "workspace", "add", "--name", "orphan-ws", orphanWS)
+	require.NoError(t, os.RemoveAll(orphanWS))
+
+	findings := checkRepo(f.JJ, store.NewState(), f.Cfg, f.RepoPath)
+	text := findingsText(findings)
+	assert.NotContains(t, text, "working copy is stale", "stale workspaces should be read via --ignore-working-copy")
+	assert.Contains(t, text, "orphaned workspace")
+	assert.Contains(t, text, "wgo clean --worktrees")
+}
