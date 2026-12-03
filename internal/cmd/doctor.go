@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 	"github.com/virtru/wgo/internal/config"
@@ -17,18 +18,25 @@ import (
 var (
 	doctorStrict bool
 	doctorFix    bool
+	doctorDryRun bool
 )
 
 var doctorCmd = &cobra.Command{
 	Use:   "doctor",
 	Short: "Check workspaces, main clones, rigs, and tracked state",
 	Long: `Walk every discovered and tracked repository (deduplicated by main clone)
-and report spec policy violations, stranded work on main clones, drifted rigs,
-and stale entries in ~/.wgo/state.json.
+and report spec policy violations, stale working copies, stranded work on main
+clones, drifted rigs, and stale entries in ~/.wgo/state.json.
 
-By default doctor is strictly read-only. With --fix, it prunes deleted
-entries and migrates secondary-worktree entries in ~/.wgo/state.json (guarded
-against unmounted roots) without modifying any repository on disk.
+By default doctor is strictly read-only (--ignore-working-copy) and never
+snapshots dirty working copies or modifies repositories.
+
+With --fix, it prunes deleted and migrates secondary-worktree entries in
+~/.wgo/state.json (guarded against unmounted roots) and updates stale working
+copies via 'jj workspace update-stale', skipping any workspace with a live
+agent session and reporting any unsnapshotted edits preserved in a divergent
+commit. Pass --fix --dry-run to preview planned fixes without modifying disk,
+state, or jj operation logs.
 
 Reports are written to stdout. With --strict, the command exits 1 if any
 issues are found; otherwise it exits 0.`,
@@ -37,7 +45,8 @@ issues are found; otherwise it exits 0.`,
 
 func init() {
 	doctorCmd.Flags().BoolVar(&doctorStrict, "strict", false, "exit non-zero if any issues are found")
-	doctorCmd.Flags().BoolVar(&doctorFix, "fix", false, "prune deleted and migrate secondary-worktree entries in ~/.wgo/state.json (never modifies repositories on disk)")
+	doctorCmd.Flags().BoolVar(&doctorFix, "fix", false, "prune/migrate state.json entries and update stale jj workspaces (skips workspaces with live agent sessions)")
+	doctorCmd.Flags().BoolVar(&doctorDryRun, "dry-run", false, "with --fix, preview planned remediations without mutating disk, state, or jj")
 	rootCmd.AddCommand(doctorCmd)
 }
 
@@ -49,6 +58,9 @@ type doctorFinding struct {
 }
 
 func runDoctor(_ *cobra.Command, _ []string) error {
+	if doctorDryRun && !doctorFix {
+		return fmt.Errorf("--dry-run requires --fix (plain `wgo doctor` is already read-only)")
+	}
 	if err := config.Init(); err != nil {
 		return err
 	}
@@ -64,8 +76,16 @@ func runDoctor(_ *cobra.Command, _ []string) error {
 
 	client := jj.NewCLI()
 	if doctorFix {
-		if _, _, err := fixDoctorState(client, s, cfg, os.Stdout); err != nil {
+		_, err := runDoctorFix(client, s, cfg, doctorFixOpts{
+			DryRun:      doctorDryRun,
+			AgentPolicy: agentPolicy(),
+			Out:         os.Stdout,
+		})
+		if err != nil {
 			return err
+		}
+		if doctorDryRun {
+			return nil
 		}
 	}
 
@@ -124,10 +144,24 @@ func fixDoctorState(client jj.Client, s store.Store, cfg *config.Config, out io.
 // collectDoctorFindings gathers all read-only findings across state.Repos,
 // discovered repositories (deduplicated by MainWorkspaceRoot), and rigs.
 func collectDoctorFindings(client jj.Client, state *store.State, cfg *config.Config) []doctorFinding {
-	repos, plan := collectDoctorRepos(cfg, client, state)
+	findings, _ := inspectDoctor(client, state, cfg, time.Now(), agentPolicy())
+	return findings
+}
 
+// inspectDoctor performs a strictly read-only doctor pass, returning both
+// human-readable findings and the corresponding safe fix plan.
+func inspectDoctor(client jj.Client, state *store.State, cfg *config.Config, now time.Time, policy store.AgentPolicy) ([]doctorFinding, doctorFixPlan) {
+	roClient := readOnlyJJ(client)
+	repos, statePlan := collectDoctorRepos(cfg, roClient, state)
+
+	var sessions []store.ObservedSession
+	if state != nil {
+		sessions = state.ObserveAgentSessions(now, policy)
+	}
+
+	plan := doctorFixPlan{StatePlan: statePlan}
 	var findings []doctorFinding
-	for _, e := range plan.Entries {
+	for _, e := range statePlan.Entries {
 		switch e.Kind {
 		case StateActionPrune:
 			findings = append(findings, doctorFinding{
@@ -158,20 +192,33 @@ func collectDoctorFindings(client jj.Client, state *store.State, cfg *config.Con
 	}
 
 	for _, repo := range repos {
-		findings = append(findings, checkRepo(client, state, cfg, repo)...)
+		repoFindings, staleFixes := inspectRepo(roClient, state, cfg, repo, sessions)
+		findings = append(findings, repoFindings...)
+		plan.StaleWorkspaces = append(plan.StaleWorkspaces, staleFixes...)
 	}
-	findings = append(findings, checkRigs(client, cfg)...)
-	return findings
+	findings = append(findings, checkRigs(roClient, cfg)...)
+	return findings, plan
 }
 
 func checkRepo(client jj.Client, state *store.State, cfg *config.Config, repo string) []doctorFinding {
-	roClient := readOnlyJJ(client)
+	findings, _ := inspectRepo(readOnlyJJ(client), state, cfg, repo, nil)
+	return findings
+}
+
+func inspectRepo(roClient jj.Client, state *store.State, cfg *config.Config, repo string, sessions []store.ObservedSession) ([]doctorFinding, []staleWorkspaceFix) {
 	workspaces, err := roClient.ListWorkspaces(repo)
 	if err != nil {
-		return []doctorFinding{{Repo: repo, Issue: fmt.Sprintf("listing workspaces failed: %s", jj.BriefError(err))}}
+		return []doctorFinding{{Repo: repo, Issue: fmt.Sprintf("listing workspaces failed: %s", jj.BriefError(err))}}, nil
 	}
 
-	out := checkMainWorkspace(client, cfg, repo)
+	staleChecker, hasStaleChecker := roClient.(jj.StaleChecker)
+	headOp := ""
+	if hasStaleChecker {
+		headOp, _ = staleChecker.CurrentOpID(repo)
+	}
+
+	out := checkMainWorkspace(roClient, cfg, repo)
+	var staleFixes []staleWorkspaceFix
 	for _, ws := range workspaces {
 		// A rig checkout is pinned to a released commit and carries no
 		// bookmark, so the spec policy below has nothing to say about it — and
@@ -202,6 +249,31 @@ func checkRepo(client jj.Client, state *store.State, cfg *config.Config, repo st
 			continue
 		}
 
+		if hasStaleChecker {
+			if st, serr := staleChecker.CheckWorkingCopyStale(ws.Path, current.CommitID, headOp); serr == nil && st.Stale {
+				opNote := ""
+				if st.OperationID != "" {
+					opNote = fmt.Sprintf(" (not updated since operation %s)", st.OperationID[:min(12, len(st.OperationID))])
+				}
+				out = append(out, doctorFinding{
+					Repo: repo, Workspace: ws.Name,
+					Issue: fmt.Sprintf("working copy is stale%s; run `wgo doctor --fix` or `jj -R %s workspace update-stale`",
+						opNote, ws.Path),
+				})
+				fix := staleWorkspaceFix{
+					Repo:      repo,
+					Workspace: ws.Name,
+					Path:      ws.Path,
+					ChangeID:  current.ChangeID,
+					OpID:      st.OperationID,
+				}
+				if sess := liveAgentForWorkspace(sessions, ws.Path); sess != nil {
+					fix.SkipReason = formatAgentSkipReason(sess)
+				}
+				staleFixes = append(staleFixes, fix)
+			}
+		}
+
 		bookmark := firstBookmark(current.Bookmarks)
 		if bookmark == "" {
 			continue // anonymous working copy; nothing to enforce
@@ -211,7 +283,7 @@ func checkRepo(client jj.Client, state *store.State, cfg *config.Config, repo st
 		}
 		out = append(out, checkBookmark(state, &cfg.Doctor, repo, ws, bookmark)...)
 	}
-	return out
+	return out, staleFixes
 }
 
 // checkMainWorkspace reports two conditions specific to a repo's main clone,
@@ -220,9 +292,11 @@ func checkRepo(client jj.Client, state *store.State, cfg *config.Config, repo st
 // redundant <worktrees_dir>/<trunk>/<repo> workspace left over from before
 // `wgo to` routed trunk URLs to the clone itself.
 //
-// Read-only, like the rest of doctor: it names the fix rather than applying it.
+// Read-only, like the rest of doctor: it names the fix rather than applying it,
+// and runs via ReadOnly() so dirty main clones are never snapshotted.
 func checkMainWorkspace(client jj.Client, cfg *config.Config, repo string) []doctorFinding {
-	main, err := client.MainWorkspaceRoot(repo)
+	roClient := readOnlyJJ(client)
+	main, err := roClient.MainWorkspaceRoot(repo)
 	if err != nil || absResolved(main) != absResolved(repo) {
 		// Not a main clone (or unreadable); neither check applies.
 		return nil
@@ -230,7 +304,7 @@ func checkMainWorkspace(client jj.Client, cfg *config.Config, repo string) []doc
 
 	var out []doctorFinding
 
-	if p, ok, err := planPark(client, cfg, repo, parkOpts{}); err == nil && ok {
+	if p, ok, err := planPark(roClient, cfg, repo, parkOpts{}); err == nil && ok {
 		out = append(out, doctorFinding{
 			Repo: repo,
 			Issue: fmt.Sprintf("work stranded on @ (%d change(s)); run `wgo park %s` to move it to %s",
@@ -238,8 +312,8 @@ func checkMainWorkspace(client jj.Client, cfg *config.Config, repo string) []doc
 		})
 	}
 
-	if trunk := localTrunkBookmark(client, repo); trunk != "" {
-		if junk := redundantTrunkWorkspace(client, cfg, repo, trunk); junk != "" {
+	if trunk := localTrunkBookmark(roClient, repo); trunk != "" {
+		if junk := redundantTrunkWorkspace(roClient, cfg, repo, trunk); junk != "" {
 			out = append(out, doctorFinding{
 				Repo:  repo,
 				Issue: fmt.Sprintf("redundant trunk workspace duplicates this clone: %s", junk),
