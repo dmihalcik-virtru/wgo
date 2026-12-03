@@ -75,35 +75,74 @@ func canonicalPath(p string) string {
 	}
 }
 
-// trackedMainRepos resolves every live jj repository in state.Repos to its
-// MainWorkspaceRoot and returns the sorted, deduplicated list. Missing or
-// non-jj entries are skipped.
-func trackedMainRepos(jjc jj.Client, state *store.State) []string {
-	if state == nil || len(state.Repos) == 0 {
+// discoverySearchRoots returns the deduplicated list of directories to scan
+// for repositories: [discovery] base_dirs plus [worktree] mains_dir when
+// mains_dir is configured outside base_dirs.
+func discoverySearchRoots(cfg *config.Config) []string {
+	if cfg == nil {
 		return nil
 	}
-	keys := make([]string, 0, len(state.Repos))
-	for p := range state.Repos {
-		keys = append(keys, p)
+	var roots []string
+	seen := map[string]bool{}
+	add := func(dir string) {
+		dir = strings.TrimSpace(dir)
+		if dir == "" {
+			return
+		}
+		clean := filepath.Clean(dir)
+		canon := canonicalPath(clean)
+		if seen[canon] {
+			return
+		}
+		seen[canon] = true
+		roots = append(roots, clean)
 	}
-	sort.Strings(keys)
+	for _, dir := range cfg.Discovery.BaseDirs {
+		add(dir)
+	}
+	if mains := strings.TrimSpace(cfg.Worktree.MainsDir); mains != "" {
+		if mostSpecificRoot(mains, roots) == "" {
+			add(mains)
+		}
+	}
+	return roots
+}
+
+// discoverMainRepos walks [discovery] base_dirs (and [worktree] mains_dir if
+// configured outside base_dirs), excluding [rig] dir, resolves each discovered
+// repository or secondary workspace to its MainWorkspaceRoot, and returns the
+// sorted, deduplicated list of live jj main clone paths.
+func discoverMainRepos(cfg *config.Config, jjc jj.Client) []string {
+	roots := discoverySearchRoots(cfg)
+	if len(roots) == 0 {
+		return nil
+	}
+	d := discovery.New(
+		roots,
+		cfg.Discovery.ScanDepth,
+		cfg.Discovery.ExcludePatterns,
+		discovery.ExcludeRoots(cfg.Rig.Dir),
+	)
+	discovered, err := d.DiscoverAll()
+	if err != nil {
+		return nil
+	}
+	sort.Slice(discovered, func(i, j int) bool { return discovered[i].Path < discovered[j].Path })
 
 	seen := map[string]bool{}
 	var out []string
-	for _, p := range keys {
-		if !jjc.IsRepo(p) {
+	for _, r := range discovered {
+		main := r.MainRepo()
+		if main == "" || !jjc.IsRepo(main) {
 			continue
 		}
-		mainRoot, err := resolveMainRepo(jjc, p)
-		if err != nil {
-			continue
-		}
-		canon := canonicalPath(mainRoot)
+		main = filepath.Clean(main)
+		canon := canonicalPath(main)
 		if seen[canon] {
 			continue
 		}
 		seen[canon] = true
-		out = append(out, mainRoot)
+		out = append(out, main)
 	}
 	sort.Strings(out)
 	return out
@@ -289,16 +328,8 @@ func collectDoctorRepos(cfg *config.Config, jjc jj.Client, state *store.State) (
 		repos = append(repos, mainRoot)
 	}
 
-	if cfg != nil && len(cfg.Discovery.BaseDirs) > 0 {
-		if discovered, err := discovery.FromConfig(cfg).DiscoverAll(); err == nil {
-			sort.Slice(discovered, func(i, j int) bool { return discovered[i].Path < discovered[j].Path })
-			for _, r := range discovered {
-				main := r.MainRepo()
-				if main != "" && jjc.IsRepo(main) {
-					add(main)
-				}
-			}
-		}
+	for _, main := range discoverMainRepos(cfg, jjc) {
+		add(main)
 	}
 
 	for _, e := range plan.Entries {

@@ -20,7 +20,7 @@ var lsFormat string
 // lsCmd represents the `wgo ls` command.
 var lsCmd = &cobra.Command{
 	Use:   "ls",
-	Short: "List all tracked and discovered repositories",
+	Short: "List all discovered repositories",
 	Long: `List all repositories across configured discovery directories with their current branch and status.
 
 When stdout is not a terminal (e.g. in a pipe), prints one path per line by default.

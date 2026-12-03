@@ -109,9 +109,9 @@ func init() {
 	specLsCmd.Flags().BoolVar(&specLsPair, "pair", false, "Filter to specs authored by me and my pair")
 	specLsCmd.Flags().BoolVar(&specLsTeam, "team", false, "Show all specs regardless of authorship")
 	specLsCmd.Flags().BoolVar(&specLsJSON, "json", false, "JSON output")
-	specLsCmd.Flags().BoolVar(&specAllRepos, "all-repos", false, "Walk all repos in state")
+	specLsCmd.Flags().BoolVar(&specAllRepos, "all-repos", false, "Walk all discovered repos")
 
-	specStatusCmd.Flags().BoolVar(&specAllRepos, "all-repos", false, "Walk all repos in state")
+	specStatusCmd.Flags().BoolVar(&specAllRepos, "all-repos", false, "Walk all discovered repos")
 
 	specLinkCmd.Flags().StringVar(&specLinkTicket, "ticket", "", "Ticket override for branches without a ticket in their name")
 }
@@ -171,25 +171,21 @@ func resolveSpecTarget(args []string) (root, ticket string, err error) {
 }
 
 // specRoots returns the list of repo roots to search, based on --all-repos.
-func specRoots() ([]string, error) {
-	if !specAllRepos {
-		root, err := repoRoot()
+func specRoots(cfg *config.Config) ([]string, error) {
+	return specRootsWith(cfg, jj.NewCLI(), specAllRepos, repoRoot)
+}
+
+func specRootsWith(cfg *config.Config, jjc jj.Client, allRepos bool, currentRoot func() (string, error)) ([]string, error) {
+	if !allRepos {
+		root, err := currentRoot()
 		if err != nil {
 			return nil, err
 		}
 		return []string{root}, nil
 	}
-	s, err := store.New()
-	if err != nil {
-		return nil, err
-	}
-	state, err := s.LoadState()
-	if err != nil {
-		return nil, err
-	}
-	roots := trackedMainRepos(jj.NewCLI(), state)
+	roots := discoverMainRepos(cfg, jjc)
 	if len(roots) == 0 {
-		root, err := repoRoot()
+		root, err := currentRoot()
 		if err != nil {
 			return nil, err
 		}
@@ -384,7 +380,7 @@ func runSpecLs() error {
 	}
 	cfg := config.Get()
 
-	roots, err := specRoots()
+	roots, err := specRoots(cfg)
 	if err != nil {
 		return err
 	}
@@ -492,7 +488,10 @@ func specTruncate(s string, max int) string {
 // --- spec status ---
 
 func runSpecStatus() error {
-	roots, err := specRoots()
+	if err := config.Init(); err != nil {
+		return fmt.Errorf("config: %w", err)
+	}
+	roots, err := specRoots(config.Get())
 	if err != nil {
 		return err
 	}

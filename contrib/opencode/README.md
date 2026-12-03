@@ -259,7 +259,6 @@ Merge `"plugins": ["./plugins/wgo"]` and the `wgo`/`jj`/`git` shell permission r
     { "action": "shell", "resource": "wgo to *", "effect": "allow" },
     { "action": "shell", "resource": "wgo add *", "effect": "allow" },
     { "action": "shell", "resource": "wgo join *", "effect": "allow" },
-    { "action": "shell", "resource": "wgo track *", "effect": "allow" },
     { "action": "shell", "resource": "wgo rig list*", "effect": "allow" },
     { "action": "shell", "resource": "wgo rig verify*", "effect": "allow" },
 

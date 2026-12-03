@@ -3,7 +3,6 @@ package cmd
 import (
 	"fmt"
 	"os"
-	"sort"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -11,7 +10,6 @@ import (
 	"github.com/virtru/wgo/internal/github"
 	"github.com/virtru/wgo/internal/jj"
 	"github.com/virtru/wgo/internal/prcache"
-	"github.com/virtru/wgo/internal/store"
 	wgosync "github.com/virtru/wgo/internal/sync"
 )
 
@@ -28,7 +26,7 @@ var (
 var syncCmd = &cobra.Command{
 	Use:   "sync",
 	Short: "Walk each repo's jj DAG and align GitHub PR bases + markers",
-	Long: `Reads the jj DAG for every tracked repo, fetches each bookmark's open PR
+	Long: `Reads the jj DAG for every discovered repo, fetches each bookmark's open PR
 state from GitHub, retargets child PR bases to the nearest ancestor with an
 open PR, and regenerates the wgo-stack marker block embedded in each PR body.
 
@@ -36,7 +34,7 @@ jj auto-restacks descendants whenever an ancestor commit changes, so sync
 does not perform local rebases. It only mutates GitHub state.
 
 With --repo, sync runs against a single repository path. Without it, sync
-iterates every tracked repo that has a .jj/ directory.
+iterates every discovered repo that has a .jj/ directory.
 
 --create-prs considers every bookmark in the repo's DAG, which in a repo that
 also holds unrelated efforts' bookmarks means PRs for all of them. Scope it
@@ -58,29 +56,23 @@ func init() {
 	rootCmd.AddCommand(syncCmd)
 }
 
+func syncTargetRepos(cfg *config.Config, jjc jj.Client, repoFlag string) []string {
+	if repoFlag != "" {
+		return []string{repoFlag}
+	}
+	return discoverMainRepos(cfg, jjc)
+}
+
 func runSync(_ *cobra.Command, _ []string) error {
 	if err := config.Init(); err != nil {
-		return err
-	}
-	s, err := store.New()
-	if err != nil {
-		return err
-	}
-	state, err := s.LoadState()
-	if err != nil {
 		return err
 	}
 
 	jjc := jj.NewCLI()
 	ghc := github.NewClient()
-
-	repos := trackedMainRepos(jjc, state)
-	if syncRepoFlag != "" {
-		repos = []string{syncRepoFlag}
-	}
-	sort.Strings(repos)
-
 	cfg := config.Get()
+
+	repos := syncTargetRepos(cfg, jjc, syncRepoFlag)
 	opts := wgosync.Options{
 		Fetch:       !syncSkipFetch,
 		DryRun:      syncDryRunFlag,
