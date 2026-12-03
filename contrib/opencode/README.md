@@ -248,8 +248,6 @@ Merge `"plugins": ["./plugins/wgo"]` and the `wgo`/`jj`/`git` shell permission r
     { "action": "shell", "resource": "wgo effort *", "effect": "allow" },
     { "action": "shell", "resource": "wgo group", "effect": "allow" },
     { "action": "shell", "resource": "wgo group *", "effect": "allow" },
-    { "action": "shell", "resource": "wgo today", "effect": "allow" },
-    { "action": "shell", "resource": "wgo today *", "effect": "allow" },
     { "action": "shell", "resource": "wgo standup", "effect": "allow" },
     { "action": "shell", "resource": "wgo standup *", "effect": "allow" },
     { "action": "shell", "resource": "wgo contrib", "effect": "allow" },

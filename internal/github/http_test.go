@@ -627,29 +627,6 @@ func TestSearchPRs_ListMyOpenPRs(t *testing.T) {
 	assert.Equal(t, "r", prs[0].RepoName)
 }
 
-func TestSearchPRs_ListMyCommentedPRs(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "/search/issues", r.URL.Path)
-		q := r.URL.Query().Get("q")
-		assert.Contains(t, q, "commenter:davem")
-		assert.Contains(t, q, "updated:>=")
-		_, _ = w.Write([]byte(`{
-			"items":[{
-				"number":7,"title":"hi","html_url":"https://github.com/o/r/issues/7","updated_at":"2025-01-01T00:00:00Z",
-				"repository_url":"https://api.github.com/repos/o/r"
-			}]
-		}`))
-	}))
-	defer srv.Close()
-	c := newTestClient(t, srv, "o/r")
-	since := time.Date(2024, 12, 1, 0, 0, 0, 0, time.UTC)
-	out, err := c.ListMyCommentedPRs("davem", since)
-	require.NoError(t, err)
-	require.Len(t, out, 1)
-	assert.Equal(t, 7, out[0].Number)
-	assert.Equal(t, "o/r", out[0].RepoSlug)
-}
-
 func TestFetchMyLastActivityOnPR(t *testing.T) {
 	t1 := time.Date(2025, 3, 10, 12, 0, 0, 0, time.UTC)
 	t2 := time.Date(2025, 3, 11, 9, 0, 0, 0, time.UTC) // later
