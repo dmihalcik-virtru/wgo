@@ -60,11 +60,10 @@ All commits to `virtru/wgo` **MUST** follow both Conventional Commits and Gitmoj
 
 ```
 wgo .                    # Current context: branch, PR, worktree, agent status
-wgo status               # Dashboard across all tracked repos/worktrees (watch mode)
+wgo status               # Dashboard across all discovered repos/worktrees (watch mode)
 wgo plan                 # Show/edit the .plan file
 wgo plan add "reason"    # Annotate current branch with purpose
 wgo ls                   # List all known worktrees/branches across repos
-wgo track <path>         # Start tracking a repo/worktree
 wgo agent status         # Show what AI agents are doing across worktrees
 wgo park                 # Move work stranded on a main clone into its own workspace
 wgo doctor               # Report stranded work, redundant trunk workspaces, spec violations

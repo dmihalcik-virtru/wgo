@@ -449,15 +449,6 @@ wto https://github.com/virtru/platform/pull/123
 # you're now in the worktree
 ```
 
-### Track a Repository
-
-```bash
-wgo track .           # Track current directory
-wgo track /path/to/repo  # Track specific path
-```
-
-Manually registers a repository for tracking in `~/.wgo/state.json`.
-
 ### Park work from a main clone
 
 A clone under `mains_dir` is the trunk checkout; wgo expects its `@` to be a clean empty change on trunk. When you start editing there instead of in a worktree, `wgo park` moves that work where it belongs:
@@ -1930,7 +1921,7 @@ delete them to forget your answers.
 | `wgo done "pattern"` | Mark a matching task as complete |
 | `wgo cancel "pattern"` | Cancel a matching task |
 | `wgo ls` | List all discovered repositories |
-| `wgo status` | Dashboard across all tracked repos |
+| `wgo status` | Dashboard across all discovered repos |
 | `wgo status --watch` | Live-updating status dashboard |
 | `wgo status --filter dirty` | Show only repos with uncommitted changes |
 | `wgo status --filter stale` | Show only repos with no recent activity |
@@ -1952,7 +1943,6 @@ delete them to forget your answers.
 | `wgo clean --branches` | Remove local branches for merged PRs |
 | `wgo clean --repos` | Remove unused fork checkouts |
 | `wgo clean --remote` | Close draft/stale PRs on GitHub |
-| `wgo track [path]` | Register a repository for tracking |
 | `wgo park [repo]` | Move work stranded on a main clone into its own workspace |
 | `wgo park --dry-run` | Preview the move without changing anything |
 | `wgo park --name <slug>` | Override the destination slug and bookmark name |
@@ -1990,7 +1980,7 @@ wgo is written in Go and follows a clean architecture pattern:
 ```
 cmd/wgo/              # CLI entry point
 internal/
-  cmd/                # Command implementations (dot, plan, ls, track)
+  cmd/                # Command implementations (dot, plan, ls, status)
   git/                # Git client interface and implementation
   store/              # State and plan file persistence
   plan/               # Plan file parsing and rendering

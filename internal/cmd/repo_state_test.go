@@ -7,29 +7,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/virtru/wgo/internal/config"
+	"github.com/virtru/wgo/internal/jj"
 	"github.com/virtru/wgo/internal/jjtest"
 	"github.com/virtru/wgo/internal/store"
 )
-
-func TestTrackRepositoryNormalizesSecondaryWorktreeToMainRoot(t *testing.T) {
-	repo, c := jjtest.NewRepo(t)
-	ws := jjtest.NewWorkspace(t, repo, "feat-ws")
-	subDir := filepath.Join(ws, "nested", "dir")
-	require.NoError(t, os.MkdirAll(subDir, 0o755))
-
-	st := store.NewWithDir(t.TempDir())
-	repoName, mainRoot, err := trackRepositoryWith(c, st, subDir)
-	require.NoError(t, err)
-	assert.Equal(t, filepath.Base(repo), repoName)
-	assert.Equal(t, canonicalPath(repo), canonicalPath(mainRoot))
-
-	state, err := st.LoadState()
-	require.NoError(t, err)
-	require.Len(t, state.Repos, 1)
-	assert.NotNil(t, state.GetRepo(mainRoot))
-	assert.Nil(t, state.GetRepo(ws))
-	assert.Nil(t, state.GetRepo(subDir))
-}
 
 func TestAddAnnotationNormalizesSecondaryWorktreeToMainRoot(t *testing.T) {
 	repo, c := jjtest.NewRepo(t)
@@ -102,18 +84,116 @@ func TestRecordJoinedWorkspaceNormalizesAndReadsLegacyAnnotations(t *testing.T) 
 	assert.Nil(t, state.GetAnnotation(dstWS, "gh-157-feature"))
 }
 
-func TestTrackedMainReposDeduplicatesAndSkipsMissing(t *testing.T) {
-	repo, c := jjtest.NewRepo(t)
-	ws1 := jjtest.NewWorkspace(t, repo, "ws-1")
-	ws2 := jjtest.NewWorkspace(t, repo, "ws-2")
+func TestDiscoverMainReposDeduplicatesCoversMainsDirAndExcludesRigs(t *testing.T) {
+	jjtest.RequireJJ(t)
+	jjtest.SetIdentity(t)
 
-	state := store.NewState()
-	state.AddRepo(ws1, "")
-	state.AddRepo(ws2, "")
-	state.AddRepo(repo, "")
-	state.AddRepo(filepath.Join(t.TempDir(), "deleted-worktree"), "")
+	baseDir := t.TempDir()
+	mainsDir := t.TempDir()
+	rigsDir := filepath.Join(baseDir, "rigs")
 
-	got := trackedMainRepos(c, state)
-	require.Len(t, got, 1)
-	assert.Equal(t, canonicalPath(repo), canonicalPath(got[0]))
+	// Main clone under baseDir with two secondary workspaces under baseDir.
+	repo1 := filepath.Join(baseDir, "org", "repo1")
+	require.NoError(t, os.MkdirAll(repo1, 0o755))
+	mustJJ(t, repo1, "git", "init", "--colocate")
+	ws1 := filepath.Join(baseDir, "worktrees", "ws-1", "repo1")
+	ws2 := filepath.Join(baseDir, "worktrees", "ws-2", "repo1")
+	require.NoError(t, os.MkdirAll(filepath.Dir(ws1), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Dir(ws2), 0o755))
+	mustJJ(t, repo1, "workspace", "add", "--name", "ws-1", ws1)
+	mustJJ(t, repo1, "workspace", "add", "--name", "ws-2", ws2)
+
+	// Main clone under a separate worktree.mains_dir outside discovery.base_dirs.
+	repo2 := filepath.Join(mainsDir, "org", "repo2")
+	require.NoError(t, os.MkdirAll(repo2, 0o755))
+	mustJJ(t, repo2, "git", "init", "--colocate")
+
+	// Rig checkout under rig.dir must be excluded.
+	rigCheckout := filepath.Join(rigsDir, "demo", "src", "repo3")
+	require.NoError(t, os.MkdirAll(rigCheckout, 0o755))
+	mustJJ(t, rigCheckout, "git", "init", "--colocate")
+
+	cfg := &config.Config{
+		Discovery: config.DiscoveryConfig{
+			BaseDirs:  []string{baseDir},
+			ScanDepth: 5,
+		},
+		Worktree: config.WorktreeConfig{
+			MainsDir: mainsDir,
+		},
+		Rig: config.RigConfig{
+			Dir: rigsDir,
+		},
+	}
+
+	got := discoverMainRepos(cfg, jj.NewCLI())
+	require.Len(t, got, 2)
+
+	gotCanon := []string{canonicalPath(got[0]), canonicalPath(got[1])}
+	assert.ElementsMatch(t, []string{canonicalPath(repo1), canonicalPath(repo2)}, gotCanon)
+}
+
+func TestSyncTargetReposUsesDiscoveryOrExplicitRepo(t *testing.T) {
+	jjtest.RequireJJ(t)
+	jjtest.SetIdentity(t)
+
+	baseDir := t.TempDir()
+	repo := filepath.Join(baseDir, "repo")
+	require.NoError(t, os.MkdirAll(repo, 0o755))
+	mustJJ(t, repo, "git", "init", "--colocate")
+
+	cfg := &config.Config{
+		Discovery: config.DiscoveryConfig{
+			BaseDirs:  []string{baseDir},
+			ScanDepth: 3,
+		},
+	}
+	c := jj.NewCLI()
+
+	discovered := syncTargetRepos(cfg, c, "")
+	require.Len(t, discovered, 1)
+	assert.Equal(t, canonicalPath(repo), canonicalPath(discovered[0]))
+
+	explicit := syncTargetRepos(cfg, c, "/explicit/repo")
+	assert.Equal(t, []string{"/explicit/repo"}, explicit)
+}
+
+func TestSpecRootsAllReposUsesDiscoveryAndFallsBackToCurrent(t *testing.T) {
+	jjtest.RequireJJ(t)
+	jjtest.SetIdentity(t)
+
+	baseDir := t.TempDir()
+	repo := filepath.Join(baseDir, "repo")
+	require.NoError(t, os.MkdirAll(repo, 0o755))
+	mustJJ(t, repo, "git", "init", "--colocate")
+
+	cfg := &config.Config{
+		Discovery: config.DiscoveryConfig{
+			BaseDirs:  []string{baseDir},
+			ScanDepth: 3,
+		},
+	}
+	c := jj.NewCLI()
+
+	// Without --all-repos, returns currentRoot only.
+	single, err := specRootsWith(cfg, c, false, func() (string, error) { return "/current/repo", nil })
+	require.NoError(t, err)
+	assert.Equal(t, []string{"/current/repo"}, single)
+
+	// With --all-repos, returns discovered main repos.
+	all, err := specRootsWith(cfg, c, true, func() (string, error) { return "/current/repo", nil })
+	require.NoError(t, err)
+	require.Len(t, all, 1)
+	assert.Equal(t, canonicalPath(repo), canonicalPath(all[0]))
+
+	// With --all-repos and empty discovery, falls back to currentRoot.
+	emptyCfg := &config.Config{
+		Discovery: config.DiscoveryConfig{
+			BaseDirs:  []string{t.TempDir()},
+			ScanDepth: 3,
+		},
+	}
+	fallback, err := specRootsWith(emptyCfg, c, true, func() (string, error) { return "/current/repo", nil })
+	require.NoError(t, err)
+	assert.Equal(t, []string{"/current/repo"}, fallback)
 }
