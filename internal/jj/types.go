@@ -215,8 +215,7 @@ type BookmarkListOpts struct {
 }
 
 // FileChange is a single per-file entry from `jj diff --summary`, used by
-// callers that need to distinguish added vs modified vs deleted paths
-// (e.g. counting "newly created spec files" in the pilot summary).
+// callers that need to distinguish added vs modified vs deleted paths.
 type FileChange struct {
 	// Status is the diff-status character emitted by jj: 'A' (added),
 	// 'M' (modified), or 'D' (deleted).
