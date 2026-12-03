@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -329,13 +330,16 @@ func TestPlanStateReposGuardsUnmountedRoots(t *testing.T) {
 
 func TestDoctorCheckRepoHandlesStaleAndOrphanWorkspaces(t *testing.T) {
 	f := newMainsFixture(t)
+	f.Cfg.Doctor.SpecRequired = true
+	f.Cfg.Doctor.ExcludeBookmarks = []string{"main"}
 
-	// Create a secondary workspace with a committed file, then abandon that
-	// commit from the main repo so the workspace's working copy becomes stale.
+	// Create a secondary workspace with a committed file and bookmark on @,
+	// then abandon its parent from the main repo so its working copy becomes stale.
 	staleWS := filepath.Join(f.WorktreesDir, "stale-ws", testRepo)
 	require.NoError(t, os.MkdirAll(filepath.Dir(staleWS), 0o755))
 	mustJJ(t, f.RepoPath, "workspace", "add", "--name", "stale-ws", staleWS)
 	jjtest.Commit(t, staleWS, "feature", map[string]string{"f.txt": "f\n"})
+	mustJJ(t, staleWS, "bookmark", "create", "stale-feat", "-r", "@")
 	mustJJ(t, f.RepoPath, "abandon", "stale-ws@-")
 
 	// Confirm the workspace really is stale when read without --ignore-working-copy.
@@ -349,9 +353,201 @@ func TestDoctorCheckRepoHandlesStaleAndOrphanWorkspaces(t *testing.T) {
 	mustJJ(t, f.RepoPath, "workspace", "add", "--name", "orphan-ws", orphanWS)
 	require.NoError(t, os.RemoveAll(orphanWS))
 
+	opBefore, err := f.JJ.CurrentOpID(f.RepoPath)
+	require.NoError(t, err)
+
 	findings := checkRepo(f.JJ, store.NewState(), f.Cfg, f.RepoPath)
 	text := findingsText(findings)
-	assert.NotContains(t, text, "working copy is stale", "stale workspaces should be read via --ignore-working-copy")
+
+	// Stale workspace is reported concisely with remediation hints (no raw -T template dump).
+	assert.Contains(t, text, "working copy is stale")
+	assert.Contains(t, text, "wgo doctor --fix")
+	assert.Contains(t, text, "workspace update-stale")
+	assert.NotContains(t, text, "escape_json", "raw jj -T templates must never be dumped")
+
+	// Bookmark/spec rules are still evaluated on the stale workspace.
+	assert.Contains(t, text, "spec_required: no spec recorded for this bookmark")
+
+	// Orphaned workspace is reported with wgo clean hint.
 	assert.Contains(t, text, "orphaned workspace")
 	assert.Contains(t, text, "wgo clean --worktrees")
+
+	// Read-only check never advances the operation log.
+	opAfter, err := f.JJ.CurrentOpID(f.RepoPath)
+	require.NoError(t, err)
+	assert.Equal(t, opBefore, opAfter)
+}
+
+func TestDoctorReadOnlyNeverSnapshotsDirtyWorkspaces(t *testing.T) {
+	f := newMainsFixture(t)
+	ws := filepath.Join(f.WorktreesDir, "dirty-ws", testRepo)
+	require.NoError(t, os.MkdirAll(filepath.Dir(ws), 0o755))
+	mustJJ(t, f.RepoPath, "workspace", "add", "--name", "dirty-ws", ws)
+
+	// Write unsnapshotted files in both main clone and secondary workspace.
+	require.NoError(t, os.WriteFile(filepath.Join(f.RepoPath, "dirty-main.txt"), []byte("main\n"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(ws, "dirty-ws.txt"), []byte("ws\n"), 0o644))
+
+	opBefore, err := f.JJ.CurrentOpID(f.RepoPath)
+	require.NoError(t, err)
+
+	_ = collectDoctorFindings(f.JJ, store.NewState(), f.Cfg)
+
+	opAfter, err := f.JJ.CurrentOpID(f.RepoPath)
+	require.NoError(t, err)
+	assert.Equal(t, opBefore, opAfter, "plain wgo doctor must never snapshot dirty main or secondary working copies")
+}
+
+// makeStaleWorkspace creates a secondary workspace under f.WorktreesDir whose
+// working copy is stale relative to f.RepoPath.
+func makeStaleWorkspace(t *testing.T, f *mainsFixture, name string) string {
+	t.Helper()
+	ws := filepath.Join(f.WorktreesDir, name, testRepo)
+	require.NoError(t, os.MkdirAll(filepath.Dir(ws), 0o755))
+	mustJJ(t, f.RepoPath, "workspace", "add", "--name", name, ws)
+	jjtest.Commit(t, ws, "work "+name, map[string]string{name + ".txt": name + "\n"})
+	mustJJ(t, f.RepoPath, "abandon", name+"@-")
+	return ws
+}
+
+func TestRunDoctorFixDryRunListsRemediationsWithoutMutating(t *testing.T) {
+	f := newMainsFixture(t)
+	require.NoError(t, os.MkdirAll(f.WorktreesDir, 0o755))
+
+	freeWS := makeStaleWorkspace(t, f, "free-stale")
+	agentWS := makeStaleWorkspace(t, f, "agent-stale")
+	deletedWS := filepath.Join(f.WorktreesDir, "deleted-ws", testRepo)
+
+	now := time.Now()
+	st := store.NewWithDir(t.TempDir())
+	require.NoError(t, st.MutateState(func(s *store.State) (bool, error) {
+		s.AddRepo(deletedWS, "")
+		s.AgentSessions["sess-live"] = store.AgentSession{
+			ID:           "sess-live",
+			Tool:         "opencode",
+			Source:       store.SourceHook,
+			WorktreePath: agentWS,
+			LastActivity: now.Add(-1 * time.Minute),
+		}
+		return true, nil
+	}))
+
+	opBefore, err := f.JJ.CurrentOpID(f.RepoPath)
+	require.NoError(t, err)
+
+	var buf bytes.Buffer
+	res, err := runDoctorFix(f.JJ, st, f.Cfg, doctorFixOpts{
+		DryRun:      true,
+		Now:         func() time.Time { return now },
+		AgentPolicy: store.AgentPolicy{Window: 10 * time.Minute, MaxAge: 24 * time.Hour},
+		Out:         &buf,
+	})
+	require.NoError(t, err)
+
+	require.Len(t, res.PrunedState, 1)
+	require.Len(t, res.StaleOutcomes, 2)
+	out := buf.String()
+	assert.Contains(t, out, "would prune stale state.json entry "+deletedWS)
+	assert.Contains(t, out, "would update stale workspace "+canonicalPath(freeWS))
+	assert.Contains(t, out, "would skip stale workspace "+canonicalPath(agentWS))
+	assert.Contains(t, out, "live opencode session sess-live")
+
+	// Neither state.json nor jj operation log was modified.
+	reloaded, err := st.LoadState()
+	require.NoError(t, err)
+	assert.NotNil(t, reloaded.GetRepo(deletedWS), "--dry-run must not mutate state.json")
+
+	opAfter, err := f.JJ.CurrentOpID(f.RepoPath)
+	require.NoError(t, err)
+	assert.Equal(t, opBefore, opAfter, "--dry-run must not mutate jj operation log")
+
+	stFree, err := f.JJ.CheckWorkingCopyStale(freeWS, "", opAfter)
+	require.NoError(t, err)
+	assert.True(t, stFree.Stale, "--dry-run must leave stale workspace untouched")
+}
+
+func TestRunDoctorFixUpdatesStaleSkipsLiveAgentAndReportsDivergentEdits(t *testing.T) {
+	f := newMainsFixture(t)
+	require.NoError(t, os.MkdirAll(f.WorktreesDir, 0o755))
+
+	cleanWS := makeStaleWorkspace(t, f, "clean-stale")
+	agentWS := makeStaleWorkspace(t, f, "agent-stale")
+	expiredAgentWS := makeStaleWorkspace(t, f, "expired-agent-stale")
+	dirtyWS := makeStaleWorkspace(t, f, "dirty-stale")
+
+	// Write an unsnapshotted edit in dirtyWS after it became stale so
+	// `jj workspace update-stale` preserves it in a divergent sibling commit.
+	require.NoError(t, os.WriteFile(filepath.Join(dirtyWS, "notes.txt"), []byte("unrecorded edit\n"), 0o644))
+
+	now := time.Now()
+	st := store.NewWithDir(t.TempDir())
+	require.NoError(t, st.MutateState(func(s *store.State) (bool, error) {
+		// Live agent rooted at the effort parent directory of agentWS.
+		s.AgentSessions["sess-active"] = store.AgentSession{
+			ID:           "sess-active",
+			Tool:         "claude",
+			Source:       store.SourceHook,
+			WorktreePath: filepath.Dir(agentWS),
+			LastActivity: now.Add(-2 * time.Minute),
+		}
+		// Expired inferred session (LivenessGone) must NOT block update-stale.
+		s.AgentSessions["sess-gone"] = store.AgentSession{
+			ID:           "sess-gone",
+			Tool:         "claude",
+			Source:       store.SourceInferred,
+			WorktreePath: expiredAgentWS,
+			LastActivity: now.Add(-2 * time.Hour),
+		}
+		return true, nil
+	}))
+
+	var buf bytes.Buffer
+	res, err := runDoctorFix(f.JJ, st, f.Cfg, doctorFixOpts{
+		Now:         func() time.Time { return now },
+		AgentPolicy: store.AgentPolicy{Window: 10 * time.Minute, MaxAge: 24 * time.Hour},
+		Out:         &buf,
+	})
+	require.NoError(t, err)
+
+	byPath := map[string]staleFixOutcome{}
+	for _, o := range res.StaleOutcomes {
+		byPath[canonicalPath(o.Fix.Path)] = o
+	}
+	require.Len(t, byPath, 4)
+
+	// 1. Clean stale workspace updated cleanly with no divergent edits.
+	cleanOut := byPath[canonicalPath(cleanWS)]
+	assert.True(t, cleanOut.Updated)
+	assert.Empty(t, cleanOut.DivergentCommit)
+	stClean, err := f.JJ.CheckWorkingCopyStale(cleanWS, "", "")
+	require.NoError(t, err)
+	assert.False(t, stClean.Stale)
+
+	// 2. Workspace covered by a live agent session was skipped and remains stale.
+	agentOut := byPath[canonicalPath(agentWS)]
+	assert.True(t, agentOut.Skipped)
+	assert.False(t, agentOut.Updated)
+	assert.Contains(t, agentOut.Fix.SkipReason, "live claude session sess-active")
+	stAgent, err := f.JJ.CheckWorkingCopyStale(agentWS, "", "")
+	require.NoError(t, err)
+	assert.True(t, stAgent.Stale)
+
+	// 3. Workspace with only an expired (gone) agent session was updated.
+	expiredOut := byPath[canonicalPath(expiredAgentWS)]
+	assert.True(t, expiredOut.Updated)
+	assert.False(t, expiredOut.Skipped)
+	stExpired, err := f.JJ.CheckWorkingCopyStale(expiredAgentWS, "", "")
+	require.NoError(t, err)
+	assert.False(t, stExpired.Stale)
+
+	// 4. Stale workspace with unsnapshotted edits was updated and reported its
+	// divergent commit ID.
+	dirtyOut := byPath[canonicalPath(dirtyWS)]
+	assert.True(t, dirtyOut.Updated)
+	assert.NotEmpty(t, dirtyOut.DivergentCommit, "unsnapshotted edits preserved by UpdateStale must be reported with commit ID")
+	assert.Contains(t, buf.String(), dirtyOut.DivergentCommit)
+	assert.Contains(t, buf.String(), "preserved unsnapshotted edits in divergent commit")
+	stDirty, err := f.JJ.CheckWorkingCopyStale(dirtyWS, "", "")
+	require.NoError(t, err)
+	assert.False(t, stDirty.Stale)
 }
