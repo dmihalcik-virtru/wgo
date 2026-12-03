@@ -162,7 +162,7 @@ func runClean(cmd *cobra.Command, args []string) error {
 	}
 
 	removed := 0
-	var untrackedRepos []string
+	var untracks []stateUntrack
 	scanner := bufio.NewScanner(os.Stdin)
 	classifier := cleanup.NewScanClassifier(cfg, jjc, ghClient)
 	// confirmAll starts as --yes and turns on when the user answers "all".
@@ -226,6 +226,8 @@ func runClean(cmd *cobra.Command, args []string) error {
 			}
 		}
 
+		untrack, hasUntrack := buildStateUntrack(c)
+
 		var skip *skipRemoval
 		if err := executeRemoval(c, jjc, ghClient, nil); errors.As(err, &skip) {
 			fmt.Printf("  Skipped: %s\n", skip.why)
@@ -235,20 +237,17 @@ func runClean(cmd *cobra.Command, args []string) error {
 			_, done := removalVerbs(c.Kind)
 			fmt.Printf("  %s %s %s\n", done, c.Kind, c.DisplayPath())
 			removed++
-			if c.Kind == KindRepo {
-				untrackedRepos = append(untrackedRepos, c.RepoPath)
+			if hasUntrack {
+				untracks = append(untracks, untrack)
 			}
 		}
 	}
 
 	// Apply the untracks under the lock at the end (re-reading current state)
 	// rather than holding it across the interactive prompts above.
-	if len(untrackedRepos) > 0 {
+	if len(untracks) > 0 {
 		if err := st.MutateState(func(state *store.State) (bool, error) {
-			for _, repoPath := range untrackedRepos {
-				state.UntrackRepo(repoPath)
-			}
-			return true, nil
+			return applyStateUntracks(state, untracks), nil
 		}); err != nil {
 			fmt.Fprintf(os.Stderr, "Warning: failed to save state: %v\n", err)
 		}
@@ -263,6 +262,90 @@ func removalVerbs(kind cleanup.CandidateKind) (verb, done string) {
 		return "Forget", "Forgot"
 	}
 	return "Remove", "Removed"
+}
+
+// stateUntrack records a state.json cleanup to apply after a candidate has been
+// removed or forgotten. Canonical paths are captured before deletion so
+// symlinked roots (e.g. macOS /var -> /private/var) still match once the
+// directory is gone.
+type stateUntrack struct {
+	fullRepo  bool
+	rawPath   string
+	canonPath string
+	mainCanon string
+}
+
+func buildStateUntrack(c Candidate) (stateUntrack, bool) {
+	switch c.Kind {
+	case cleanup.KindRepo:
+		raw := c.RepoPath
+		if raw == "" {
+			raw = c.Path
+		}
+		if raw == "" {
+			return stateUntrack{}, false
+		}
+		raw = filepath.Clean(raw)
+		return stateUntrack{
+			fullRepo:  true,
+			rawPath:   raw,
+			canonPath: canonicalPath(raw),
+		}, true
+
+	case cleanup.KindWorktree, cleanup.KindOrphanWorkspace:
+		if c.Path == "" {
+			return stateUntrack{}, false
+		}
+		raw := filepath.Clean(c.Path)
+		return stateUntrack{
+			fullRepo:  false,
+			rawPath:   raw,
+			canonPath: canonicalPath(raw),
+			mainCanon: canonicalPath(c.RepoPath),
+		}, true
+
+	default:
+		return stateUntrack{}, false
+	}
+}
+
+// applyStateUntracks removes tracked state.Repos entries matching each removed
+// candidate. For secondary worktrees and orphaned workspaces, only legacy
+// worktree entries are removed — the repository's main clone is never untracked.
+func applyStateUntracks(state *store.State, untracks []stateUntrack) bool {
+	if state == nil || len(untracks) == 0 {
+		return false
+	}
+	changed := false
+	for _, u := range untracks {
+		if !u.fullRepo && u.mainCanon != "" && u.canonPath == u.mainCanon {
+			continue
+		}
+		var matches []string
+		for k := range state.Repos {
+			kCanon := canonicalPath(k)
+			if !u.fullRepo && u.mainCanon != "" && kCanon == u.mainCanon {
+				continue
+			}
+			if filepath.Clean(k) == u.rawPath || (u.canonPath != "" && kCanon == u.canonPath) {
+				matches = append(matches, k)
+			}
+		}
+		for _, k := range matches {
+			state.UntrackRepo(k)
+			changed = true
+		}
+		if u.fullRepo {
+			prefix := u.rawPath + ":"
+			for key := range state.Annotations {
+				if strings.HasPrefix(key, prefix) {
+					delete(state.Annotations, key)
+					changed = true
+				}
+			}
+		}
+	}
+	return changed
 }
 
 // skipRemoval means another actor already resolved the candidate, or the
