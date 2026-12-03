@@ -85,13 +85,15 @@ func NewRepo(t *testing.T) (string, *jj.CLIClient) {
 }
 
 // NewWorkspace creates an additional workspace at <repo>/../<name>-ws and
-// returns its absolute path.
+// returns its absolute path. It pins the parent to @- so jj >= 0.48 (which
+// changed the default parent to heads(::@ & immutable())) matches the
+// historical jj workspace add behavior expected by test fixtures.
 func NewWorkspace(t *testing.T, repo, name string) string {
 	t.Helper()
 	RequireJJ(t)
 	parent := filepath.Dir(repo)
 	dest := filepath.Join(parent, name+"-ws")
-	runJJ(t, repo, "workspace", "add", "--name", name, dest)
+	runJJ(t, repo, "workspace", "add", "--name", name, "-r", "@-", dest)
 	return dest
 }
 

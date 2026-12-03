@@ -900,8 +900,9 @@ func (c *CLIClient) BookmarkList(repo string, opts BookmarkListOpts) ([]Bookmark
 }
 
 // BookmarkSet creates or moves a bookmark to revset. allowBackwards
-// permits moving the bookmark to an ancestor or sibling of its current
-// target.
+// passes --allow-backwards so moving the bookmark to an ancestor or sibling
+// succeeds on jj < 0.48 (jj >= 0.48 allows backward moves by default and
+// treats --allow-backwards as a no-op).
 func (c *CLIClient) BookmarkSet(repo, name, revset string, allowBackwards bool) error {
 	args := []string{"bookmark", "set"}
 	if allowBackwards {
