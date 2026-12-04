@@ -515,7 +515,6 @@
     var out = [{ kind: "terminal", label: "Open tab", title: "Open a terminal tab in this workspace" }];
     if (boot.resume) out.push({ kind: "resume", label: "Resume " + boot.resume, title: "Open a terminal tab here and resume the last " + boot.resume + " session" });
     out.push({ kind: "editor", label: "Editor", title: "Open this workspace in your editor" });
-    out.push({ kind: "reveal", label: "Finder", title: "Reveal this workspace in Finder" });
     out.push({ kind: "plan", label: "Plan", title: "Open this bookmark's entry in ~/.wgo/plan.md" });
     out.push({ kind: "spec", label: "Spec", title: "Open spec/<ticket>.md for this bookmark's ticket" });
     return out;

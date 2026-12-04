@@ -38,14 +38,13 @@ const (
 	ActionTerminal = "terminal"
 	ActionResume   = "resume"
 	ActionEditor   = "editor"
-	ActionReveal   = "reveal"
 	ActionPlan     = "plan"
 	ActionSpec     = "spec"
 )
 
 var actionKinds = map[string]bool{
 	ActionTerminal: true, ActionResume: true, ActionEditor: true,
-	ActionReveal: true, ActionPlan: true, ActionSpec: true,
+	ActionPlan: true, ActionSpec: true,
 }
 
 // newToken is NewToken; tests replace it to simulate a failure.
@@ -255,8 +254,6 @@ func (s *server) planAction(ctx context.Context, req actionRequest) (launch.Acti
 		return launch.Action{Kind: launch.KindResume, Dir: dir, SessionID: id}, "", nil
 	case ActionEditor:
 		return launch.Action{Kind: launch.KindEditor, Dir: dir}, "", nil
-	case ActionReveal:
-		return launch.Action{Kind: launch.KindReveal, Dir: dir}, "", nil
 	case ActionPlan:
 		return s.planFile(ctx, t, dir)
 	case ActionSpec:

@@ -13,12 +13,10 @@ import (
 
 // fakeRunner records every process it is asked to run and never runs one.
 type fakeRunner struct {
-	calls   [][]string
-	dirs    []string
-	fail    map[string]bool // argv[0] (or "start:"+argv[0]) -> fail
-	path    map[string]bool // executables LookPath finds
-	noApp   bool
-	appAsks []string
+	calls [][]string
+	dirs  []string
+	fail  map[string]bool // argv[0] (or "start:"+argv[0]) -> fail
+	path  map[string]bool // executables LookPath finds
 }
 
 func (f *fakeRunner) Run(_ context.Context, dir string, argv []string) error {
@@ -46,35 +44,7 @@ func (f *fakeRunner) LookPath(name string) (string, error) {
 	return "", exec.ErrNotFound
 }
 
-func (f *fakeRunner) AppInstalled(name string) bool {
-	f.appAsks = append(f.appAsks, name)
-	return !f.noApp
-}
-
 const nasty = "/Users/me/work/it's a \"dir\" $(touch pwned) `x`\nline2"
-
-func TestGhosttyArgvKeepsPathSeparate(t *testing.T) {
-	for _, dir := range []string{"/tmp/plain", "/tmp/with space", nasty} {
-		argv := GhosttyArgv(dir, "")
-		if len(argv) != 4 || argv[0] != "osascript" || argv[1] != "-e" || argv[2] != ghosttyScript || argv[3] != dir {
-			t.Fatalf("GhosttyArgv(%q) = %q", dir, argv)
-		}
-		if strings.Contains(argv[2], dir) {
-			t.Fatalf("path leaked into the script source")
-		}
-	}
-	argv := GhosttyArgv(nasty, "claude --continue\n")
-	if len(argv) != 5 || argv[3] != nasty || argv[4] != "claude --continue\n" {
-		t.Fatalf("resume argv = %q", argv)
-	}
-	// The script is a constant: it reads the path from argv and uses the
-	// dictionary terms the spec names.
-	for _, want := range []string{"on run argv", "item 1 of argv", "initial working directory", "new tab in front window with configuration", "new window with configuration", "select tab", "activate window"} {
-		if !strings.Contains(ghosttyScript, want) {
-			t.Errorf("ghosttyScript lacks %q", want)
-		}
-	}
-}
 
 func TestTerminalCommandArgvSubstitutesWholeElementsOnly(t *testing.T) {
 	tmpl := []string{"wezterm", "start", "--cwd", "{workspace}", "--", "echo", "{workspace}x"}
@@ -130,11 +100,11 @@ func TestResumeAllowlist(t *testing.T) {
 	}
 	// A non-allowlisted resume launches nothing.
 	f := &fakeRunner{}
-	r := newSystem(Config{Resume: "bash"}, f, "darwin").Launch(context.Background(), Action{Kind: KindResume, Dir: "/w"})
+	r := NewSystem(Config{Resume: "bash"}, f).Launch(context.Background(), Action{Kind: KindResume, Dir: "/w"})
 	if r.Launched || len(f.calls) != 0 || !strings.Contains(r.Message, "not supported") {
 		t.Fatalf("bad resume: %+v calls %q", r, f.calls)
 	}
-	r = newSystem(Config{}, f, "darwin").Launch(context.Background(), Action{Kind: KindResume, Dir: "/w"})
+	r = NewSystem(Config{}, f).Launch(context.Background(), Action{Kind: KindResume, Dir: "/w"})
 	if r.Launched || len(f.calls) != 0 || !strings.Contains(r.Message, "not configured") {
 		t.Fatalf("unconfigured resume: %+v calls %q", r, f.calls)
 	}
@@ -155,22 +125,24 @@ func TestOpenCodeSessionResumeArgv(t *testing.T) {
 		}
 	}
 
+	cmd := []string{"wezterm", "start", "--cwd", "{workspace}"}
 	f := &fakeRunner{}
-	r := newSystem(Config{Resume: "opencode"}, f, "darwin").Launch(context.Background(), Action{
+	r := NewSystem(Config{Resume: "opencode", TerminalCommand: cmd}, f).Launch(context.Background(), Action{
 		Kind: KindResume, Dir: nasty, SessionID: "ses_abc123",
 	})
-	if !r.Launched || !slices.Equal(f.calls[0], GhosttyArgv(nasty, "opencode -s ses_abc123\n")) {
+	if !r.Launched || r.Method != MethodTerminalCommand || r.Copy != "opencode -s ses_abc123" ||
+		!slices.Equal(f.calls[0], []string{"start:", "wezterm", "start", "--cwd", nasty}) {
 		t.Fatalf("selected session launch: %+v %q", r, f.calls)
 	}
 	f = &fakeRunner{}
-	r = newSystem(Config{Resume: "opencode"}, f, "linux").Launch(context.Background(), Action{
+	r = NewSystem(Config{Resume: "opencode"}, f).Launch(context.Background(), Action{
 		Kind: KindResume, Dir: "/w x", SessionID: "ses_abc123",
 	})
 	if r.Launched || r.Copy != "cd '/w x' && opencode -s ses_abc123" || len(f.calls) != 0 {
 		t.Fatalf("selected session copy: %+v %q", r, f.calls)
 	}
 	f = &fakeRunner{}
-	r = newSystem(Config{Resume: "opencode"}, f, "darwin").Launch(context.Background(), Action{
+	r = NewSystem(Config{Resume: "opencode"}, f).Launch(context.Background(), Action{
 		Kind: KindResume, Dir: "/w", SessionID: "ses_a;touch /tmp/pwned",
 	})
 	if r.Launched || len(f.calls) != 0 || !strings.Contains(r.Message, "expected an OpenCode ses_ ID") {
@@ -179,14 +151,26 @@ func TestOpenCodeSessionResumeArgv(t *testing.T) {
 }
 
 func TestConfigValidate(t *testing.T) {
-	good := []Config{{}, {Terminal: "ghostty"}, {Terminal: "iterm"}, {Terminal: "terminal"},
-		{Terminal: "command", TerminalCommand: []string{"wezterm", "start", "--cwd", "{workspace}"}}, {Resume: "codex"}}
+	good := []Config{
+		{},
+		{TerminalCommand: []string{"wezterm", "start", "--cwd", "{workspace}"}},
+		{Terminal: "command", TerminalCommand: []string{"wezterm", "start", "--cwd", "{workspace}"}},
+		{Resume: "codex"},
+	}
 	for _, c := range good {
 		if err := c.Validate(); err != nil {
 			t.Errorf("%+v: %v", c, err)
 		}
 	}
-	bad := []Config{{Terminal: "xterm"}, {Terminal: "command"}, {TerminalCommand: []string{"wezterm", "--cwd={workspace}"}}, {TerminalCommand: []string{""}}}
+	bad := []Config{
+		{Terminal: "ghostty"},
+		{Terminal: "iterm"},
+		{Terminal: "terminal"},
+		{Terminal: "xterm"},
+		{Terminal: "command"},
+		{TerminalCommand: []string{"wezterm", "--cwd={workspace}"}},
+		{TerminalCommand: []string{""}},
+	}
 	for _, c := range bad {
 		if err := c.Validate(); err == nil {
 			t.Errorf("%+v accepted", c)
@@ -198,73 +182,56 @@ func TestTerminalFallbackOrder(t *testing.T) {
 	ctx := context.Background()
 	cmd := []string{"wezterm", "start", "--cwd", "{workspace}"}
 
-	// Ghostty works: one osascript call, path as its own argument.
+	// Nothing configured: straight to the copyable cd command.
 	f := &fakeRunner{}
-	r := newSystem(Config{}, f, "darwin").Launch(ctx, Action{Kind: KindTerminal, Dir: nasty})
-	if !r.Launched || r.Method != MethodGhostty || len(f.calls) != 1 || !slices.Equal(f.calls[0], GhosttyArgv(nasty, "")) {
-		t.Fatalf("ghostty: %+v %q", r, f.calls)
+	r := NewSystem(Config{}, f).Launch(ctx, Action{Kind: KindTerminal, Dir: "/w"})
+	if r.Launched || r.Method != MethodCopy || r.Copy != "cd '/w'" || len(f.calls) != 0 {
+		t.Fatalf("unconfigured: %+v %q", r, f.calls)
 	}
 
-	// Ghostty missing -> terminal_command, with the workspace substituted.
-	f = &fakeRunner{noApp: true}
-	r = newSystem(Config{TerminalCommand: cmd}, f, "darwin").Launch(ctx, Action{Kind: KindTerminal, Dir: nasty})
-	if !r.Launched || r.Method != MethodTerminalCommand || len(r.Fallbacks) != 1 || !strings.HasPrefix(r.Fallbacks[0], "ghostty: ") {
-		t.Fatalf("command fallback: %+v", r)
+	// terminal_command configured: runs detached with {workspace} substituted.
+	f = &fakeRunner{}
+	r = NewSystem(Config{TerminalCommand: cmd}, f).Launch(ctx, Action{Kind: KindTerminal, Dir: nasty})
+	if !r.Launched || r.Method != MethodTerminalCommand || len(r.Fallbacks) != 0 {
+		t.Fatalf("command launch: %+v", r)
 	}
 	if len(f.calls) != 1 || !slices.Equal(f.calls[0], []string{"start:", "wezterm", "start", "--cwd", nasty}) || f.dirs[0] != nasty {
 		t.Fatalf("command argv: %q dirs %q", f.calls, f.dirs)
 	}
 
-	// Ghostty fails and terminal_command fails -> copyable cd.
-	f = &fakeRunner{fail: map[string]bool{"osascript": true, "start:wezterm": true}}
-	r = newSystem(Config{TerminalCommand: cmd}, f, "darwin").Launch(ctx, Action{Kind: KindTerminal, Dir: nasty})
-	if r.Launched || r.Method != MethodCopy || r.Copy != CDCommand(nasty) || len(r.Fallbacks) != 2 {
+	// terminal = "command" behaves the same way.
+	f = &fakeRunner{}
+	r = NewSystem(Config{Terminal: "command", TerminalCommand: cmd}, f).Launch(ctx, Action{Kind: KindTerminal, Dir: "/w"})
+	if !r.Launched || r.Method != MethodTerminalCommand || len(f.calls) != 1 {
+		t.Fatalf("explicit command: %+v %q", r, f.calls)
+	}
+
+	// terminal_command fails -> copyable cd with fallback reason.
+	f = &fakeRunner{fail: map[string]bool{"start:wezterm": true}}
+	r = NewSystem(Config{TerminalCommand: cmd}, f).Launch(ctx, Action{Kind: KindTerminal, Dir: nasty})
+	if r.Launched || r.Method != MethodCopy || r.Copy != CDCommand(nasty) || len(r.Fallbacks) != 1 {
 		t.Fatalf("copy fallback: %+v", r)
-	}
-	if got := []string{f.calls[0][0], f.calls[1][1]}; !slices.Equal(got, []string{"osascript", "wezterm"}) {
-		t.Fatalf("order: %q", f.calls)
-	}
-
-	// Not macOS and nothing configured: straight to the cd command.
-	f = &fakeRunner{}
-	r = newSystem(Config{}, f, "linux").Launch(ctx, Action{Kind: KindTerminal, Dir: "/w"})
-	if r.Launched || r.Method != MethodCopy || r.Copy != "cd '/w'" || len(f.calls) != 0 {
-		t.Fatalf("linux: %+v %q", r, f.calls)
-	}
-
-	// terminal = iterm / terminal use `open -a` with the path as one argument.
-	for term, app := range map[string]string{"iterm": "iTerm", "terminal": "Terminal"} {
-		f = &fakeRunner{}
-		r = newSystem(Config{Terminal: term}, f, "darwin").Launch(ctx, Action{Kind: KindTerminal, Dir: nasty})
-		if !r.Launched || r.Method != term || !slices.Equal(f.calls[0], []string{"open", "-a", app, nasty}) {
-			t.Fatalf("%s: %+v %q", term, r, f.calls)
-		}
-	}
-
-	// terminal = command skips Ghostty entirely.
-	f = &fakeRunner{}
-	r = newSystem(Config{Terminal: "command", TerminalCommand: cmd}, f, "darwin").Launch(ctx, Action{Kind: KindTerminal, Dir: "/w"})
-	if r.Method != MethodTerminalCommand || len(f.calls) != 1 || len(f.appAsks) != 0 {
-		t.Fatalf("command only: %+v %q", r, f.calls)
 	}
 }
 
-func TestResumeRunsAllowlistedCommandInTab(t *testing.T) {
+func TestResumeProvidesCommandToPasteOrCopy(t *testing.T) {
 	ctx := context.Background()
+	cmd := []string{"wezterm", "start", "--cwd", "{workspace}"}
+
+	// With terminal_command, opens the terminal and offers the resume command to paste.
 	f := &fakeRunner{}
-	r := newSystem(Config{Resume: "claude"}, f, "darwin").Launch(ctx, Action{Kind: KindResume, Dir: nasty})
-	if !r.Launched || r.Method != MethodGhostty || !slices.Equal(f.calls[0], GhosttyArgv(nasty, "claude --continue\n")) {
-		t.Fatalf("resume: %+v %q", r, f.calls)
-	}
-	// Outside Ghostty the command is offered to paste.
-	f = &fakeRunner{noApp: true}
-	r = newSystem(Config{Resume: "claude", TerminalCommand: []string{"wezterm", "start", "--cwd", "{workspace}"}}, f, "darwin").Launch(ctx, Action{Kind: KindResume, Dir: "/w"})
+	r := NewSystem(Config{Resume: "claude", TerminalCommand: cmd}, f).Launch(ctx, Action{Kind: KindResume, Dir: nasty})
 	if !r.Launched || r.Method != MethodTerminalCommand || r.Copy != "claude --continue" {
 		t.Fatalf("resume via command: %+v", r)
 	}
+	if len(f.calls) != 1 || !slices.Equal(f.calls[0], []string{"start:", "wezterm", "start", "--cwd", nasty}) {
+		t.Fatalf("resume argv: %q", f.calls)
+	}
+
+	// Without terminal_command, offers cd && resume to copy.
 	f = &fakeRunner{}
-	r = newSystem(Config{Resume: "claude"}, f, "linux").Launch(ctx, Action{Kind: KindResume, Dir: "/w x"})
-	if r.Launched || r.Copy != "cd '/w x' && claude --continue" {
+	r = NewSystem(Config{Resume: "claude"}, f).Launch(ctx, Action{Kind: KindResume, Dir: "/w x"})
+	if r.Launched || r.Copy != "cd '/w x' && claude --continue" || len(f.calls) != 0 {
 		t.Fatalf("resume copy: %+v", r)
 	}
 }
@@ -277,7 +244,6 @@ func TestEditorArgv(t *testing.T) {
 		ok   bool
 	}{
 		{"/usr/local/bin/code", 12, []string{"/usr/local/bin/code", "-g", nasty + ":12"}, true},
-		{"/usr/bin/xed", 12, []string{"/usr/bin/xed", "-l", "12", nasty}, true},
 		{"/usr/bin/subl", 12, []string{"/usr/bin/subl", nasty}, false},
 		{"/usr/local/bin/code", 0, []string{"/usr/local/bin/code", nasty}, false},
 	}
@@ -293,52 +259,21 @@ func TestEditorFallbackOrder(t *testing.T) {
 	ctx := context.Background()
 	// Configured editor wins.
 	f := &fakeRunner{path: map[string]bool{"subl": true, "code": true}}
-	r := newSystem(Config{Editor: "subl"}, f, "darwin").Launch(ctx, Action{Kind: KindFile, File: "/p/plan.md", Line: 7})
+	r := NewSystem(Config{Editor: "subl"}, f).Launch(ctx, Action{Kind: KindFile, File: "/p/plan.md", Line: 7})
 	if r.Method != MethodEditor || !slices.Equal(f.calls[0], []string{"/usr/local/bin/subl", "/p/plan.md"}) || !strings.Contains(r.Message, "line 7") {
 		t.Fatalf("configured: %+v %q", r, f.calls)
 	}
-	// No code -> xed with -l.
-	f = &fakeRunner{path: map[string]bool{"xed": true}}
-	r = newSystem(Config{}, f, "darwin").Launch(ctx, Action{Kind: KindFile, File: "/p/plan.md", Line: 7})
-	if r.Method != MethodXed || !slices.Equal(f.calls[0], []string{"/usr/local/bin/xed", "-l", "7", "/p/plan.md"}) || len(r.Fallbacks) != 1 {
-		t.Fatalf("xed: %+v %q", r, f.calls)
+	// Configured editor fails -> falls back to code with -g.
+	f = &fakeRunner{path: map[string]bool{"subl": true, "code": true}, fail: map[string]bool{"/usr/local/bin/subl": true}}
+	r = NewSystem(Config{Editor: "subl"}, f).Launch(ctx, Action{Kind: KindFile, File: "/p/plan.md", Line: 7})
+	if r.Method != MethodCode || !slices.Equal(f.calls[1], []string{"/usr/local/bin/code", "-g", "/p/plan.md:7"}) || len(r.Fallbacks) != 1 {
+		t.Fatalf("code fallback: %+v %q", r, f.calls)
 	}
-	// No editor -> Finder reveal, with the path to copy.
+	// No editor available -> copy the path.
 	f = &fakeRunner{}
-	r = newSystem(Config{}, f, "darwin").Launch(ctx, Action{Kind: KindEditor, Dir: "/w"})
-	if r.Method != MethodFinder || !slices.Equal(f.calls[0], []string{"open", "-R", "/w"}) || r.Copy != "/w" || len(r.Fallbacks) != 2 {
-		t.Fatalf("finder: %+v %q", r, f.calls)
-	}
-	// Linux with no editor -> copy the path.
-	f = &fakeRunner{}
-	r = newSystem(Config{}, f, "linux").Launch(ctx, Action{Kind: KindEditor, Dir: "/w"})
-	if r.Launched || r.Method != MethodCopy || r.Copy != "/w" || len(f.calls) != 0 {
-		t.Fatalf("linux: %+v %q", r, f.calls)
-	}
-	// An editor that fails to start falls through to the next.
-	f = &fakeRunner{path: map[string]bool{"code": true, "xed": true}, fail: map[string]bool{"/usr/local/bin/code": true}}
-	r = newSystem(Config{}, f, "darwin").Launch(ctx, Action{Kind: KindEditor, Dir: "/w"})
-	if r.Method != MethodXed || len(f.calls) != 2 {
-		t.Fatalf("code fails: %+v %q", r, f.calls)
-	}
-}
-
-func TestReveal(t *testing.T) {
-	ctx := context.Background()
-	f := &fakeRunner{}
-	r := newSystem(Config{}, f, "darwin").Launch(ctx, Action{Kind: KindReveal, Dir: nasty})
-	if !r.Launched || !slices.Equal(f.calls[0], []string{"open", "-R", nasty}) {
-		t.Fatalf("reveal: %+v %q", r, f.calls)
-	}
-	f = &fakeRunner{}
-	r = newSystem(Config{}, f, "linux").Launch(ctx, Action{Kind: KindReveal, Dir: "/w"})
-	if r.Launched || r.Copy != "/w" || len(f.calls) != 0 || !strings.Contains(r.Message, "only supported on macOS") {
-		t.Fatalf("linux reveal: %+v", r)
-	}
-	f = &fakeRunner{fail: map[string]bool{"open": true}}
-	r = newSystem(Config{}, f, "darwin").Launch(ctx, Action{Kind: KindReveal, Dir: "/w"})
-	if r.Launched || r.Copy != "/w" || len(r.Fallbacks) != 1 {
-		t.Fatalf("reveal fails: %+v", r)
+	r = NewSystem(Config{}, f).Launch(ctx, Action{Kind: KindEditor, Dir: "/w"})
+	if r.Launched || r.Method != MethodCopy || r.Copy != "/w" || len(f.calls) != 0 || len(r.Fallbacks) != 1 {
+		t.Fatalf("no editor: %+v %q", r, f.calls)
 	}
 }
 
@@ -359,20 +294,6 @@ func TestExecRunnerUsesArgvNotShell(t *testing.T) {
 	}
 	if err := (ExecRunner{}).Start("", []string{"wgo-no-such-terminal-xyz"}); err == nil {
 		t.Fatal("Start of a missing binary succeeded")
-	}
-}
-
-func TestAutomationHint(t *testing.T) {
-	if automationHint(nil) != nil {
-		t.Fatal("nil error gained a hint")
-	}
-	denied := errors.New("exit status 1: execution error: Not authorized to send Apple events to Ghostty. (-1743)")
-	if got := automationHint(denied); !errors.Is(got, denied) || !strings.Contains(got.Error(), "tccutil reset AppleEvents") || !strings.Contains(got.Error(), "Privacy & Security > Automation") {
-		t.Fatalf("hint = %v", got)
-	}
-	other := errors.New("exit status 1: syntax error")
-	if automationHint(other) != other {
-		t.Fatal("unrelated error gained a hint")
 	}
 }
 
@@ -457,12 +378,12 @@ func TestLaunchRefusesRelativeOrUncleanPaths(t *testing.T) {
 		{Kind: KindTerminal, Dir: "-e"},
 		{Kind: KindTerminal, Dir: "relative/dir"},
 		{Kind: KindEditor, Dir: ""},
-		{Kind: KindReveal, Dir: "/w/../etc"},
+		{Kind: KindEditor, Dir: "/w/../etc"},
 		{Kind: KindFile, Dir: "/w", File: "--goto"},
 		{Kind: KindFile, Dir: "/w", File: "/w/spec/"},
 	} {
 		f := &fakeRunner{}
-		r := newSystem(Config{Resume: "claude"}, f, "darwin").Launch(ctx, a)
+		r := NewSystem(Config{Resume: "claude"}, f).Launch(ctx, a)
 		if r.Launched || r.Method != MethodCopy || len(f.calls) != 0 {
 			t.Errorf("%+v: launched %+v, calls %v", a, r, f.calls)
 		}

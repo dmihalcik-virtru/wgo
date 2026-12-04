@@ -1,20 +1,13 @@
-// Package launch opens local tools at a workspace: a terminal tab (Ghostty,
-// iTerm or Terminal.app on macOS, or a configured terminal command), an
-// agent resume, an editor, or Finder.
+// Package launch opens local tools at a workspace: a configured terminal
+// command, an agent resume, or an editor.
 //
 // It is the shared launcher behind `wgo dash` browser actions (gh-70) and is
 // meant to be reused by #27's launch affordances. Callers hand it a validated
 // absolute path; it never starts a shell. Every process is started with an
-// explicit argv through os/exec, and the one AppleScript it runs is a fixed
-// constant that reads the path from its arguments (`on run argv`), so a path
-// can never become script source. The only text that reaches a shell is the
-// allowlisted resume command typed into a new Ghostty tab, and the cd and
-// resume commands returned for the user to copy.
-//
-// When the preferred method is unavailable it falls back in a fixed order and
-// ends with something the user can copy (a shell-quoted `cd` command or the
-// path) when there is one, reporting which method was used and why earlier ones failed.
-// A launch never changes jj, plan or agent state.
+// explicit argv through os/exec. When no launcher is configured or the
+// preferred method fails, it returns a shell-quoted `cd` / resume command or
+// path for the user to copy, reporting which method was used and why earlier
+// ones failed. A launch never changes jj, plan or agent state.
 package launch
 
 import (
@@ -23,7 +16,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"sort"
 	"strconv"
@@ -35,15 +27,13 @@ type Kind string
 
 // Action kinds.
 const (
-	// KindTerminal opens a terminal tab whose working directory is Dir.
+	// KindTerminal opens a terminal whose working directory is Dir.
 	KindTerminal Kind = "terminal"
-	// KindResume opens a terminal tab in Dir and resumes the configured
-	// agent tool there.
+	// KindResume opens a terminal in Dir and returns the allowlisted
+	// agent resume command to run there.
 	KindResume Kind = "resume"
 	// KindEditor opens Dir in an editor.
 	KindEditor Kind = "editor"
-	// KindReveal reveals Dir in Finder.
-	KindReveal Kind = "reveal"
 	// KindFile opens File in an editor, at Line when the editor supports it.
 	KindFile Kind = "file"
 )
@@ -52,7 +42,7 @@ const (
 // caller; nothing in an Action comes from a browser or a URL.
 type Action struct {
 	Kind Kind
-	// Dir is the workspace directory (terminal, resume, editor, reveal).
+	// Dir is the workspace directory (terminal, resume, editor).
 	Dir string
 	// SessionID selects a specific OpenCode conversation for KindResume.
 	// Empty uses the configured tool's workspace-level resume command.
@@ -64,14 +54,9 @@ type Action struct {
 
 // Methods reported in Result.Method and Result.Fallbacks.
 const (
-	MethodGhostty         = "ghostty"
-	MethodITerm           = "iterm"
-	MethodTerminalApp     = "terminal"
 	MethodTerminalCommand = "terminal_command"
 	MethodEditor          = "editor" // the configured dash.editor
 	MethodCode            = "code"
-	MethodXed             = "xed"
-	MethodFinder          = "finder"
 	MethodCopy            = "copy" // nothing launched: Copy holds what to run or open
 )
 
@@ -85,8 +70,9 @@ type Result struct {
 	// Message is a human-readable account of what happened.
 	Message string `json:"message"`
 	// Copy is text the user can copy and run or open: a shell-quoted cd
-	// command or a path. It is set whenever the action could not be fully
-	// carried out (and for resume outside Ghostty).
+	// command, resume command, or path. It is set whenever the action could
+	// not be fully carried out (including resume, where the user pastes the
+	// command into the opened terminal).
 	Copy string `json:"copy,omitempty"`
 	// Fallbacks lists the methods tried before Method, each with why it
 	// failed, in the order they were tried.
@@ -101,9 +87,6 @@ type Launcher interface {
 
 // Terminal choices for Config.Terminal.
 const (
-	TerminalGhostty = "ghostty"
-	TerminalITerm   = "iterm"
-	TerminalApp     = "terminal"
 	TerminalCommand = "command"
 )
 
@@ -143,8 +126,8 @@ func ResumeArgv(tool string) ([]string, error) {
 }
 
 // ResumeSessionArgv selects a specific OpenCode session. Its ID is bounded and
-// restricted to the OpenCode ses_ form before it reaches Ghostty's initial
-// input or a copyable command. Other tools only support workspace resume.
+// restricted to the OpenCode ses_ form before it reaches a copyable command.
+// Other tools only support workspace resume.
 func ResumeSessionArgv(tool, sessionID string) ([]string, error) {
 	if sessionID == "" {
 		return ResumeArgv(tool)
@@ -157,15 +140,14 @@ func ResumeSessionArgv(tool, sessionID string) ([]string, error) {
 
 // Config is the trusted local launch configuration (the [dash] section).
 type Config struct {
-	// Terminal is ghostty (the default when empty), iterm, terminal or
-	// command.
+	// Terminal is empty (use TerminalCommand if set, else copy) or "command".
 	Terminal string
-	// TerminalCommand is the argv for Terminal = "command", and the fallback
-	// after Ghostty when set. WorkspacePlaceholder elements are replaced.
+	// TerminalCommand is the argv for launching a terminal.
+	// WorkspacePlaceholder elements are replaced by the workspace directory.
 	TerminalCommand []string
 	// Resume is an allowlisted tool name, or empty to disable Resume.
 	Resume string
-	// Editor is an editor executable to prefer over code and xed.
+	// Editor is an editor executable to prefer over code.
 	Editor string
 }
 
@@ -173,13 +155,13 @@ type Config struct {
 func (c Config) Validate() error {
 	var errs []error
 	switch c.Terminal {
-	case "", TerminalGhostty, TerminalITerm, TerminalApp:
+	case "":
 	case TerminalCommand:
 		if len(c.TerminalCommand) == 0 {
 			errs = append(errs, errors.New(`dash.terminal = "command" needs dash.terminal_command, e.g. ["wezterm", "start", "--cwd", "{workspace}"]`))
 		}
 	default:
-		errs = append(errs, fmt.Errorf("dash.terminal = %q is not supported; use ghostty, iterm, terminal or command", c.Terminal))
+		errs = append(errs, fmt.Errorf(`dash.terminal = %q is not supported; use "command" (with dash.terminal_command) or leave it unset`, c.Terminal))
 	}
 	for i, a := range c.TerminalCommand {
 		if a != WorkspacePlaceholder && strings.Contains(a, WorkspacePlaceholder) {
@@ -208,42 +190,6 @@ func ShellQuote(s string) string {
 // CDCommand is the copyable command that changes to dir.
 func CDCommand(dir string) string { return "cd " + ShellQuote(dir) }
 
-// ghosttyScript is the fixed AppleScript that opens a Ghostty tab. It takes
-// the working directory as argument 1 and optional initial input (a resume
-// command from the allowlist, with a trailing newline) as argument 2. Paths
-// are never interpolated into it. It needs Ghostty 1.3+ with
-// macos-applescript enabled (the default).
-const ghosttyScript = `on run argv
-	set wsDir to item 1 of argv
-	set startInput to ""
-	if (count of argv) > 1 then set startInput to item 2 of argv
-	tell application "Ghostty"
-		activate
-		if startInput is "" then
-			set cfg to {initial working directory:wsDir}
-		else
-			set cfg to {initial working directory:wsDir, initial input:startInput}
-		end if
-		if (count of windows) is 0 then
-			new window with configuration cfg
-		else
-			set t to new tab in front window with configuration cfg
-			select tab t
-			activate window front window
-		end if
-	end tell
-end run`
-
-// GhosttyArgv is the osascript argv that opens a Ghostty tab at dir, typing
-// input (if any) into it. dir and input are separate argv elements.
-func GhosttyArgv(dir, input string) []string {
-	argv := []string{"osascript", "-e", ghosttyScript, dir}
-	if input != "" {
-		argv = append(argv, input)
-	}
-	return argv
-}
-
 // TerminalCommandArgv substitutes dir for every element of tmpl that is
 // exactly WorkspacePlaceholder. Nothing else is changed or split.
 func TerminalCommandArgv(tmpl []string, dir string) []string {
@@ -263,15 +209,12 @@ type editorFlavor int
 const (
 	flavorPlain  editorFlavor = iota // editor <path>
 	flavorVSCode                     // code -g <file>:<line>
-	flavorXed                        // xed -l <line> <file>
 )
 
 func flavorOf(exe string) editorFlavor {
 	switch strings.TrimSuffix(strings.ToLower(filepath.Base(exe)), ".exe") {
 	case "code", "code-insiders", "cursor", "windsurf", "codium", "vscodium", "antigravity", "agy":
 		return flavorVSCode
-	case "xed":
-		return flavorXed
 	}
 	return flavorPlain
 }
@@ -279,19 +222,11 @@ func flavorOf(exe string) editorFlavor {
 // EditorArgv opens path (a file or directory) in exe, at line when line > 0
 // and the editor supports it. lineOK reports whether the line was passed.
 func EditorArgv(exe, path string, line int) (argv []string, lineOK bool) {
-	if line > 0 {
-		switch flavorOf(exe) {
-		case flavorVSCode:
-			return []string{exe, "-g", path + ":" + strconv.Itoa(line)}, true
-		case flavorXed:
-			return []string{exe, "-l", strconv.Itoa(line), path}, true
-		}
+	if line > 0 && flavorOf(exe) == flavorVSCode {
+		return []string{exe, "-g", path + ":" + strconv.Itoa(line)}, true
 	}
 	return []string{exe, path}, false
 }
-
-// RevealArgv reveals path in Finder.
-func RevealArgv(path string) []string { return []string{"open", "-R", path} }
 
 // Runner runs processes. The real one uses os/exec; tests inject a fake.
 type Runner interface {
@@ -302,28 +237,20 @@ type Runner interface {
 	Start(dir string, argv []string) error
 	// LookPath finds an executable on PATH.
 	LookPath(name string) (string, error)
-	// AppInstalled reports whether a macOS application bundle is installed.
-	AppInstalled(name string) bool
 }
 
 // System is the real Launcher.
 type System struct {
-	cfg  Config
-	run  Runner
-	goos string
+	cfg Config
+	run Runner
 }
 
-// NewSystem returns a Launcher for cfg using r (ExecRunner when nil) on the
-// current OS.
+// NewSystem returns a Launcher for cfg using r (ExecRunner when nil).
 func NewSystem(cfg Config, r Runner) *System {
-	return newSystem(cfg, r, runtime.GOOS)
-}
-
-func newSystem(cfg Config, r Runner, goos string) *System {
 	if r == nil {
 		r = ExecRunner{}
 	}
-	return &System{cfg: cfg, run: r, goos: goos}
+	return &System{cfg: cfg, run: r}
 }
 
 // Launch implements Launcher.
@@ -340,7 +267,7 @@ func (s *System) Launch(ctx context.Context, a Action) Result {
 	}
 	switch a.Kind {
 	case KindTerminal:
-		return s.terminal(ctx, a.Dir, nil)
+		return s.terminal(a.Dir, nil)
 	case KindResume:
 		argv, err := ResumeSessionArgv(s.cfg.Resume, a.SessionID)
 		if s.cfg.Resume == "" {
@@ -349,11 +276,9 @@ func (s *System) Launch(ctx context.Context, a Action) Result {
 		if err != nil {
 			return Result{Method: MethodCopy, Message: err.Error()}
 		}
-		return s.terminal(ctx, a.Dir, argv)
+		return s.terminal(a.Dir, argv)
 	case KindEditor:
 		return s.editor(ctx, a.Dir, 0)
-	case KindReveal:
-		return s.reveal(ctx, a.Dir)
 	case KindFile:
 		return s.editor(ctx, a.File, a.Line)
 	}
@@ -378,72 +303,24 @@ func first(attempts []attempt) (method string, fallbacks []string, ok bool) {
 	return "", fallbacks, false
 }
 
-// TerminalPlan lists the terminal methods tried, in order, for cfg on goos.
+// TerminalPlan lists the terminal methods tried, in order, for cfg.
 // The copyable cd command always follows them.
-func TerminalPlan(cfg Config, goos string) []string {
-	var out []string
+func TerminalPlan(cfg Config) []string {
 	switch cfg.Terminal {
-	case "", TerminalGhostty:
-		if goos == "darwin" {
-			out = append(out, MethodGhostty)
-		}
+	case "", TerminalCommand:
 		if len(cfg.TerminalCommand) > 0 {
-			out = append(out, MethodTerminalCommand)
-		}
-	case TerminalITerm:
-		if goos == "darwin" {
-			out = append(out, MethodITerm)
-		}
-	case TerminalApp:
-		if goos == "darwin" {
-			out = append(out, MethodTerminalApp)
-		}
-	case TerminalCommand:
-		if len(cfg.TerminalCommand) > 0 {
-			out = append(out, MethodTerminalCommand)
+			return []string{MethodTerminalCommand}
 		}
 	}
-	return out
+	return nil
 }
 
-// automationHint explains a macOS Automation (TCC) denial, which osascript
-// reports as error -1743, and how to undo it.
-func automationHint(err error) error {
-	if err == nil {
-		return nil
-	}
-	if msg := err.Error(); strings.Contains(msg, "-1743") || strings.Contains(strings.ToLower(msg), "not authorized to send apple events") {
-		return fmt.Errorf("%w (macOS denied wgo control of Ghostty: allow it under System Settings > Privacy & Security > Automation, or run tccutil reset AppleEvents and try again to be asked anew)", err)
-	}
-	return err
-}
-
-// terminal opens a tab at dir through the configured chain, typing resume
-// (an allowlisted argv) into it when the method supports that.
-func (s *System) terminal(ctx context.Context, dir string, resume []string) Result {
-	input := ""
-	if resume != nil {
-		input = strings.Join(resume, " ") + "\n"
-	}
+// terminal opens a terminal at dir through the configured command, or
+// returns a copyable cd / resume command when none is configured or it fails.
+func (s *System) terminal(dir string, resume []string) Result {
 	var attempts []attempt
-	for _, m := range TerminalPlan(s.cfg, s.goos) {
-		switch m {
-		case MethodGhostty:
-			attempts = append(attempts, attempt{m, func() error {
-				if !s.run.AppInstalled("Ghostty") {
-					return errors.New("Ghostty.app is not installed")
-				}
-				return automationHint(s.run.Run(ctx, "", GhosttyArgv(dir, input)))
-			}})
-		case MethodITerm:
-			attempts = append(attempts, attempt{m, func() error {
-				return s.run.Run(ctx, "", []string{"open", "-a", "iTerm", dir})
-			}})
-		case MethodTerminalApp:
-			attempts = append(attempts, attempt{m, func() error {
-				return s.run.Run(ctx, "", []string{"open", "-a", "Terminal", dir})
-			}})
-		case MethodTerminalCommand:
+	for _, m := range TerminalPlan(s.cfg) {
+		if m == MethodTerminalCommand {
 			attempts = append(attempts, attempt{m, func() error {
 				return s.run.Start(dir, TerminalCommandArgv(s.cfg.TerminalCommand, dir))
 			}})
@@ -459,7 +336,7 @@ func (s *System) terminal(ctx context.Context, dir string, resume []string) Resu
 		r := Result{Method: MethodCopy, Copy: cd, Fallbacks: fallbacks,
 			Message: "Could not open a terminal; copy the cd command instead."}
 		if len(attempts) == 0 {
-			r.Message = "No terminal launcher is available here (Ghostty needs macOS; set dash.terminal_command to use another terminal); copy the cd command instead."
+			r.Message = "No terminal launcher is configured (set dash.terminal_command in ~/.wgo/config.toml); copy the cd command instead."
 		}
 		if resume != nil {
 			r.Copy = resumeCopy
@@ -468,46 +345,30 @@ func (s *System) terminal(ctx context.Context, dir string, resume []string) Resu
 		return r
 	}
 	r := Result{Launched: true, Method: method, Fallbacks: fallbacks}
-	switch {
-	case resume == nil:
+	if resume == nil {
 		r.Message = "Opened a " + methodName(method) + " tab at the workspace."
-	case method == MethodGhostty:
-		r.Message = "Opened a Ghostty tab at the workspace running " + strings.Join(resume, " ") + "."
-	default:
-		// Only Ghostty can type the command; elsewhere the user pastes it.
-		r.Message = "Opened " + methodName(method) + " at the workspace; it cannot run the resume command itself, so paste it there."
-		r.Copy = strings.Join(resume, " ")
+		return r
 	}
+	r.Message = "Opened " + methodName(method) + " at the workspace; it cannot run the resume command itself, so paste it there."
+	r.Copy = strings.Join(resume, " ")
 	return r
 }
 
 func methodName(m string) string {
-	switch m {
-	case MethodGhostty:
-		return "Ghostty"
-	case MethodITerm:
-		return "iTerm"
-	case MethodTerminalApp:
-		return "Terminal"
-	case MethodTerminalCommand:
+	if m == MethodTerminalCommand {
 		return "configured terminal"
-	case MethodFinder:
-		return "Finder"
 	}
 	return m
 }
 
-// editor opens path in the configured editor, then code, then xed, then
-// reveals it in Finder (macOS), else returns the path to copy.
+// editor opens path in the configured editor, then code, else returns the
+// path to copy.
 func (s *System) editor(ctx context.Context, path string, line int) Result {
 	var exes []struct{ method, exe string }
 	if s.cfg.Editor != "" {
 		exes = append(exes, struct{ method, exe string }{MethodEditor, s.cfg.Editor})
 	}
 	exes = append(exes, struct{ method, exe string }{MethodCode, "code"})
-	if s.goos == "darwin" {
-		exes = append(exes, struct{ method, exe string }{MethodXed, "xed"})
-	}
 	var attempts []attempt
 	lineUsed := false
 	for _, e := range exes {
@@ -524,20 +385,14 @@ func (s *System) editor(ctx context.Context, path string, line int) Result {
 			return nil
 		}})
 	}
-	if s.goos == "darwin" {
-		attempts = append(attempts, attempt{MethodFinder, func() error { return s.run.Run(ctx, "", RevealArgv(path)) }})
-	}
 	method, fallbacks, ok := first(attempts)
 	name := filepath.Base(path)
 	if !ok {
 		return Result{Method: MethodCopy, Copy: path, Fallbacks: fallbacks,
-			Message: "No editor could be opened (set dash.editor, or install code or xed); copy the path instead."}
+			Message: "No editor could be opened (set dash.editor, or install code); copy the path instead."}
 	}
 	r := Result{Launched: true, Method: method, Fallbacks: fallbacks}
 	switch {
-	case method == MethodFinder:
-		r.Message = "No editor could be opened, so " + name + " is revealed in Finder."
-		r.Copy = path
 	case line > 0 && lineUsed:
 		r.Message = fmt.Sprintf("Opened %s at line %d in %s.", name, line, method)
 	case line > 0:
@@ -546,16 +401,4 @@ func (s *System) editor(ctx context.Context, path string, line int) Result {
 		r.Message = "Opened " + name + " in " + method + "."
 	}
 	return r
-}
-
-// reveal shows path in Finder on macOS; elsewhere it returns the path.
-func (s *System) reveal(ctx context.Context, path string) Result {
-	if s.goos != "darwin" {
-		return Result{Method: MethodCopy, Copy: path, Message: "Revealing in a file manager is only supported on macOS; copy the path instead."}
-	}
-	if err := s.run.Run(ctx, "", RevealArgv(path)); err != nil {
-		return Result{Method: MethodCopy, Copy: path, Fallbacks: []string{MethodFinder + ": " + err.Error()},
-			Message: "Finder could not reveal the workspace; copy the path instead."}
-	}
-	return Result{Launched: true, Method: MethodFinder, Message: "Revealed " + filepath.Base(path) + " in Finder."}
 }

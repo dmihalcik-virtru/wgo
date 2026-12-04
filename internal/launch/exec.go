@@ -6,13 +6,11 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"time"
 )
 
-// RunTimeout bounds every Run call (osascript, open, an editor). It is this
-// long because osascript can wait on the macOS Automation consent prompt.
+// RunTimeout bounds every Run call (such as launching an editor).
 const RunTimeout = 2 * time.Minute
 
 // startGrace is how long Start waits for a detached process to fail fast
@@ -45,8 +43,8 @@ func (ExecRunner) Run(ctx context.Context, dir string, argv []string) error {
 }
 
 // Start implements Runner. The process gets its own process group and a
-// file, not a pipe, for stderr, so stopping wgo dash (or wgo open exiting)
-// neither signals the terminal it opened nor breaks its stderr.
+// file, not a pipe, for stderr, so stopping wgo dash neither signals the
+// terminal it opened nor breaks its stderr.
 func (e ExecRunner) Start(dir string, argv []string) error {
 	if len(argv) == 0 {
 		return errors.New("empty command")
@@ -155,21 +153,6 @@ func (c *capture) close() {
 
 // LookPath implements Runner.
 func (ExecRunner) LookPath(name string) (string, error) { return exec.LookPath(name) }
-
-// AppInstalled implements Runner: it looks for name.app in the standard
-// application folders.
-func (ExecRunner) AppInstalled(name string) bool {
-	dirs := []string{"/Applications"}
-	if home, err := os.UserHomeDir(); err == nil {
-		dirs = append(dirs, filepath.Join(home, "Applications"))
-	}
-	for _, d := range dirs {
-		if fi, err := os.Stat(filepath.Join(d, name+".app")); err == nil && fi.IsDir() {
-			return true
-		}
-	}
-	return false
-}
 
 // describe turns an exec failure into a short message with the first line
 // of stderr.

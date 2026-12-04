@@ -68,19 +68,19 @@ type PRTriageRule struct {
 type DashConfig struct {
 	// Port is the loopback port to serve on (cmd.DefaultDashPort when zero).
 	Port int `mapstructure:"port"`
-	// Terminal picks the Open tab launcher: ghostty (default), iterm,
-	// terminal or command.
+	// Terminal selects the Open tab launcher: empty (use terminal_command if
+	// set, else copyable cd) or "command" (requires terminal_command).
 	Terminal string `mapstructure:"terminal"`
-	// TerminalCommand is the argv for terminal = "command", and the fallback
-	// tried after Ghostty when set. An element that is exactly {workspace}
-	// is replaced by the workspace directory; no shell is involved.
+	// TerminalCommand is the argv for launching a terminal. An element that
+	// is exactly {workspace} is replaced by the workspace directory; no shell
+	// is involved.
 	TerminalCommand []string `mapstructure:"terminal_command"`
-	// Resume names the agent tool the Resume action starts in a new tab:
+	// Resume names the agent tool the Resume action prepares for the workspace:
 	// "claude" (claude --continue), "codex" (codex resume --last), or
 	// "opencode" (opencode --continue, or -s for a selected session). Empty
 	// hides Resume.
 	Resume string `mapstructure:"resume"`
-	// Editor is an editor executable preferred over code and xed for the
+	// Editor is an editor executable preferred over code for the
 	// Editor, Plan and Spec actions.
 	Editor string `mapstructure:"editor"`
 	// RefreshSeconds is the background re-collection interval, between
@@ -701,10 +701,10 @@ gh_stack = "auto"
 # [dash]
 # Settings for "wgo dash", the local live dashboard. All optional.
 # port = 8766                   # loopback port (--port overrides)
-# terminal = "ghostty"          # Open tab: ghostty | iterm | terminal | command
-# terminal_command = ["wezterm", "start", "--cwd", "{workspace}"]  # for "command", or the fallback after Ghostty
+# terminal = "command"          # Open tab: "command" (requires terminal_command) or unset
+# terminal_command = ["wezterm", "start", "--cwd", "{workspace}"]  # terminal argv; unset falls back to copyable cd
 # resume = "claude"             # Resume action: "claude", "codex", or "opencode"; empty hides it
-# editor = "zed"                # Editor/Plan/Spec: one executable, no arguments; tried before code, then xed
+# editor = "zed"                # Editor/Plan/Spec: one executable, no arguments; tried before code
 # refresh_seconds = 30          # background re-collection interval (5 to 3600)
 # days = 14                     # activity window (--days overrides)
 # inventory_ttl_seconds = 300   # the people's open PRs stay fresh this long (60 to 86400); merged/closed ones 6x as long
