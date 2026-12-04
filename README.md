@@ -548,33 +548,14 @@ wgo maintains the following files:
 
 ### Daily Planning and Status
 
-Start your morning with a clear picture of what you shipped yesterday, what's waiting on review, and where you left off.
+Start your morning with a clear picture of your active workspaces, what's waiting on review, and where you left off.
 
 ```bash
-# Full morning review: yesterday's commits, PR activity, active branches, open tasks
-wgo today
+# Status dashboard across all discovered repos
+wgo status
 
-# Explicitly review the previous day
-wgo today --yesterday
-```
-
-**Sample output:**
-```
-=== Today: Wednesday, March 11 ===
-
-Commits (3):
-  abc1234  virtru/platform  fix: resolve auth token refresh on retry
-  def5678  virtru/wgo       feat: add status dashboard watch mode
-  789abcd  virtru/api       chore: bump dependency versions
-
-PRs Needing Attention (2):
-  #142  virtru/platform  fix/auth-refresh         review requested
-  #98   virtru/wgo       feat/status-dashboard    CI failing
-
-Active Branches (5):
-  virtru/platform  fix/auth-refresh        2 modified
-  virtru/wgo       feat/status-dashboard   clean
-  ...
+# Or open the live web dashboard of ongoing work
+wgo dash
 ```
 
 Check your contribution heatmap for a weekly cadence review:
@@ -1931,8 +1912,6 @@ delete them to forget your answers.
 | `wgo dash --md --query EXPR` | The query's rows as Markdown with links and provenance ([details](#queries-and-markdown-extracts)) |
 | `wgo setup url-handler` | Optional macOS `wgo://` link handler; `--uninstall` removes it ([details](#wgo-links-with-wgo-setup-url-handler)) |
 | `wgo open <wgo://open?ws=ID>` | Open a terminal tab for a `wgo://` workspace link |
-| `wgo today` | Morning review: commits, PRs, branches, tasks |
-| `wgo today --yesterday` | Review the previous day |
 | `wgo pr` | PRs needing attention across all repos |
 | `wgo pr --mine` | Your open PRs and CI status |
 | `wgo pr --review` | PRs assigned to you for review |

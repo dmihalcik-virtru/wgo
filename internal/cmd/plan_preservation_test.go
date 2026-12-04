@@ -7,8 +7,6 @@ import (
 	"testing"
 
 	"github.com/virtru/wgo/internal/jjtest"
-	"github.com/virtru/wgo/internal/plan"
-	"github.com/virtru/wgo/internal/store"
 )
 
 // The golden plan has a preamble, a custom section holding a fenced "## "
@@ -193,26 +191,5 @@ func TestSpecLinkPreservesPlan(t *testing.T) {
 	}
 	line := "- **" + filepath.Base(repo) + ":WGO-999-thing** — WGO-999 📄 spec/WGO-999.md\n"
 	want := mustReplaceOnce(t, golden, goldenLastBranch, goldenLastBranch+line)
-	assertPlanBytes(t, planPath, want)
-}
-
-func TestTodayPlanSyncPreservesPlan(t *testing.T) {
-	planPath, golden := goldenHome(t, "")
-	s := store.NewWithDir(filepath.Dir(planPath))
-	p, err := plan.Parse(golden)
-	if err != nil {
-		t.Fatal(err)
-	}
-	data := &todayData{
-		plan:  p,
-		store: s,
-		branches: []activeBranch{
-			{RepoName: "wgo", Branch: "main", Path: t.TempDir()},
-			{RepoName: "wgo", Branch: "feat/x", Path: t.TempDir()}, // already in the plan
-			{RepoName: "api", Branch: "fix/new", Path: t.TempDir()},
-		},
-	}
-	captureStdout(t, func() { syncPlanBranches(data) })
-	want := mustReplaceOnce(t, golden, goldenLastBranch, goldenLastBranch+"- **api:fix/new** — active branch\n")
 	assertPlanBytes(t, planPath, want)
 }

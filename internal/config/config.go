@@ -741,12 +741,11 @@ gh_stack = "auto"
 # bucket = "parked"
 
 # [pair]
-# GitHub handle of your pairing teammate (enables pair features in today, pr, team)
+# GitHub handle of your pairing teammate (enables pair features in pr, team)
 # Use GitHub handles here — spec frontmatter authors: should match these values.
 # teammate = "sujankota"
 # display_name = "Sujan"
 # teammate_jira = "sujan.kotakar"       # optional, defaults to teammate
-# teammate_email = "sujan@example.com"  # optional, for git-author filtering in today --pair
 
 # [jira]
 # project         = "WGO"    # informational project key; also board/backlog URL segment

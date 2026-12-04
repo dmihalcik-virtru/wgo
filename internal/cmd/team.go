@@ -3,7 +3,9 @@ package cmd
 import (
 	"fmt"
 	"os"
+	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -231,6 +233,105 @@ func findSpecFiles(dir string) ([]string, error) {
 		}
 	}
 	return files, nil
+}
+
+type activeBranch struct {
+	RepoName string
+	Branch   string
+	Path     string
+	Changes  int
+}
+
+func collectActiveBranches(repoPaths []string) []activeBranch {
+	type result struct {
+		branch activeBranch
+		ok     bool
+	}
+
+	results := make([]result, len(repoPaths))
+	jjc := jj.NewCLI()
+	var wg sync.WaitGroup
+
+	for i, path := range repoPaths {
+		wg.Add(1)
+		go func(i int, path string) {
+			defer wg.Done()
+
+			branch := currentBookmark(jjc, path)
+			changes := changedFileCount(jjc, path)
+
+			if branch == "" || branch == "main" || branch == "master" || branch == "develop" {
+				// Only include non-default branches, unless dirty
+				if changes == 0 {
+					return
+				}
+			}
+
+			results[i] = result{
+				branch: activeBranch{
+					RepoName: repoDisplayName(jjc, path),
+					Branch:   branch,
+					Path:     path,
+					Changes:  changes,
+				},
+				ok: true,
+			}
+		}(i, path)
+	}
+	wg.Wait()
+
+	var branches []activeBranch
+	for _, r := range results {
+		if r.ok {
+			branches = append(branches, r.branch)
+		}
+	}
+
+	sort.Slice(branches, func(i, j int) bool {
+		// Dirty branches first, then alphabetical
+		if branches[i].Changes != branches[j].Changes {
+			return branches[i].Changes > branches[j].Changes
+		}
+		return branches[i].RepoName < branches[j].RepoName
+	})
+
+	return branches
+}
+
+func repoDisplayName(jjc jj.Client, path string) string {
+	// Try to show owner/repo from origin remote.
+	if remotes, err := jjc.RemoteURLs(path); err == nil {
+		if url := remotes["origin"]; url != "" {
+			if slug := github.SlugFromRemoteURL(url); slug != "" {
+				return slug
+			}
+		}
+	}
+	// Fallback: last two path components
+	parts := strings.Split(strings.TrimRight(path, "/"), "/")
+	if len(parts) >= 2 {
+		return parts[len(parts)-2] + "/" + parts[len(parts)-1]
+	}
+	return parts[len(parts)-1]
+}
+
+// changedFileCount returns the number of files with uncommitted changes in
+// the workspace at path. Returns 0 on any jj error.
+func changedFileCount(jjc jj.Client, path string) int {
+	st, err := jjc.Status(path)
+	if err != nil {
+		return 0
+	}
+	return len(st.Modified) + len(st.Added) + len(st.Deleted)
+}
+
+func containsAuthorSlice(authors []string, author string) bool {
+	for _, a := range authors {
+		if strings.EqualFold(a, author) {
+			return true
+		}
+	}
+	return false
 }
 
 // Satisfy the compiler: import status for its ParseSince (already used in pr.go).
