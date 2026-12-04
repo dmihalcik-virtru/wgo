@@ -128,7 +128,7 @@ func runReviewGraph(w, errW io.Writer, opts reviewGraphOpts) error {
 		fmt.Fprintf(errW, "using run %s (%s)\n", run.Label, run.Dir)
 	}
 	if len(run.Missing) > 0 {
-		fmt.Fprintf(errW, "run %s has no %s: the graph lacks that data; finish the /year-in-review run to fill it in\n",
+		fmt.Fprintf(errW, "run %s has no %s: the graph lacks that data; finish the wgo review run to fill it in\n",
 			run.Label, strings.Join(run.Missing, ", "))
 	}
 	bots, err := reviewBotMatcherFromConfig(nil)
