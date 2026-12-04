@@ -1054,6 +1054,76 @@ func readGitConfig(path string) (string, error) {
 
 // --- HTTP helpers ---
 
+// GetJSONContext performs an authenticated GET to endpoint (a leading-"/" path
+// relative to the API base URL) and unmarshals the JSON response into v.
+func (c *CLIClient) GetJSONContext(ctx context.Context, endpoint string, v any) error {
+	return c.getJSONContext(ctx, endpoint, v)
+}
+
+// GetPaginatedJSONContext performs an authenticated GET to a JSON-array
+// endpoint, following GitHub's Link rel="next" headers until exhausted, and
+// returns all decoded elements across pages.
+func (c *CLIClient) GetPaginatedJSONContext(ctx context.Context, endpoint string) ([]json.RawMessage, error) {
+	baseParsed, err := url.Parse(c.baseURL)
+	if err != nil {
+		return nil, fmt.Errorf("github api: parse base URL: %w", err)
+	}
+	var all []json.RawMessage
+	next := endpoint
+	seen := map[string]bool{}
+	for next != "" {
+		if seen[next] {
+			return nil, fmt.Errorf("github api: pagination loop at %s", next)
+		}
+		seen[next] = true
+
+		resp, err := c.doRawContext(ctx, http.MethodGet, next, nil)
+		if err != nil {
+			return nil, err
+		}
+		body, readErr := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if readErr != nil {
+			return nil, fmt.Errorf("github api: reading body: %w", readErr)
+		}
+		if resp.StatusCode >= 400 {
+			return nil, apiErrorFromResp(http.MethodGet, next, resp.StatusCode, body)
+		}
+		var page []json.RawMessage
+		if err := json.Unmarshal(body, &page); err != nil {
+			return nil, fmt.Errorf("github api: parse paginated response from %s: %w", next, err)
+		}
+		all = append(all, page...)
+
+		link := nextLinkURL(resp.Header.Get("Link"))
+		if link == "" {
+			break
+		}
+		parsed, err := url.Parse(link)
+		if err != nil || parsed.Host != baseParsed.Host {
+			return nil, fmt.Errorf("github api: refusing cross-host pagination link %q", link)
+		}
+		next = link
+	}
+	return all, nil
+}
+
+// nextLinkURL extracts the URL for rel="next" from an RFC 5988 Link header.
+func nextLinkURL(header string) string {
+	for _, part := range strings.Split(header, ",") {
+		part = strings.TrimSpace(part)
+		if !strings.Contains(part, `rel="next"`) {
+			continue
+		}
+		start := strings.IndexByte(part, '<')
+		end := strings.IndexByte(part, '>')
+		if start >= 0 && end > start+1 {
+			return part[start+1 : end]
+		}
+	}
+	return ""
+}
+
 // getJSON performs a GET and unmarshals the JSON body into v.
 func (c *CLIClient) getJSON(endpoint string, v any) error {
 	return c.getJSONContext(c.reqContext(), endpoint, v)
