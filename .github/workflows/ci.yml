@@ -83,22 +83,31 @@ jobs:
         run: |
           set -euo pipefail
           go mod tidy
-          if ! git diff --exit-code -- go.mod go.sum; then
-            echo "go mod tidy produced changes. Run 'go mod tidy' locally and commit the result."
+          (cd rig && go mod tidy)
+          if ! git diff --exit-code -- go.mod go.sum rig/go.mod rig/go.sum; then
+            echo "go mod tidy produced changes. Run 'go mod tidy' in . and ./rig locally and commit the result."
             exit 1
           fi
 
       - name: Build
-        run: go build ./cmd/wgo
+        run: |
+          go build ./cmd/wgo
+          (cd rig && go build ./cmd/wgo-rig)
 
       - name: Vet
-        run: go vet ./...
+        run: |
+          go vet ./...
+          (cd rig && go vet ./...)
 
       - name: Test
-        run: go test ./...
+        run: |
+          go test ./...
+          (cd rig && go test ./...)
 
       - name: Install govulncheck
         run: go install golang.org/x/vuln/cmd/govulncheck@latest
 
       - name: Run govulncheck
-        run: $(go env GOPATH)/bin/govulncheck ./...
+        run: |
+          $(go env GOPATH)/bin/govulncheck ./...
+          (cd rig && $(go env GOPATH)/bin/govulncheck ./...)
