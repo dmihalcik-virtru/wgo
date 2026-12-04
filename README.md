@@ -139,30 +139,6 @@ that look for git state will not work inside those workspaces:
 If you need those tools, run them against the (now-colocated) main checkout
 instead of a workspace, or upstream a jj-aware adapter.
 
-### git-lfs in jj workspaces
-
-jj never invokes git's clean/smudge filters, colocated or not, so files
-tracked by [git-lfs](https://git-lfs.com/) stay as raw pointer text
-(`version https://git-lfs.github.com/spec/v1...`) no matter how you check
-them out with jj.
-
-Running `git lfs checkout` yourself to fix this is risky: jj has no staging
-area, so the hydrated (potentially huge) file content gets snapshotted
-straight into your current change as ordinary content, defeating the point
-of LFS if that change is ever described or pushed without being reverted
-first.
-
-`wgo lfs sync [path]` does this safely instead: it fetches the objects your
-workspace needs into the main checkout's git-lfs cache (`git lfs fetch`,
-which never touches a working tree) and replaces each pointer file with a
-**symlink** into that cache. Reading the file works transparently for any
-tool, but the diff jj sees is a tiny "regular file became symlink" change
-instead of the full blob — much safer if a workspace is accidentally
-committed or pushed while hydrated. Run `jj restore <path>` to revert a
-hydrated path back to its pointer before committing or pushing it. `wgo lfs
-status [path]` reports pointer vs. hydrated counts without changing
-anything. Both are no-ops if `git`/`git-lfs` aren't installed.
-
 ## Usage
 
 ### Show Current Repository Context

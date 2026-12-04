@@ -24,6 +24,11 @@ func TestSetupCommandHasNoURLHandlerSubcommand(t *testing.T) {
 	}
 }
 
+func TestRootCommandHasNoLFSSubcommand(t *testing.T) {
+	for _, sub := range rootCmd.Commands() {
+		assert.NotEqual(t, "lfs", sub.Name(), "wgo lfs command should be removed")
+	}
+}
 func TestRootCommandHasNoStandupSubcommand(t *testing.T) {
 	for _, sub := range rootCmd.Commands() {
 		assert.NotEqual(t, "standup", sub.Name(), "wgo standup command should be removed")
