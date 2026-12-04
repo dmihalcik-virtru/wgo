@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/virtru/wgo/internal/config"
 	"github.com/virtru/wgo/internal/review"
 )
 
@@ -186,7 +187,15 @@ func loadReviewRun(dir, label string, mod time.Time) (*reviewRun, error) {
 	if err != nil {
 		return nil, err
 	}
-	g := review.Build(run)
+	var bots *review.BotMatcher
+	if cfg := config.Get(); cfg != nil {
+		var err error
+		bots, err = review.CompileBotMatcher(cfg.Review.BotLogins, cfg.Review.ExtraBotLogins)
+		if err != nil {
+			return nil, err
+		}
+	}
+	g := review.BuildWithOptions(run, review.BuildOptions{Bots: bots})
 	var js bytes.Buffer
 	enc := json.NewEncoder(&js)
 	enc.SetIndent("", " ")

@@ -383,3 +383,26 @@ func TestValidatePeople(t *testing.T) {
 		})
 	}
 }
+
+func TestReviewConfig(t *testing.T) {
+	warnings := writeConfig(t, `[review]
+bot_logins = ['\[bot\]$', '^custom-bot$']
+extra_bot_logins = ['^org-internal$']
+jira_projects = ["PLAT", "SEC"]
+`)
+	require.NoError(t, Init())
+	assert.Empty(t, warnings.String())
+	rev := Get().Review
+	assert.Equal(t, []string{`\[bot\]$`, `^custom-bot$`}, rev.BotLogins)
+	assert.Equal(t, []string{`^org-internal$`}, rev.ExtraBotLogins)
+	assert.Equal(t, []string{"PLAT", "SEC"}, rev.JiraProjects)
+
+	// Unset [review] leaves BotLogins nil so defaults apply.
+	writeConfig(t, `[ui]
+icons = false
+`)
+	require.NoError(t, Init())
+	assert.Nil(t, Get().Review.BotLogins)
+	assert.Empty(t, Get().Review.ExtraBotLogins)
+	assert.Empty(t, Get().Review.JiraProjects)
+}
