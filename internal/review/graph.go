@@ -256,7 +256,7 @@ func (b *builder) authored(row *Row, judged map[string]CardItem) {
 		b.person(login)
 		b.edge("person:"+login, n.ID, EdgeReviewed, total)
 	}
-	// collect.py keeps bots out of Reviewers, so this is where their reviews
+	// The collector keeps bots out of Reviewers, so this is where their reviews
 	// become edges. Skip any already counted above.
 	for _, login := range row.BotReviewers {
 		b.person(login).Bot = true

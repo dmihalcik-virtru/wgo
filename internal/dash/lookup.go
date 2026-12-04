@@ -124,7 +124,7 @@ func (s *server) serveReviewIndex(w http.ResponseWriter, r *http.Request) {
 		}
 		b.WriteString("</ul>\n")
 	case len(errs) == 0:
-		b.WriteString("<p>No year-in-review runs found. Run the /year-in-review skill, then wait for the next refresh.</p>\n")
+		b.WriteString("<p>No year-in-review runs found. Run <code>wgo review collect</code>, then wait for the next refresh.</p>\n")
 	}
 	if len(errs) > 0 {
 		b.WriteString("<h3>Could not load</h3>\n<ul>\n")

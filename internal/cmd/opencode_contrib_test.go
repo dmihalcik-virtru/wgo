@@ -131,7 +131,7 @@ func TestOpenCodeContribLayoutAndSync(t *testing.T) {
 	assert.Contains(t, string(gitignoreBytes), "node_modules/")
 
 	// 5. Slash commands and setup docs must exist with valid frontmatter.
-	for _, cmdFile := range []string{"wgo.md", "wgo-to.md", "jj-split.md", "wgo-doctor.md"} {
+	for _, cmdFile := range []string{"wgo.md", "wgo-to.md", "jj-split.md", "wgo-doctor.md", "wgo-review.md"} {
 		raw, readErr := os.ReadFile(filepath.Join(commandsDir, cmdFile))
 		require.NoError(t, readErr, "missing slash command %s", cmdFile)
 		text := string(raw)
