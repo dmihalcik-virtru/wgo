@@ -134,7 +134,7 @@ func (c *Client) WithWork(goWork string) *Client {
 // macOS a temp or checkout path under a symlinked root (/var -> /private/var)
 // therefore yields a chain of "../.." escapes: functional, but unreadable and
 // impossible to golden-test. Handing Go pre-resolved paths keeps the generated
-// go.work clean. internal/lfs resolves for the same reason.
+// go.work clean.
 func resolve(path string) string {
 	if path == "" {
 		return path
