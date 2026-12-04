@@ -23,3 +23,9 @@ func TestSetupCommandHasNoURLHandlerSubcommand(t *testing.T) {
 		assert.NotEqual(t, "url-handler", sub.Name(), "wgo setup url-handler command should be removed")
 	}
 }
+
+func TestRootCommandHasNoLFSSubcommand(t *testing.T) {
+	for _, sub := range rootCmd.Commands() {
+		assert.NotEqual(t, "lfs", sub.Name(), "wgo lfs command should be removed")
+	}
+}
