@@ -14,8 +14,8 @@ import (
 	"github.com/virtru/wgo/internal/config"
 )
 
-// Issue represents a Jira work item. Fields preserves the existing standup
-// and add command interface while twg returns the fields at top level.
+// Issue represents a Jira work item. Fields preserves the existing add
+// command interface while twg returns the fields at top level.
 type Issue struct {
 	Key    string      `json:"key"`
 	Fields IssueFields `json:"fields"`
@@ -140,14 +140,10 @@ func SiteHostContext(ctx context.Context) (string, error) {
 	return "", fmt.Errorf("no default Jira site in twg profiles; run `twg doctor`")
 }
 
-// ListSprints returns the sprints for the given board id in the requested states.
-// state is a comma-separated list of "future", "active", and/or "closed"; pass ""
-// for active. When paginate is true all pages are fetched.
-func ListSprints(boardID int, state string, paginate bool) ([]Sprint, error) {
-	return ListSprintsContext(context.Background(), boardID, state, paginate)
-}
-
-// ListSprintsContext is ListSprints, stopped when ctx is done.
+// ListSprintsContext returns the sprints for the given board id in the requested
+// states, stopped when ctx is done. state is a comma-separated list of "future",
+// "active", and/or "closed"; pass "" for active. When paginate is true all pages
+// are fetched.
 func ListSprintsContext(ctx context.Context, boardID int, state string, paginate bool) ([]Sprint, error) {
 	if state == "" {
 		state = "active"
@@ -184,11 +180,6 @@ func ListSprintsContext(ctx context.Context, boardID int, state string, paginate
 		}
 	}
 	return all, nil
-}
-
-// ListActiveSprints returns the active sprints for the given board id.
-func ListActiveSprints(boardID int) ([]Sprint, error) {
-	return ListSprints(boardID, "active", false)
 }
 
 // BoardFilterIDContext reads the saved filter that defines a board's issue
@@ -278,55 +269,6 @@ func PlanningJQL(filterID int, active, future []int) string {
 		selection = "sprint in (" + list(future) + ") OR (" + selection + ")"
 	}
 	return fmt.Sprintf("filter = %d AND (%s) ORDER BY updated DESC", filterID, selection)
-}
-
-// SearchIssues runs a JQL search and returns the matching issues. fields is the
-// list of issue fields to request. Pass nil for the default.
-func SearchIssues(jql string, fields []string) ([]Issue, error) {
-	return SearchIssuesContext(context.Background(), jql, fields)
-}
-
-// SearchIssuesContext is SearchIssues, stopped when ctx is done.
-func SearchIssuesContext(ctx context.Context, jql string, fields []string) ([]Issue, error) {
-	raws, err := SearchIssuesJSONContext(ctx, jql, fields, int(^uint(0)>>1))
-	if err != nil {
-		return nil, err
-	}
-	issues := make([]Issue, 0, len(raws))
-	for _, raw := range raws {
-		issue, err := decodeIssue(raw)
-		if err != nil {
-			return nil, err
-		}
-		issues = append(issues, issue)
-	}
-	return issues, nil
-}
-
-// InFlightJQL builds a JQL query for a single sprint's in-flight work assigned to
-// the given assignee ("" means the current Jira user). statuses are the workflow
-// states that count as in flight (e.g. In Progress, In Review, In QA).
-func InFlightJQL(sprintID int, assignee string, statuses []string) string {
-	return fmt.Sprintf("sprint = %d AND %s", sprintID, inFlightClause(assignee, statuses))
-}
-
-// AllInFlightJQL builds a JQL query for all of the assignee's in-flight work,
-// regardless of sprint (or lack of one).
-func AllInFlightJQL(assignee string, statuses []string) string {
-	return inFlightClause(assignee, statuses)
-}
-
-// inFlightClause builds the shared "assignee = X AND status in (...)" fragment.
-func inFlightClause(assignee string, statuses []string) string {
-	who := "currentUser()"
-	if assignee != "" {
-		who = quoteJQL(assignee)
-	}
-	quoted := make([]string, len(statuses))
-	for i, s := range statuses {
-		quoted[i] = quoteJQL(s)
-	}
-	return fmt.Sprintf("assignee = %s AND status in (%s)", who, strings.Join(quoted, ","))
 }
 
 // quoteJQL wraps a value in single quotes, escaping any embedded single quotes.

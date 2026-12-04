@@ -31,25 +31,9 @@ func TestParseSprintsPage(t *testing.T) {
 	assert.Equal(t, []int{1, 2, 3}, ids)
 }
 
-func TestInFlightJQL(t *testing.T) {
-	got := InFlightJQL(7677, "", []string{"In Progress", "In Review", "In QA"})
-	want := "sprint = 7677 AND assignee = currentUser() AND status in ('In Progress','In Review','In QA')"
-	assert.Equal(t, want, got)
-}
-
-func TestInFlightJQLWithAssignee(t *testing.T) {
-	got := InFlightJQL(7677, "dmihalcik@virtru.com", []string{"In Progress"})
-	want := "sprint = 7677 AND assignee = 'dmihalcik@virtru.com' AND status in ('In Progress')"
-	assert.Equal(t, want, got)
-}
-
-func TestAllInFlightJQL(t *testing.T) {
-	got := AllInFlightJQL("", []string{"In Progress", "In Review"})
-	want := "assignee = currentUser() AND status in ('In Progress','In Review')"
-	assert.Equal(t, want, got)
-}
-
 func TestQuoteJQLEscapesQuotes(t *testing.T) {
-	got := InFlightJQL(1, "o'brien", []string{"In Progress"})
-	assert.Contains(t, got, `assignee = 'o\'brien'`)
+	assert.Equal(t, `'o\'brien'`, quoteJQL("o'brien"))
+	assert.Equal(t, `'a\\b\'c'`, quoteJQL(`a\b'c`))
+	got := SprintTicketsJQL(1, []string{"o'brien"}, false)
+	assert.Contains(t, got, `assignee in ('o\'brien')`)
 }
