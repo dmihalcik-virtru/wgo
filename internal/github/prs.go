@@ -1,51 +1,29 @@
 package github
 
 import (
-	"errors"
 	"fmt"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/virtru/wgo/models"
 )
 
-// ExtendedPRInfo contains enriched pull request information for the PR dashboard.
+// ExtendedPRInfo contains pull request summary fields returned by GitHub search.
 type ExtendedPRInfo struct {
-	Number         int
-	Title          string
-	State          string // "open", "closed", "merged"
-	IsDraft        bool
-	URL            string
-	UpdatedAt      time.Time
-	RepoOwner      string
-	RepoName       string
-	CheckPassing   int       // number of passing checks
-	CheckTotal     int       // total checks; -1 = not yet fetched
-	MyLastActivity time.Time // zero if I have no activity on this PR
-	HasNewActivity bool      // true when UpdatedAt > MyLastActivity (and MyLastActivity non-zero)
+	Number    int
+	Title     string
+	State     string // "open", "closed", "merged"
+	IsDraft   bool
+	URL       string
+	UpdatedAt time.Time
+	RepoOwner string
+	RepoName  string
 }
 
 // RepoSlug returns "owner/repo".
 func (p *ExtendedPRInfo) RepoSlug() string {
 	return p.RepoOwner + "/" + p.RepoName
-}
-
-// RepoURL returns the GitHub URL for the PR's repository.
-func (p *ExtendedPRInfo) RepoURL() string {
-	if p.RepoOwner == "" || p.RepoName == "" {
-		return ""
-	}
-	return fmt.Sprintf("https://github.com/%s/%s", p.RepoOwner, p.RepoName)
-}
-
-// StateLabel returns a short display label for the PR state.
-func (p *ExtendedPRInfo) StateLabel() string {
-	if p.IsDraft {
-		return "DRAFT"
-	}
-	return strings.ToUpper(p.State)
 }
 
 func splitOwnerRepo(slug string) (owner, repo string) {
@@ -109,143 +87,10 @@ func (c *CLIClient) searchPRs(q string) ([]ExtendedPRInfo, error) {
 	return out, nil
 }
 
-// ListMyOpenPRs returns all open (including draft) PRs authored by the current user.
-func (c *CLIClient) ListMyOpenPRs() ([]ExtendedPRInfo, error) {
-	if !c.Available() {
-		return nil, nil
-	}
-	return c.searchPRs("author:@me state:open")
-}
-
-// ListInvolvedPRs returns open PRs where the user is involved (assigned,
-// review-requested, or has commented) but is NOT the author. The original
-// behavior excluded the user's authored PRs from the "involves:@me" search
-// result; we replicate that by issuing a second search for the user's open
-// PRs and subtracting those by (slug, number) key.
-func (c *CLIClient) ListInvolvedPRs(excludeAuthor string) ([]ExtendedPRInfo, error) {
-	if !c.Available() {
-		return nil, nil
-	}
-	items, err := c.searchPRs("involves:@me state:open")
-	if err != nil {
-		return nil, err
-	}
-	if excludeAuthor == "" {
-		return items, nil
-	}
-	// Build the set of PRs authored by excludeAuthor so we can subtract them.
-	authoredItems, _ := c.searchPRs(fmt.Sprintf("author:%s state:open", excludeAuthor))
-	authored := map[string]bool{}
-	for _, pr := range authoredItems {
-		authored[fmt.Sprintf("%s/%s#%d", pr.RepoOwner, pr.RepoName, pr.Number)] = true
-	}
-	out := items[:0]
-	for _, pr := range items {
-		if authored[fmt.Sprintf("%s/%s#%d", pr.RepoOwner, pr.RepoName, pr.Number)] {
-			continue
-		}
-		out = append(out, pr)
-	}
-	return out, nil
-}
-
-// FetchMyLastActivityOnPR returns the time of the user's most recent comment
-// or review on the specified PR. Returns zero time if the user has no
-// recorded activity.
-//
-// Two calls are made: /repos/{slug}/issues/{n}/comments and
-// /repos/{slug}/pulls/{n}/reviews. Only entries authored by myLogin are
-// considered.
-func (c *CLIClient) FetchMyLastActivityOnPR(owner, repo string, number int, myLogin string) (time.Time, error) {
-	slug := owner + "/" + repo
-	var latest time.Time
-
-	var comments []apiIssueComment
-	commentsEndpoint := fmt.Sprintf("/repos/%s/issues/%d/comments?per_page=100", slug, number)
-	if err := c.getJSON(commentsEndpoint, &comments); err != nil {
-		return time.Time{}, fmt.Errorf("fetch comments for #%d: %w", number, err)
-	}
-	for _, c := range comments {
-		if !strings.EqualFold(c.User.Login, myLogin) {
-			continue
-		}
-		if c.CreatedAt.After(latest) {
-			latest = c.CreatedAt
-		}
-	}
-
-	var reviews []apiReview
-	reviewsEndpoint := fmt.Sprintf("/repos/%s/pulls/%d/reviews?per_page=100", slug, number)
-	if err := c.getJSON(reviewsEndpoint, &reviews); err != nil {
-		return latest, fmt.Errorf("fetch reviews for #%d: %w", number, err)
-	}
-	for _, r := range reviews {
-		if !strings.EqualFold(r.User.Login, myLogin) {
-			continue
-		}
-		if r.SubmittedAt.After(latest) {
-			latest = r.SubmittedAt
-		}
-	}
-	return latest, nil
-}
-
-// FetchPRChecks returns (passing, total) check counts for a PR.
-// Returns (-1, -1) if checks are unavailable or the PR has none.
-//
-// We combine two endpoints because GitHub split checks across Check Runs
-// (GitHub Actions, etc.) and Commit Statuses (older integrations).
-func (c *CLIClient) FetchPRChecks(owner, repo string, number int) (passing, total int) {
-	passing, total, _ = c.fetchPRChecks(owner, repo, number)
-	return passing, total
-}
-
-// fetchPRChecks is FetchPRChecks plus the errors met, joined, which callers
-// use to tell a rate limit from a PR without checks. When either endpoint
-// failed the counts are -1 (unknown): a partial count could read as all
-// passing while failing checks went unread.
-func (c *CLIClient) fetchPRChecks(owner, repo string, number int) (passing, total int, err error) {
-	slug := owner + "/" + repo
-	pr, err := c.fetchPR(slug, number)
-	if err != nil || pr == nil || pr.Head.SHA == "" {
-		return -1, -1, err
-	}
-
-	checkRunsEndpoint := fmt.Sprintf("/repos/%s/commits/%s/check-runs", slug, pr.Head.SHA)
-	var runs apiCheckRunsResponse
-	if rerr := c.getJSON(checkRunsEndpoint, &runs); rerr != nil {
-		runs, err = apiCheckRunsResponse{}, rerr
-	}
-
-	combinedEndpoint := fmt.Sprintf("/repos/%s/commits/%s/status", slug, pr.Head.SHA)
-	var combined apiCombinedStatus
-	if cerr := c.getJSON(combinedEndpoint, &combined); cerr != nil {
-		combined = apiCombinedStatus{}
-		err = errors.Join(err, cerr)
-	}
-
-	total = len(runs.CheckRuns) + len(combined.Statuses)
-	if total == 0 || err != nil {
-		return -1, -1, err
-	}
-	for _, r := range runs.CheckRuns {
-		if strings.EqualFold(r.Conclusion, "success") {
-			passing++
-		}
-	}
-	for _, s := range combined.Statuses {
-		if strings.EqualFold(s.State, "success") {
-			passing++
-		}
-	}
-	return passing, total, err
-}
-
 // fetchCIStatus fetches the check-runs and legacy commit statuses for a head
 // SHA and rolls them up into a CIStatus. It returns the zero (State "none")
-// status when sha is empty or both endpoints fail, matching the graceful
-// degradation of FetchPRChecks. The second return is the failing job's URL for
-// deep-linking, or "" when nothing failed.
+// status when sha is empty or both endpoints fail. The second return is the
+// failing job's URL for deep-linking, or "" when nothing failed.
 func (c *CLIClient) fetchCIStatus(slug, headSHA string) (models.CIStatus, string) {
 	if headSHA == "" {
 		return models.CIStatus{State: "none"}, ""
@@ -382,87 +227,6 @@ func rollupReviewDecision(reviews []apiReview) string {
 	return ""
 }
 
-// EnrichWithActivity fetches last-activity timestamps for all PRs, at most
-// enrichConcurrency at a time, and mutates the slice in place. A PR whose
-// lookup failed shows no activity. It returns a *RateLimitError when
-// GitHub's rate limit stopped some lookups, else an error counting the other
-// failures.
-func (c *CLIClient) EnrichWithActivity(prs []ExtendedPRInfo, myLogin string) error {
-	return enrichEach(len(prs), func(i int) error {
-		pr := &prs[i]
-		t, err := c.FetchMyLastActivityOnPR(pr.RepoOwner, pr.RepoName, pr.Number, myLogin)
-		if err == nil {
-			pr.MyLastActivity = t
-			if !t.IsZero() && pr.UpdatedAt.After(t) {
-				pr.HasNewActivity = true
-			}
-		}
-		return err
-	})
-}
-
-// enrichConcurrency bounds the per-PR enrichment lookups in flight. Each
-// makes two or three REST calls; with every result of a search read
-// (hundreds of PRs), one goroutine per PR would exceed GitHub's secondary
-// rate limits.
-const enrichConcurrency = 8
-
-// enrichEach calls fn for 0..n-1, enrichConcurrency at a time. It returns
-// the first *RateLimitError any call returned; once one has, the calls not
-// yet started are skipped, as they would fail the same way. Otherwise it
-// returns how many calls failed and the first failure, or nil.
-func enrichEach(n int, fn func(i int) error) error {
-	var (
-		wg      sync.WaitGroup
-		mu      sync.Mutex
-		limited error
-		failed  int
-		first   error
-	)
-	sem := make(chan struct{}, enrichConcurrency)
-	for i := range n {
-		sem <- struct{}{}
-		mu.Lock()
-		stop := limited != nil
-		mu.Unlock()
-		if stop {
-			<-sem
-			break
-		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			defer func() { <-sem }()
-			err := fn(i)
-			if err == nil {
-				return
-			}
-			var rl *RateLimitError
-			mu.Lock()
-			defer mu.Unlock()
-			switch {
-			case errors.As(err, &rl):
-				if limited == nil {
-					limited = rl
-				}
-			default:
-				failed++
-				if first == nil {
-					first = err
-				}
-			}
-		}()
-	}
-	wg.Wait()
-	if limited != nil {
-		return limited
-	}
-	if failed > 0 {
-		return fmt.Errorf("%d of %d PRs could not be read: %w", failed, n, first)
-	}
-	return nil
-}
-
 func (c *CLIClient) listReviewsForPR(slug string, number int) ([]apiReview, error) {
 	endpoint := fmt.Sprintf("/repos/%s/pulls/%d/reviews?per_page=100", slug, number)
 	var out []apiReview
@@ -478,15 +242,6 @@ func (c *CLIClient) ListPRsByAuthor(author string) ([]ExtendedPRInfo, error) {
 		return nil, nil
 	}
 	return c.searchPRs(fmt.Sprintf("author:%s state:open", author))
-}
-
-// ListPRsReviewRequestedFor returns open PRs where the given GitHub handle has
-// a pending review request.
-func (c *CLIClient) ListPRsReviewRequestedFor(reviewer string) ([]ExtendedPRInfo, error) {
-	if !c.Available() {
-		return nil, nil
-	}
-	return c.searchPRs(fmt.Sprintf("review-requested:%s state:open", reviewer))
 }
 
 // GetSpecFrontmatterForBranch fetches a raw spec file from a remote branch
@@ -515,18 +270,4 @@ func (c *CLIClient) GetSpecFrontmatterForBranch(slug, branch, specPath string) (
 		return "", nil
 	}
 	return string(decoded), nil
-}
-
-// EnrichWithChecks fetches CI check status for all PRs, at most
-// enrichConcurrency at a time. A PR whose checks could not all be read keeps
-// CheckTotal -1 (unknown). It returns a *RateLimitError when GitHub's rate
-// limit stopped some lookups, else an error counting the other failures.
-func (c *CLIClient) EnrichWithChecks(prs []ExtendedPRInfo) error {
-	return enrichEach(len(prs), func(i int) error {
-		pr := &prs[i]
-		passing, total, err := c.fetchPRChecks(pr.RepoOwner, pr.RepoName, pr.Number)
-		pr.CheckPassing = passing
-		pr.CheckTotal = total
-		return err
-	})
 }

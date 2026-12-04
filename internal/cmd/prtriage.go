@@ -29,6 +29,11 @@ var (
 	triageResync bool
 )
 
+var prCmd = &cobra.Command{
+	Use:   "pr",
+	Short: "Pull request workflows",
+}
+
 var prTriageCmd = &cobra.Command{
 	Use:   "triage [--resync [worklist]]",
 	Short: "Sort your open PRs into buckets and write a worklist",
@@ -68,6 +73,7 @@ what would change and leaves the file alone.`,
 }
 
 func init() {
+	rootCmd.AddCommand(prCmd)
 	prCmd.AddCommand(prTriageCmd)
 	prTriageCmd.Flags().StringVarP(&triageOut, "output", "o", "", "write the worklist to `PATH` instead of ~/.wgo/triage/<date>-prs.md")
 	prTriageCmd.Flags().BoolVar(&triageForce, "force", false, "overwrite an existing worklist (it may hold your notes)")

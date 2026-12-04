@@ -124,15 +124,14 @@ func (s *apiSearchItem) toExtendedPRInfo() ExtendedPRInfo {
 		state = "merged"
 	}
 	return ExtendedPRInfo{
-		Number:     s.Number,
-		Title:      s.Title,
-		State:      state,
-		IsDraft:    s.Draft,
-		URL:        s.HTMLURL,
-		UpdatedAt:  s.UpdatedAt,
-		RepoOwner:  owner,
-		RepoName:   repo,
-		CheckTotal: -1,
+		Number:    s.Number,
+		Title:     s.Title,
+		State:     state,
+		IsDraft:   s.Draft,
+		URL:       s.HTMLURL,
+		UpdatedAt: s.UpdatedAt,
+		RepoOwner: owner,
+		RepoName:  repo,
 	}
 }
 
@@ -156,13 +155,6 @@ type apiCombinedStatus struct {
 
 type apiStatusContext struct {
 	State string `json:"state"` // success, failure, pending
-}
-
-// apiIssueComment is /repos/{slug}/issues/{n}/comments item.
-type apiIssueComment struct {
-	User      apiUser   `json:"user"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // apiReview is /repos/{slug}/pulls/{n}/reviews item.

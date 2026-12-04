@@ -279,14 +279,13 @@ type JiraProjectRule struct {
 // JiraConfig holds optional Jira integration settings.
 // twg handles authentication; these fields are informational only except where noted.
 type JiraConfig struct {
-	Project         string            `mapstructure:"project"`          // informational project key; also board/backlog URL segment
-	DefaultProject  string            `mapstructure:"default_project"`  // used by: wgo add --jira
-	DefaultType     string            `mapstructure:"default_type"`     // used by: wgo add --jira (e.g. "Task")
-	ProjectRules    []JiraProjectRule `mapstructure:"project_rules"`    // ordered; first match wins
-	Board           int               `mapstructure:"board"`            // default board id for: wgo standup
-	PlanningLimit   int               `mapstructure:"planning_limit"`   // wgo dash planning search, 1..500 (default 500)
-	Site            string            `mapstructure:"site"`             // Jira host; auto-detected from twg when empty
-	StandupStatuses []string          `mapstructure:"standup_statuses"` // in-flight statuses for: wgo standup
+	Project        string            `mapstructure:"project"`         // informational project key
+	DefaultProject string            `mapstructure:"default_project"` // used by: wgo add --jira
+	DefaultType    string            `mapstructure:"default_type"`    // used by: wgo add --jira (e.g. "Task")
+	ProjectRules   []JiraProjectRule `mapstructure:"project_rules"`   // ordered; first match wins
+	Board          int               `mapstructure:"board"`           // default board id for: wgo dash
+	PlanningLimit  int               `mapstructure:"planning_limit"`  // wgo dash planning search, 1..500 (default 500)
+	Site           string            `mapstructure:"site"`            // Jira host; auto-detected from twg when empty
 	// Fields maps the site-specific fields wgo dash reads ([jira.fields]).
 	Fields JiraFieldsConfig `mapstructure:"fields"`
 }
@@ -303,15 +302,6 @@ type JiraFieldsConfig struct {
 	// EpicLink is the legacy epic link. Tickets that report their epic as
 	// parent, as Jira Cloud does, do not need it.
 	EpicLink string `mapstructure:"epic_link"`
-}
-
-// StandupStatusesOrDefault returns the configured in-flight statuses, or the
-// default set (In Progress / In Review / In QA) when none are configured.
-func (c *JiraConfig) StandupStatusesOrDefault() []string {
-	if len(c.StandupStatuses) > 0 {
-		return c.StandupStatuses
-	}
-	return []string{"In Progress", "In Review", "In QA"}
 }
 
 // ResolveProject returns the Jira project key and issue type for the given repo
@@ -741,19 +731,18 @@ gh_stack = "auto"
 # bucket = "parked"
 
 # [pair]
-# GitHub handle of your pairing teammate (enables pair features in pr, team)
+# GitHub handle of your pairing teammate (enables pair features in team, plan, spec)
 # Use GitHub handles here — spec frontmatter authors: should match these values.
 # teammate = "sujankota"
 # display_name = "Sujan"
 # teammate_jira = "sujan.kotakar"       # optional, defaults to teammate
 
 # [jira]
-# project         = "WGO"    # informational project key; also board/backlog URL segment
+# project         = "WGO"    # informational project key
 # default_project = "WGO"    # fallback project used by: wgo add --jira
 # default_type    = "Task"   # fallback issue type used by: wgo add --jira
-# board           = 305      # default board id used by: wgo standup (override with --board)
+# board           = 305      # default board id used by: wgo dash
 # site            = "your-org.atlassian.net"  # optional; auto-detected from twg when omitted
-# standup_statuses = ["In Progress", "In Review", "In QA"]  # in-flight states for: wgo standup
 #
 # This site's custom field IDs, for the ticket facts in "wgo dash". Each is
 # optional and overrides discovery; "none" means the site has no such field.
