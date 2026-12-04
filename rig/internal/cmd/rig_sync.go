@@ -11,11 +11,11 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/gomod"
-	"github.com/virtru/wgo/internal/gotool"
 	"github.com/virtru/wgo/internal/interrupt"
 	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/internal/rig"
+	"github.com/virtru/wgo/rig/internal/gomod"
+	"github.com/virtru/wgo/rig/internal/gotool"
+	"github.com/virtru/wgo/rig/internal/rig"
 )
 
 var (

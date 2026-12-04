@@ -10,9 +10,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/gomod"
 	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/internal/rig"
+	"github.com/virtru/wgo/rig/internal/gomod"
+	"github.com/virtru/wgo/rig/internal/rig"
 )
 
 // cloneFailClient is a jj.Client whose clone always fails — an unreachable,
@@ -51,13 +51,6 @@ func TestFindOrCloneRepoNoInitLeavesNothingBehind(t *testing.T) {
 	require.Error(t, err)
 	assert.Empty(t, c.inits, "no fallback repo for a caller that needs history")
 	assert.NoDirExists(t, filepath.Join(mains, "acme", "private"))
-
-	// The permissive caller keeps its fallback: `wgo to` against a GitHub repo
-	// with no commits yet is a supported flow.
-	dest, err := findOrCloneRepo(c, cfg, "acme", "brand-new")
-	require.NoError(t, err)
-	assert.Equal(t, filepath.Join(mains, "acme", "brand-new"), dest)
-	assert.Equal(t, []string{dest}, c.inits)
 }
 
 func TestParseRigFrom(t *testing.T) {

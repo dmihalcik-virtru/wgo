@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	gh "github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/gomod"
+	"github.com/virtru/wgo/rig/internal/gomod"
 	"golang.org/x/mod/modfile"
 )
 

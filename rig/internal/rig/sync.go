@@ -9,8 +9,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/virtru/wgo/internal/gomod"
 	"github.com/virtru/wgo/internal/jj"
+	"github.com/virtru/wgo/rig/internal/gomod"
 	"golang.org/x/mod/modfile"
 )
 
