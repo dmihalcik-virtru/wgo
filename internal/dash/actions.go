@@ -62,8 +62,7 @@ func NewToken() (string, error) {
 
 // Resolver resolves a workspace ID against the currently discovered
 // workspaces. Dash implements it from its snapshot (and can report
-// ErrStaleWorkspace); Collector implements it from discovery alone for
-// `wgo open`.
+// ErrStaleWorkspace).
 type Resolver interface {
 	Resolve(id string) (Target, error)
 }
@@ -386,17 +385,15 @@ func (e *NotContainedError) Error() string { return e.err.Error() }
 // Unwrap returns the containment failure.
 func (e *NotContainedError) Unwrap() error { return e.err }
 
-// ResolveWorkspace is the one check every launch path uses, the dashboard's
-// /api/action and `wgo open` alike: it resolves id through r (current
-// discovery) and verifies the result is an existing jj workspace beneath
-// one of roots after resolving symlinks. It returns the target and the
-// verified directory, which is the only path that may be launched. On a
-// *NotContainedError the resolved target is still returned (with an empty
-// directory) so callers can name the workspace.
+// ResolveWorkspace is the one check every launch path uses: it resolves id
+// through r (current discovery) and verifies the result is an existing jj
+// workspace beneath one of roots after resolving symlinks. It returns the
+// target and the verified directory, which is the only path that may be
+// launched. On a *NotContainedError the resolved target is still returned
+// (with an empty directory) so callers can name the workspace.
 //
 // Errors: ErrUnknownWorkspace (also for a malformed ID) and
-// ErrStaleWorkspace from the resolver (possibly wrapped, as in
-// *DiscoveryIncompleteError), a *NotContainedError for a failed
+// ErrStaleWorkspace from the resolver, a *NotContainedError for a failed
 // containment check, or the resolver's discovery error.
 func ResolveWorkspace(r Resolver, id string, roots []string) (Target, string, error) {
 	if !ValidWorkspaceID(id) {
