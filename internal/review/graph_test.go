@@ -230,7 +230,7 @@ func TestResolve(t *testing.T) {
 	require.ErrorContains(t, err, `no run "nope"`)
 
 	_, err = Resolve(t.TempDir(), "")
-	require.ErrorContains(t, err, "run the /year-in-review skill")
+	require.ErrorContains(t, err, "wgo review collect")
 
 	// A runs path that exists but can't be listed is a real error, not "no runs".
 	broken := t.TempDir()
@@ -238,7 +238,7 @@ func TestResolve(t *testing.T) {
 	require.NoError(t, os.WriteFile(RunsDir(broken), nil, 0o644))
 	_, err = Resolve(broken, "")
 	require.Error(t, err)
-	assert.NotContains(t, err.Error(), "/year-in-review")
+	assert.NotContains(t, err.Error(), "wgo review collect")
 }
 
 func TestIsBot(t *testing.T) {

@@ -94,7 +94,7 @@ func TestRunReviewGraphReportsSkippedRows(t *testing.T) {
 func TestRunReviewGraphNoRuns(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	err := runReviewGraph(&bytes.Buffer{}, &bytes.Buffer{}, reviewGraphOpts{})
-	require.ErrorContains(t, err, "/year-in-review")
+	require.ErrorContains(t, err, "wgo review collect")
 }
 
 // seedReviewRun creates a one-PR run under a fresh HOME and returns HOME.
