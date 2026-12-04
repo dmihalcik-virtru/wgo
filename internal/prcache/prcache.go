@@ -5,7 +5,7 @@
 // blocks, while a background `--refresh` warms the entry.
 //
 // This is the minimal cache WGO-131 needs; WGO-132 generalizes it (shared use
-// by `wgo status`/`wgo pr`, hardened leasing/atomicity).
+// by `wgo status`, hardened leasing/atomicity).
 package prcache
 
 import (
