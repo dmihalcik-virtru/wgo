@@ -11,7 +11,7 @@ import (
 	"github.com/virtru/wgo/internal/config"
 	"github.com/virtru/wgo/internal/jj"
 	"github.com/virtru/wgo/internal/plan"
-	"github.com/virtru/wgo/internal/rig"
+	"github.com/virtru/wgo/internal/rigref"
 	specpkg "github.com/virtru/wgo/internal/spec"
 	"github.com/virtru/wgo/internal/store"
 )
@@ -294,7 +294,7 @@ func planDescriptionForBranch(p *plan.Plan, branch, ticket string) string {
 // `wgo add` needs no such guard: it always builds its shared root under
 // worktrees_dir, so it cannot scribble inside a rig.
 func checkNotInsideRig(cfg *config.Config, wtPath string) error {
-	if !rig.UnderDir(cfg.Rig.Dir, wtPath) {
+	if !rigref.UnderDir(cfg.Rig.Dir, wtPath) {
 		return nil
 	}
 	return fmt.Errorf("%s is inside the rig directory %s; rigs hold pinned checkouts, not branch workspaces.\n"+

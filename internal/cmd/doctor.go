@@ -12,6 +12,7 @@ import (
 	"github.com/virtru/wgo/internal/config"
 	"github.com/virtru/wgo/internal/jj"
 	"github.com/virtru/wgo/internal/rig"
+	"github.com/virtru/wgo/internal/rigref"
 	"github.com/virtru/wgo/internal/store"
 )
 
@@ -224,7 +225,7 @@ func inspectRepo(roClient jj.Client, state *store.State, cfg *config.Config, rep
 		// bookmark, so the spec policy below has nothing to say about it — and
 		// when someone does park a bookmark on the pinned commit, it would say
 		// the wrong thing. checkRigs judges them against their manifest.
-		if rig.IsWorkspace(cfg.Rig.Dir, ws.Path, ws.Name) {
+		if rigref.IsWorkspace(cfg.Rig.Dir, ws.Path, ws.Name) {
 			continue
 		}
 		if reason, orphaned, oerr := jj.OrphanReason(ws); oerr != nil {

@@ -19,7 +19,6 @@ import (
 	"github.com/virtru/wgo/internal/interrupt"
 	"github.com/virtru/wgo/internal/jj"
 	"github.com/virtru/wgo/internal/rig"
-	"github.com/virtru/wgo/models"
 	"golang.org/x/mod/modfile"
 )
 
@@ -175,69 +174,6 @@ func rigNameCompletions(_ *cobra.Command, args []string, _ string) ([]string, co
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
 	return names, cobra.ShellCompDirectiveNoFileComp
-}
-
-// resolveRigRef identifies the rig a workspace belongs to, for `wgo .` and the
-// statusline. Returns nil for ordinary branch work.
-//
-// Local-only and cheap enough for the statusline's hot path: a bounded walk up
-// to rig.dir looking for a rig.toml, then one TOML read to name the pin. Every
-// failure degrades to nil or to a ref without a pin — a prompt segment is not
-// worth an error.
-func resolveRigRef(wsRoot string) *models.RigRef {
-	cfg := config.Get()
-	if cfg == nil {
-		// `wgo .` and the statusline both tolerate an uninitialised config;
-		// without one there is no rig.dir, so there is no rig to be in.
-		return nil
-	}
-	return rigRefIn(cfg.Rig.Dir, wsRoot)
-}
-
-// rigRefIn is resolveRigRef against an explicit rig.dir.
-func rigRefIn(rigDir, wsRoot string) *models.RigRef {
-	root := rigRootContaining(rigDir, wsRoot)
-	if root == "" {
-		return nil
-	}
-	ref := &models.RigRef{Name: filepath.Base(root), Path: root}
-	m, err := rig.Load(root)
-	if err != nil {
-		return ref
-	}
-	ref.Name = m.Name
-	if c := rigCheckoutFor(m, root, wsRoot); c != nil {
-		ref.Pin = rigPin(*c)
-	}
-	return ref
-}
-
-// rigRefLabel renders a rig reference as "<name>@<pin>", or just the name when
-// the pin is unknown — a manifest too broken to load still tells us which rig
-// the user is standing in, which is the part that changes how to read the rest
-// of the line.
-func rigRefLabel(r models.RigRef) string {
-	if r.Pin == "" {
-		return r.Name
-	}
-	return r.Name + "@" + r.Pin
-}
-
-// rigCheckoutFor finds the manifest entry for the checkout containing dir.
-//
-// The checkout is the first path component under <rig>/src, so this works from
-// a subdirectory of a checkout as well as from its root.
-func rigCheckoutFor(m *rig.Manifest, rigRoot, dir string) *rig.Checkout {
-	rel, err := filepath.Rel(filepath.Join(rigRoot, rig.SrcDir), dir)
-	if err != nil {
-		return nil
-	}
-	name, _, _ := strings.Cut(filepath.ToSlash(rel), "/")
-	if name == "" || name == "." || name == ".." {
-		// At the rig root, or above it: no one checkout to name.
-		return nil
-	}
-	return m.CheckoutByDir(name)
 }
 
 // rigLogf writes progress to stderr.

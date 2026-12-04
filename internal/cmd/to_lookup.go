@@ -12,7 +12,7 @@ import (
 	"github.com/virtru/wgo/internal/discovery"
 	gh "github.com/virtru/wgo/internal/github"
 	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/internal/rig"
+	"github.com/virtru/wgo/internal/rigref"
 )
 
 // remoteCheckWorkers bounds concurrent `jj git remote list` probes across
@@ -32,10 +32,10 @@ func rigUnderCfg(cfg *config.Config, path string) bool {
 	if cfg == nil || strings.TrimSpace(cfg.Rig.Dir) == "" || strings.TrimSpace(path) == "" {
 		return false
 	}
-	if rig.UnderDir(cfg.Rig.Dir, path) {
+	if rigref.UnderDir(cfg.Rig.Dir, path) {
 		return true
 	}
-	return rig.UnderDir(absResolved(cfg.Rig.Dir), absResolved(path))
+	return rigref.UnderDir(absResolved(cfg.Rig.Dir), absResolved(path))
 }
 
 // worktreeDestPath builds the workspace directory path createWorktree uses for
