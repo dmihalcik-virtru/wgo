@@ -556,9 +556,14 @@ func TestDashLaunchConfigDegrades(t *testing.T) {
 		}
 	}
 	warn.Reset()
-	got = dashLaunchConfig("wgo dash", config.DashConfig{Terminal: "ghostty", TerminalCommand: []string{"wezterm", "--cwd={workspace}"}, Resume: "codex"}, &warn)
+	got = dashLaunchConfig("wgo dash", config.DashConfig{Terminal: "command", TerminalCommand: []string{"wezterm", "--cwd={workspace}"}, Resume: "codex"}, &warn)
 	if got.Terminal != "" || got.TerminalCommand != nil || got.Resume != "codex" || !strings.Contains(warn.String(), "whole argument") {
 		t.Fatalf("partial = %+v %q", got, warn.String())
+	}
+	warn.Reset()
+	got = dashLaunchConfig("wgo dash", config.DashConfig{Terminal: "ghostty", Resume: "codex"}, &warn)
+	if got.Terminal != "" || got.TerminalCommand != nil || got.Resume != "codex" || !strings.Contains(warn.String(), "ignoring [dash] terminal") {
+		t.Fatalf("removed macOS terminal = %+v %q", got, warn.String())
 	}
 }
 

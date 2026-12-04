@@ -69,7 +69,7 @@ func init() {
 	statusCmd.Flags().BoolVar(&statusJSON, "json", false, "JSON output")
 	statusCmd.Flags().BoolVar(&statusCSV, "csv", false, "CSV output")
 	statusCmd.Flags().IntVar(&statusGo, "go", 0, "Print path of row N (for cd integration)")
-	statusCmd.Flags().IntVar(&statusOpen, "open", 0, "Open row N's PR in browser, or path in Finder")
+	statusCmd.Flags().IntVar(&statusOpen, "open", 0, "Open row N's PR in browser, or path in file manager")
 	statusCmd.Flags().IntVar(&statusStale, "stale-days", 0, "Days of inactivity before marking stale (default from config)")
 	statusCmd.Flags().BoolVar(&statusExitCode, "exit-code", false, "Exit 1 if any dirty repos are found")
 	statusCmd.Flags().BoolVar(&statusNoSpecCol, "no-spec-column", false, "Hide the Spec column")

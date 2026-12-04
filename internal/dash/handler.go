@@ -48,7 +48,7 @@ type HandlerOptions struct {
 	// nil writes them to stderr.
 	Logf func(format string, args ...any)
 	// Actions, when set, enables POST /api/action (Open tab, Resume,
-	// Editor, Finder, Plan, Spec).
+	// Editor, Plan, Spec).
 	Actions *ActionOptions
 	// Ack, when set, enables POST /api/ack (Mark seen).
 	Ack Acker

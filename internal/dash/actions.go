@@ -38,14 +38,13 @@ const (
 	ActionTerminal = "terminal"
 	ActionResume   = "resume"
 	ActionEditor   = "editor"
-	ActionReveal   = "reveal"
 	ActionPlan     = "plan"
 	ActionSpec     = "spec"
 )
 
 var actionKinds = map[string]bool{
 	ActionTerminal: true, ActionResume: true, ActionEditor: true,
-	ActionReveal: true, ActionPlan: true, ActionSpec: true,
+	ActionPlan: true, ActionSpec: true,
 }
 
 // newToken is NewToken; tests replace it to simulate a failure.
@@ -62,8 +61,7 @@ func NewToken() (string, error) {
 
 // Resolver resolves a workspace ID against the currently discovered
 // workspaces. Dash implements it from its snapshot (and can report
-// ErrStaleWorkspace); Collector implements it from discovery alone for
-// `wgo open`.
+// ErrStaleWorkspace).
 type Resolver interface {
 	Resolve(id string) (Target, error)
 }
@@ -256,8 +254,6 @@ func (s *server) planAction(ctx context.Context, req actionRequest) (launch.Acti
 		return launch.Action{Kind: launch.KindResume, Dir: dir, SessionID: id}, "", nil
 	case ActionEditor:
 		return launch.Action{Kind: launch.KindEditor, Dir: dir}, "", nil
-	case ActionReveal:
-		return launch.Action{Kind: launch.KindReveal, Dir: dir}, "", nil
 	case ActionPlan:
 		return s.planFile(ctx, t, dir)
 	case ActionSpec:
@@ -386,17 +382,15 @@ func (e *NotContainedError) Error() string { return e.err.Error() }
 // Unwrap returns the containment failure.
 func (e *NotContainedError) Unwrap() error { return e.err }
 
-// ResolveWorkspace is the one check every launch path uses, the dashboard's
-// /api/action and `wgo open` alike: it resolves id through r (current
-// discovery) and verifies the result is an existing jj workspace beneath
-// one of roots after resolving symlinks. It returns the target and the
-// verified directory, which is the only path that may be launched. On a
-// *NotContainedError the resolved target is still returned (with an empty
-// directory) so callers can name the workspace.
+// ResolveWorkspace is the one check every launch path uses: it resolves id
+// through r (current discovery) and verifies the result is an existing jj
+// workspace beneath one of roots after resolving symlinks. It returns the
+// target and the verified directory, which is the only path that may be
+// launched. On a *NotContainedError the resolved target is still returned
+// (with an empty directory) so callers can name the workspace.
 //
 // Errors: ErrUnknownWorkspace (also for a malformed ID) and
-// ErrStaleWorkspace from the resolver (possibly wrapped, as in
-// *DiscoveryIncompleteError), a *NotContainedError for a failed
+// ErrStaleWorkspace from the resolver, a *NotContainedError for a failed
 // containment check, or the resolver's discovery error.
 func ResolveWorkspace(r Resolver, id string, roots []string) (Target, string, error) {
 	if !ValidWorkspaceID(id) {

@@ -293,10 +293,11 @@ func TestActionSecurityMatrix(t *testing.T) {
 		{"json with odd param", "", ActionPath, good, func(r *http.Request) { r.Header.Set("Content-Type", "application/json; foo=bar") }, 415},
 		{"malformed json", "", ActionPath, `{"kind":"terminal",`, nil, 400},
 		{"json array", "", ActionPath, `["terminal"]`, nil, 400},
-		{"trailing data", "", ActionPath, good + `{"kind":"reveal"}`, nil, 400},
+		{"trailing data", "", ActionPath, good + `{"kind":"editor"}`, nil, 400},
 		{"unknown field path", "", ActionPath, `{"kind":"terminal","workspace_id":"` + f.ids["ws"] + `","path":"/etc"}`, nil, 400},
 		{"unknown field command", "", ActionPath, `{"kind":"terminal","workspace_id":"` + f.ids["ws"] + `","command":"rm -rf ~"}`, nil, 400},
 		{"unknown kind", "", ActionPath, actionBody("shell", f.ids["ws"]), nil, 400},
+		{"removed reveal kind", "", ActionPath, actionBody("reveal", f.ids["ws"]), nil, 400},
 		{"empty kind", "", ActionPath, actionBody("", f.ids["ws"]), nil, 400},
 		{"unknown workspace", "", ActionPath, actionBody("terminal", "ws-0000000000000000"), nil, 404},
 		{"workspace path as id", "", ActionPath, actionBody("terminal", f.ws), nil, 404},
@@ -304,7 +305,7 @@ func TestActionSecurityMatrix(t *testing.T) {
 		{"stale workspace", "", ActionPath, actionBody("terminal", f.ids["stale"]), nil, 404},
 		{"deleted workspace dir", "", ActionPath, actionBody("terminal", f.ids["gone"]), nil, 404},
 		{"symlink out of roots", "", ActionPath, actionBody("terminal", f.ids["link"]), nil, 404},
-		{"outside roots", "", ActionPath, actionBody("reveal", f.ids["outside"]), nil, 404},
+		{"outside roots", "", ActionPath, actionBody("editor", f.ids["outside"]), nil, 404},
 		{"spec symlinked out of workspace", "", ActionPath, actionBody("spec", f.ids["specLink"]), nil, 404},
 		{"oversized body", "", ActionPath, `{"kind":"terminal","workspace_id":"` + strings.Repeat("a", maxActionBody+10) + `"}`, nil, 413},
 		{"GET action", http.MethodGet, ActionPath, "", nil, 405},
@@ -434,7 +435,6 @@ func TestActionHappyPaths(t *testing.T) {
 		{"terminal", "nasty", launch.Action{Kind: launch.KindTerminal, Dir: f.nasty}, ""},
 		{"resume", "ws", launch.Action{Kind: launch.KindResume, Dir: f.ws}, ""},
 		{"editor", "nasty", launch.Action{Kind: launch.KindEditor, Dir: f.nasty}, ""},
-		{"reveal", "ws", launch.Action{Kind: launch.KindReveal, Dir: f.ws}, ""},
 		{"plan", "ws", launch.Action{Kind: launch.KindFile, File: f.planPath, Line: 6}, ""},
 		{"plan", "main", launch.Action{Kind: launch.KindFile, File: f.planPath}, "No Active Branches entry for wgo:main"},
 		{"spec", "ws", launch.Action{Kind: launch.KindFile, File: filepath.Join(f.ws, "spec", "gh-70.md")}, ""},
@@ -552,7 +552,7 @@ func TestPageEmbedsTokenOnlyInBody(t *testing.T) {
 		}
 	}
 	// The scraped token works, with the exact origin.
-	status, _, out := f.post(t, ActionPath, actionBody("reveal", f.ids["ws"]), func(r *http.Request) { r.Header.Set(TokenHeader, boot.Token) })
+	status, _, out := f.post(t, ActionPath, actionBody("editor", f.ids["ws"]), func(r *http.Request) { r.Header.Set(TokenHeader, boot.Token) })
 	if status != 200 || out["ok"] != true {
 		t.Fatalf("scraped token: %d %v", status, out)
 	}
@@ -704,7 +704,7 @@ func TestAckOnlyByPost(t *testing.T) {
 func TestActionAcceptsUTF8Charset(t *testing.T) {
 	f := newActionFixture(t, "")
 	for _, ct := range []string{"application/json; charset=UTF-8", "application/json;charset=utf-8", "Application/JSON"} {
-		status, _, out := f.post(t, ActionPath, actionBody("reveal", f.ids["ws"]), func(r *http.Request) { r.Header.Set("Content-Type", ct) })
+		status, _, out := f.post(t, ActionPath, actionBody("editor", f.ids["ws"]), func(r *http.Request) { r.Header.Set("Content-Type", ct) })
 		if status != 200 || out["ok"] != true {
 			t.Errorf("%q: %d %v", ct, status, out)
 		}

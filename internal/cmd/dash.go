@@ -110,9 +110,9 @@ skipped instead: one diagnostic says so, the jira source is in error with
 the reason, and the exit status is unaffected. The served dashboard then
 pauses Jira lookups for 5 minutes, doubling up to 30, until one succeeds.
 
-The page's buttons open a workspace in a new Ghostty tab (or the terminal
-configured in [dash]), resume an agent there, open it in an editor or
-Finder, open its .plan entry or spec, and mark the current state seen.
+The page's buttons open a workspace in the terminal configured in [dash]
+(or return a copyable cd command), resume an agent there, open it in an
+editor, open its .plan entry or spec, and mark the current state seen.
 They only work from the page wgo dash served: each run of wgo dash issues a
 secret token embedded in that page, and the server checks it, the exact Origin
 and Host, and re-resolves the workspace ID through discovery before
@@ -801,7 +801,7 @@ func dashLaunchConfig(who string, dc config.DashConfig, errOut io.Writer) launch
 		Editor:          dc.Editor,
 	}
 	// Check each group on its own so the warning names only its problem. A
-	// dropped resume hides Resume; a dropped terminal means Ghostty.
+	// dropped resume hides Resume; a dropped terminal falls back to copyable cd.
 	if err := (launch.Config{Resume: lc.Resume}).Validate(); err != nil {
 		fmt.Fprintf(errOut, "%s: ignoring [dash] resume in ~/.wgo/config.toml: %v\n", who, err)
 		lc.Resume = ""

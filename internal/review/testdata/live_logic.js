@@ -280,8 +280,8 @@ test("action buttons need the page token; Resume only when configured", () => {
   assert.deepEqual(L.actionButtons({ action_api: "/api/action" }), [], "no token: read-only");
   assert.deepEqual(L.actionButtons({ token: "t" }), [], "no action endpoint");
   const kinds = (b) => L.actionButtons(b).map((a) => a.kind);
-  assert.deepEqual(kinds({ token: "t", action_api: "/api/action" }), ["terminal", "editor", "reveal", "plan", "spec"]);
-  assert.deepEqual(kinds({ token: "t", action_api: "/api/action", resume: "claude" }), ["terminal", "resume", "editor", "reveal", "plan", "spec"]);
+  assert.deepEqual(kinds({ token: "t", action_api: "/api/action" }), ["terminal", "editor", "plan", "spec"]);
+  assert.deepEqual(kinds({ token: "t", action_api: "/api/action", resume: "claude" }), ["terminal", "resume", "editor", "plan", "spec"]);
   assert.equal(L.actionButtons({ token: "t", action_api: "/a", resume: "claude" })[1].label, "Resume claude");
   assert.equal(L.actionButtons({ token: "t", action_api: "/a" })[0].label, "Open tab");
 });
@@ -298,14 +298,14 @@ test("selected OpenCode agent offers a session resume action", () => {
 });
 
 test("action results show the method, fallbacks and what to copy", () => {
-  const ok = L.actionResult({ launched: true, method: "ghostty", message: "Opened a new Ghostty tab." });
-  assert.deepEqual(ok, { ok: true, text: "Opened a new Ghostty tab.", copy: "", tried: "" });
-  const fell = L.actionResult({ launched: true, method: "terminal_command", message: "Opened with wezterm.", fallbacks: ["ghostty: not installed"] });
-  assert.equal(fell.tried, "Tried first: ghostty: not installed");
-  const copy = L.actionResult({ launched: false, method: "copy", message: "No terminal could be opened.", copy: "cd '/tmp/it'\\''s'", fallbacks: ["ghostty: not installed", "terminal_command: not found"] });
+  const ok = L.actionResult({ launched: true, method: "terminal_command", message: "Opened a configured terminal tab at the workspace." });
+  assert.deepEqual(ok, { ok: true, text: "Opened a configured terminal tab at the workspace.", copy: "", tried: "" });
+  const fell = L.actionResult({ launched: true, method: "code", message: "Opened plan.md at line 7 in code.", fallbacks: ["editor: subl not found on PATH"] });
+  assert.equal(fell.tried, "Tried first: editor: subl not found on PATH");
+  const copy = L.actionResult({ launched: false, method: "copy", message: "No terminal could be opened.", copy: "cd '/tmp/it'\\''s'", fallbacks: ["terminal_command: not found"] });
   assert.equal(copy.ok, false);
   assert.equal(copy.copy, "cd '/tmp/it'\\''s'");
-  assert.equal(copy.tried, "Tried first: ghostty: not installed; terminal_command: not found");
+  assert.equal(copy.tried, "Tried first: terminal_command: not found");
   assert.equal(L.actionResult({ launched: true, method: "code" }).text, "Opened with code.");
   assert.equal(L.actionResult({}).text, "Nothing could be launched.");
   assert.equal(L.actionResult(null).ok, false);

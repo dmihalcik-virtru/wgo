@@ -24,7 +24,7 @@ export default Plugin.define({
     en: {
       "pill.title": "wgo Workspace Context",
       "command.refresh": "Refresh wgo PR & Jira Status",
-      "command.reveal": "Reveal jj Workspace in Finder",
+      "command.reveal": "Reveal jj Workspace in File Manager",
     },
   },
   setup(ctx) {
@@ -76,7 +76,7 @@ export default Plugin.define({
       (): Command => ({
         id: "reveal",
         title: ctx.t("command.reveal"),
-        keywords: "wgo jj workspace finder reveal",
+        keywords: "wgo jj workspace folder file manager reveal",
         section: "session",
         enabled: Boolean(ctx.desktop && ctx.sessions.current()?.directory),
         run: async () => {
@@ -278,7 +278,7 @@ export default Plugin.define({
           rows.push({
             id: "reveal",
             icon: "folder",
-            label: "Reveal workspace in Finder",
+            label: "Reveal workspace in file manager",
             detail: status.workspaceRoot.split("/").slice(-2).join("/"),
             run: () => {
               void ctx.desktop?.reveal(status.workspaceRoot)
