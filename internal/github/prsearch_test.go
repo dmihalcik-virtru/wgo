@@ -3,7 +3,6 @@ package github
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -535,60 +534,6 @@ func TestGraphQLRateLimitHonoursRetryAfter(t *testing.T) {
 	assert.WithinDuration(t, time.Now().Add(2*time.Minute), rl.ResetAt, 10*time.Second)
 }
 
-// TestEnrichmentIsBoundedAndReportsRateLimits: enriching hundreds of PRs
-// keeps at most enrichConcurrency lookups in flight, and a rate limit is
-// returned rather than shown as PRs without checks.
-func TestEnrichmentIsBoundedAndReportsRateLimits(t *testing.T) {
-	var inFlight, peak atomic.Int32
-	var limited atomic.Bool
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		n := inFlight.Add(1)
-		defer inFlight.Add(-1)
-		for {
-			p := peak.Load()
-			if n <= p || peak.CompareAndSwap(p, n) {
-				break
-			}
-		}
-		time.Sleep(5 * time.Millisecond)
-		if limited.Load() {
-			w.WriteHeader(http.StatusForbidden)
-			_, _ = w.Write([]byte(`{"message": "You have exceeded a secondary rate limit"}`))
-			return
-		}
-		switch {
-		case strings.Contains(r.URL.Path, "/pulls/"):
-			_, _ = w.Write([]byte(`{"number": 1, "head": {"sha": "abc"}}`))
-		case strings.HasSuffix(r.URL.Path, "/check-runs"):
-			_, _ = w.Write([]byte(`{"check_runs": [{"conclusion": "success", "status": "completed"}]}`))
-		default:
-			_, _ = w.Write([]byte(`{"statuses": [], "state": "success"}`))
-		}
-	}))
-	defer srv.Close()
-	prs := make([]ExtendedPRInfo, 60)
-	for i := range prs {
-		prs[i] = ExtendedPRInfo{Number: i + 1, RepoOwner: "acme", RepoName: fmt.Sprintf("repo%d", i), CheckTotal: -1}
-	}
-	c := NewClient(WithBaseURL(srv.URL), WithToken("t"))
-	require.NoError(t, c.EnrichWithChecks(prs))
-	assert.LessOrEqual(t, peak.Load(), int32(enrichConcurrency))
-	for _, p := range prs {
-		assert.Equal(t, 1, p.CheckTotal)
-	}
-
-	limited.Store(true)
-	for i := range prs {
-		prs[i].CheckTotal = -1
-	}
-	defer limited.Store(false)
-	err := NewClient(WithBaseURL(srv.URL), WithToken("t")).EnrichWithChecks(prs)
-	var rl *RateLimitError
-	require.ErrorAs(t, err, &rl, "a rate limit is reported, not shown as unknown checks")
-	err = NewClient(WithBaseURL(srv.URL), WithToken("t")).EnrichWithActivity(prs, "alice")
-	require.ErrorAs(t, err, &rl)
-}
-
 func TestViewer(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
@@ -601,9 +546,9 @@ func TestViewer(t *testing.T) {
 	assert.Equal(t, "alice", login)
 }
 
-// TestListMyOpenPRsFollowsPages: the REST search follows every page, up to
+// TestListPRsByAuthorFollowsPages: the REST search follows every page, up to
 // SearchLimit results.
-func TestListMyOpenPRsFollowsPages(t *testing.T) {
+func TestListPRsByAuthorFollowsPages(t *testing.T) {
 	const total = 237
 	var pages []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -620,42 +565,9 @@ func TestListMyOpenPRsFollowsPages(t *testing.T) {
 		fmt.Fprintf(w, `{"total_count":%d,"items":[%s]}`, total, strings.Join(items, ","))
 	}))
 	defer srv.Close()
-	prs, err := newTestClient(t, srv, "o/r").ListMyOpenPRs()
+	prs, err := newTestClient(t, srv, "o/r").ListPRsByAuthor("alice")
 	require.NoError(t, err)
 	assert.Len(t, prs, total)
 	assert.Equal(t, []string{"1", "2", "3"}, pages)
 	assert.Equal(t, total, prs[total-1].Number)
-
-	pages = nil
-	involved, err := newTestClient(t, srv, "o/r").ListInvolvedPRs("")
-	require.NoError(t, err)
-	assert.Len(t, involved, total)
-}
-
-// TestChecksUnknownWhenAnEndpointFails: when one of the two check endpoints
-// fails for a reason other than a rate limit (a token without the Checks
-// permission, a 5xx), the PR's checks are unknown rather than counted from
-// the other endpoint alone, and the failures are reported.
-func TestChecksUnknownWhenAnEndpointFails(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case strings.Contains(r.URL.Path, "/pulls/"):
-			_, _ = w.Write([]byte(`{"number": 1, "head": {"sha": "abc"}}`))
-		case strings.HasSuffix(r.URL.Path, "/check-runs"):
-			w.WriteHeader(http.StatusForbidden)
-			_, _ = w.Write([]byte(`{"message": "Resource not accessible by personal access token"}`))
-		default:
-			_, _ = w.Write([]byte(`{"statuses": [{"state": "success"}], "state": "success"}`))
-		}
-	}))
-	defer srv.Close()
-	prs := []ExtendedPRInfo{{Number: 1, RepoOwner: "acme", RepoName: "api", CheckTotal: -1}, {Number: 2, RepoOwner: "acme", RepoName: "web", CheckTotal: -1}}
-	err := NewClient(WithBaseURL(srv.URL), WithToken("t")).EnrichWithChecks(prs)
-	require.Error(t, err)
-	var rl *RateLimitError
-	assert.False(t, errors.As(err, &rl))
-	assert.Contains(t, err.Error(), "2 of 2 PRs could not be read")
-	for _, p := range prs {
-		assert.Equal(t, -1, p.CheckTotal, "one green status must not read as all checks passing")
-	}
 }

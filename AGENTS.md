@@ -44,7 +44,7 @@ If the spec file exists, treat its Acceptance Criteria as the definition of done
 1. **Minimize Context Switching**
    - **Quick Links:** All output uses OSC8 terminal hyperlinks (via `internal/links/`) so developers can click directly from the CLI to PRs, commits, specs, issues, or repos without copying URLs or switching windows
    - **At-a-Glance Status:** `wgo .` shows everything about the current context in one screen: branch, PR status, stack position, related spec, active tasks
-   - **Unified View:** `wgo status` and `wgo pr` aggregate information across repos/branches so you don't hunt through multiple tabs
+   - **Unified View:** `wgo status` and `wgo dash` aggregate information across repos/branches so you don't hunt through multiple tabs
 
 2. **Automation Without Opinion**
    - **DAG-Backed History:** `wgo` reads the jj operation log and change DAG directly — no separate hook system or shadow state for tracking commit/bookmark activity

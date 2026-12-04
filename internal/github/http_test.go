@@ -596,11 +596,11 @@ func TestGetSpecFrontmatter_Base64(t *testing.T) {
 	assert.Equal(t, "hello\nworld", out)
 }
 
-func TestSearchPRs_ListMyOpenPRs(t *testing.T) {
+func TestSearchPRs_ListPRsByAuthor(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assertCommonHeaders(t, r)
 		assert.Equal(t, "/search/issues", r.URL.Path)
-		assert.Contains(t, r.URL.Query().Get("q"), "author:@me")
+		assert.Contains(t, r.URL.Query().Get("q"), "author:alice")
 		assert.Contains(t, r.URL.Query().Get("q"), "is:pr")
 		_, _ = w.Write([]byte(`{
 			"total_count": 1,
@@ -619,80 +619,12 @@ func TestSearchPRs_ListMyOpenPRs(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := newTestClient(t, srv, "o/r")
-	prs, err := c.ListMyOpenPRs()
+	prs, err := c.ListPRsByAuthor("alice")
 	require.NoError(t, err)
 	require.Len(t, prs, 1)
 	assert.Equal(t, 5, prs[0].Number)
 	assert.Equal(t, "o", prs[0].RepoOwner)
 	assert.Equal(t, "r", prs[0].RepoName)
-}
-
-func TestFetchMyLastActivityOnPR(t *testing.T) {
-	t1 := time.Date(2025, 3, 10, 12, 0, 0, 0, time.UTC)
-	t2 := time.Date(2025, 3, 11, 9, 0, 0, 0, time.UTC) // later
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case strings.Contains(r.URL.Path, "/comments"):
-			body := []map[string]any{
-				{"user": map[string]string{"login": "davem"}, "created_at": t1.Format(time.RFC3339)},
-				{"user": map[string]string{"login": "someone-else"}, "created_at": t2.Format(time.RFC3339)},
-			}
-			_ = json.NewEncoder(w).Encode(body)
-		case strings.Contains(r.URL.Path, "/reviews"):
-			body := []map[string]any{
-				{"user": map[string]string{"login": "davem"}, "state": "APPROVED", "submitted_at": t2.Format(time.RFC3339)},
-			}
-			_ = json.NewEncoder(w).Encode(body)
-		default:
-			t.Fatalf("unexpected path: %s", r.URL.Path)
-		}
-	}))
-	defer srv.Close()
-	c := newTestClient(t, srv, "o/r")
-
-	got, err := c.FetchMyLastActivityOnPR("o", "r", 9, "davem")
-	require.NoError(t, err)
-	assert.Equal(t, t2, got, "latest activity is the review, since the comment from someone-else is filtered out")
-}
-
-func TestFetchPRChecks_Combined(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/repos/o/r/pulls/12":
-			_, _ = w.Write([]byte(`{"number":12,"head":{"ref":"b","sha":"abc","repo":{"full_name":"o/r"}}}`))
-		case "/repos/o/r/commits/abc/check-runs":
-			_, _ = w.Write([]byte(`{"total_count":2,"check_runs":[
-				{"status":"completed","conclusion":"success"},
-				{"status":"completed","conclusion":"failure"}
-			]}`))
-		case "/repos/o/r/commits/abc/status":
-			_, _ = w.Write([]byte(`{"state":"success","statuses":[{"state":"success"}]}`))
-		default:
-			t.Fatalf("unexpected path: %s", r.URL.Path)
-		}
-	}))
-	defer srv.Close()
-	c := newTestClient(t, srv, "o/r")
-
-	passing, total := c.FetchPRChecks("o", "r", 12)
-	assert.Equal(t, 2, passing, "2 successes total (1 check-run + 1 status)")
-	assert.Equal(t, 3, total)
-}
-
-func TestFetchPRChecks_NoChecks(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/repos/o/r/pulls/12":
-			_, _ = w.Write([]byte(`{"number":12,"head":{"ref":"b","sha":"abc","repo":{"full_name":"o/r"}}}`))
-		default:
-			_, _ = w.Write([]byte(`{}`))
-		}
-	}))
-	defer srv.Close()
-	c := newTestClient(t, srv, "o/r")
-	passing, total := c.FetchPRChecks("o", "r", 12)
-	assert.Equal(t, -1, passing)
-	assert.Equal(t, -1, total)
 }
 
 func TestSlugFromRemoteURL(t *testing.T) {

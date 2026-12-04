@@ -544,7 +544,8 @@ wgo contrib --weeks 4 # zoom out to the past month
 See what PRs need your attention, then review your task list:
 
 ```bash
-wgo pr        # PRs needing attention (review requests, failing CI, stale)
+wgo dash      # live dashboard of open PRs, reviews, CI, and active work
+wgo pr triage # sort your open PRs into buckets and write a worklist
 wgo plan      # current plan and task list
 ```
 
@@ -591,8 +592,8 @@ Full feature lifecycle — from getting assigned an issue through merge.
 Start by finding what's in your queue:
 
 ```bash
-wgo pr           # PRs needing attention across all repos
-wgo pr --mine    # just your open PRs and their CI status
+wgo dash                           # open PRs, CI status, reviews, and sprint view
+wgo dash --md --query 'kind:pr'    # Markdown extract of open PRs across all repos
 ```
 
 Jump to an issue to start work — `wto` handles cloning, branch creation, and worktree setup in one command:
@@ -631,7 +632,7 @@ After pushing, jump to your PR:
 
 ```bash
 wto https://github.com/virtru/platform/pull/123
-wgo pr --mine    # confirm CI is green, review status
+wgo .            # confirm branch, PR status, and CI checks
 ```
 
 After the PR merges, clean up:
@@ -649,9 +650,7 @@ Efficiently review PRs — get the code locally fast, leave useful feedback.
 See what's assigned to you for review:
 
 ```bash
-wgo pr --review
-# #156  virtru/platform  feat/new-billing-flow     review requested (2 days ago)
-# #161  virtru/api       fix/rate-limit-headers    review requested (4 hours ago)
+wgo dash --md --query 'kind:pr;move:you'
 ```
 
 One command to get the code locally in an isolated worktree — no manual `gh pr checkout`, no branch collision with your own work in progress:
@@ -1715,9 +1714,8 @@ never shown as false or zero.
 | `wgo dash` | Live web dashboard of all ongoing work, with workspace actions ([details](#live-dashboard-with-wgo-dash)) |
 | `wgo dash --json` | One dashboard snapshot as JSON |
 | `wgo dash --md --query EXPR` | The query's rows as Markdown with links and provenance ([details](#queries-and-markdown-extracts)) |
-| `wgo pr` | PRs needing attention across all repos |
-| `wgo pr --mine` | Your open PRs and CI status |
-| `wgo pr --review` | PRs assigned to you for review |
+| `wgo pr triage` | Sort your open PRs into buckets and write a dated Markdown worklist |
+| `wgo pr triage --resync` | Update the newest triage worklist with PRs that closed, merged, or opened since |
 | `wgo contrib` | Contribution heatmap across repos |
 | `wgo contrib --weeks N` | Heatmap for the past N weeks |
 | `wgo clean --dry-run` | Preview what would be removed |
