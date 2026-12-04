@@ -30,3 +30,16 @@ func TestRootCommandHasNoStandupSubcommand(t *testing.T) {
 		assert.NotContains(t, sub.Aliases, "sprint", "wgo standup alias sprint should be removed")
 	}
 }
+
+func TestPRCommandIsTriageGroupOnly(t *testing.T) {
+	assert.Nil(t, prCmd.Run, "wgo pr should not execute a top-level dashboard")
+	assert.Nil(t, prCmd.RunE, "wgo pr should not execute a top-level dashboard")
+	for _, flag := range []string{"mine", "review", "since", "watch", "json", "open"} {
+		assert.Nil(t, prCmd.Flags().Lookup(flag), "wgo pr dashboard flag --%s should be removed", flag)
+	}
+	var names []string
+	for _, sub := range prCmd.Commands() {
+		names = append(names, sub.Name())
+	}
+	assert.Equal(t, []string{"triage"}, names, "wgo pr should preserve only the triage subcommand")
+}

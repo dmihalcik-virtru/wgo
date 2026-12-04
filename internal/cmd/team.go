@@ -15,7 +15,6 @@ import (
 	"github.com/virtru/wgo/internal/github"
 	"github.com/virtru/wgo/internal/jj"
 	specpkg "github.com/virtru/wgo/internal/spec"
-	"github.com/virtru/wgo/internal/status"
 )
 
 var teamRefresh bool
@@ -196,7 +195,7 @@ func renderTeamTable(cfg *config.Config, mine, pair, together []teamBranchRow, p
 				right += "  " + r.Ticket
 			}
 		}
-		fmt.Printf("  %-*s | %s\n", colWidth, truncatePR(left, colWidth), right)
+		fmt.Printf("  %-*s | %s\n", colWidth, truncateTeamCol(left, colWidth), right)
 	}
 
 	if pairErr != nil {
@@ -334,5 +333,13 @@ func containsAuthorSlice(authors []string, author string) bool {
 	return false
 }
 
-// Satisfy the compiler: import status for its ParseSince (already used in pr.go).
-var _ = status.ParseSince
+func truncateTeamCol(s string, maxLen int) string {
+	s = strings.ReplaceAll(s, "\n", " ")
+	if len(s) <= maxLen {
+		return s
+	}
+	if maxLen <= 1 {
+		return s[:maxLen]
+	}
+	return s[:maxLen-1] + "…"
+}

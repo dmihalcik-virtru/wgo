@@ -731,7 +731,7 @@ gh_stack = "auto"
 # bucket = "parked"
 
 # [pair]
-# GitHub handle of your pairing teammate (enables pair features in pr, team)
+# GitHub handle of your pairing teammate (enables pair features in team, plan, spec)
 # Use GitHub handles here — spec frontmatter authors: should match these values.
 # teammate = "sujankota"
 # display_name = "Sujan"
