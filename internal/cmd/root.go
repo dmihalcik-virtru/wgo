@@ -54,6 +54,9 @@ across repositories, helping you keep track of what you created, why, and where 
 
 // Execute adds all child commands to the root command and sets flags appropriately.
 func Execute() {
+	if code, handled := tryPluginDispatch(rootCmd, os.Args[1:]); handled {
+		os.Exit(code)
+	}
 	if err := rootCmd.Execute(); err != nil {
 		// An interrupt is not a failure to report: cobra has already printed
 		// the "interrupted" notice, and the shell wants 128+SIGINT so that
