@@ -7,7 +7,7 @@
 - **Jujutsu VCS provider (`id: "jj"`)** — registers `jj` as the default VCS provider in `jj` repositories (both colocated main clones and non-colocated secondary `jj` workspaces without `.git/`), implementing `info`, `base` (`trunk()`), `branches` (local bookmarks), `status` (`jj diff -r @`), and `diff` (`working`, `committed`, and branch modes). All reads pass `--ignore-working-copy`.
 - **`wgo-jj` worktree strategy (`id: "wgo-jj"`)** — creates secondary `jj` workspaces at `<worktrees_dir>/<slug>/<repo>` (reading `worktrees_dir` from `~/.wgo/config.toml`), creates a matching bookmark when none is given, lists `jj` workspaces, and safely forgets/removes secondary workspaces while refusing to delete main clones or non-empty `@` changes without `force`.
 - **TUI status badge & `/wgo-refresh` (`id: "wgo.tui"`)** — appends a live compact status badge to `home.footer.status` and `prompt.footer.status` (bookmark/change, ticket + Jira status, PR + CI state, `>200L` warning, `stranded@main`, and `⚠agent-conflict`) and adds `/wgo-refresh` (`Refresh wgo PR & Jira status`) to the command palette and slash menu.
-- **OpenCode Desktop `ComposerPill` (`gui-experimental.cjs`)** — renders an interactive `wgo Workspace Context` pill above the Desktop composer with one-click rows for the GitHub branch, Jira/GitHub ticket, open PRs & failing CI checks, `spec/<ID>.md`, Finder reveal, and PR/Jira refresh.
+- **OpenCode Desktop `ComposerPill` (`gui-experimental.cjs`)** — renders an interactive `wgo Workspace Context` pill above the Desktop composer with one-click rows for the GitHub branch, Jira/GitHub ticket, open PRs & failing CI checks, `spec/<ID>.md`, file manager reveal, and PR/Jira refresh.
 - **Global slash commands** — `/wgo`, `/wgo-to`, `/jj-split`, and `/wgo-doctor`.
 
 ## Directory layout
@@ -54,7 +54,7 @@ Keeping the TypeScript/Vite build workspace in sibling `plugin-src/` keeps `plug
 
 ## Prerequisites
 
-Ensure `wgo` and `jj` (`>=0.42`) are installed. The plugin automatically prepends `~/.local/bin`, `~/go/bin`, `/opt/homebrew/bin`, and `/usr/local/bin` to subprocess `PATH` so OpenCode Desktop (launched by macOS LaunchServices without a login shell) finds `wgo`, `jj`, and `twg`.
+Ensure `wgo` and `jj` (`>=0.42`) are installed. The plugin automatically prepends `~/.local/bin`, `~/go/bin`, `/opt/homebrew/bin`, and `/usr/local/bin` to subprocess `PATH` so OpenCode Desktop (when launched without a login shell) finds `wgo`, `jj`, and `twg`.
 
 ## Installation
 
@@ -286,7 +286,6 @@ Merge `"plugins": ["./plugins/wgo"]` and the `wgo`/`jj`/`git` shell permission r
     { "action": "shell", "resource": "wgo sync*", "effect": "ask" },
     { "action": "shell", "resource": "wgo trunk*", "effect": "ask" },
     { "action": "shell", "resource": "wgo setup*", "effect": "ask" },
-    { "action": "shell", "resource": "wgo open*", "effect": "ask" },
     { "action": "shell", "resource": "wgo plan edit*", "effect": "ask" },
     { "action": "shell", "resource": "wgo rig sync*", "effect": "ask" },
     { "action": "shell", "resource": "wgo park*", "effect": "ask" },
