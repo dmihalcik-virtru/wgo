@@ -8,9 +8,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/internal/gomod"
 	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/internal/rig"
+	"github.com/virtru/wgo/rig/internal/gomod"
+	"github.com/virtru/wgo/rig/internal/rig"
 )
 
 func TestRigSyncFlagsAreRegistered(t *testing.T) {

@@ -9,7 +9,7 @@ import (
 
 	"github.com/virtru/wgo/internal/jj"
 	"github.com/virtru/wgo/internal/links"
-	"github.com/virtru/wgo/internal/rig"
+	"github.com/virtru/wgo/internal/rigref"
 	"github.com/virtru/wgo/internal/spec"
 	"github.com/virtru/wgo/models"
 )
@@ -30,8 +30,8 @@ const groupMemberCap = 6
 // otherwise look like a group.
 func groupWorkspaces(dir string) []string {
 	parent := dir
-	if _, err := os.Stat(rig.ManifestPath(dir)); err == nil {
-		parent = filepath.Join(dir, rig.SrcDir)
+	if _, err := os.Stat(rigref.ManifestPath(dir)); err == nil {
+		parent = filepath.Join(dir, rigref.SrcDir)
 	}
 	entries, err := os.ReadDir(parent)
 	if err != nil {

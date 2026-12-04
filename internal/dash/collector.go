@@ -15,7 +15,7 @@ import (
 	"github.com/virtru/wgo/internal/github"
 	"github.com/virtru/wgo/internal/jj"
 	"github.com/virtru/wgo/internal/plan"
-	"github.com/virtru/wgo/internal/rig"
+	"github.com/virtru/wgo/internal/rigref"
 	"github.com/virtru/wgo/internal/store"
 )
 
@@ -246,7 +246,7 @@ func (c *Collector) discoverWorkspaces() (workspaceSet, error) {
 				}
 				if orphaned {
 					fix := fmt.Sprintf("wgo clean --worktrees (or: jj -R %s workspace forget %s)", main, w.Name)
-					if rig.IsWorkspace(c.cfg.RigDir, w.Path, w.Name) {
+					if rigref.IsWorkspace(c.cfg.RigDir, w.Path, w.Name) {
 						fix = fmt.Sprintf("jj -R %s workspace forget %s (rig workspace; wgo clean leaves it alone)", main, w.Name)
 					}
 					set.diags = append(set.diags, fmt.Sprintf("repo %s: workspace %q is listed by jj but %s; if it was deleted, run: %s",

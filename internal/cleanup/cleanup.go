@@ -12,7 +12,7 @@ import (
 	"github.com/virtru/wgo/internal/discovery"
 	"github.com/virtru/wgo/internal/github"
 	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/internal/rig"
+	"github.com/virtru/wgo/internal/rigref"
 )
 
 // CandidateKind identifies what type of item is a cleanup candidate.
@@ -252,7 +252,7 @@ func findRepoCandidate(repoPath string, jjc jj.Client, ghClient github.Client, p
 			// A rig workspace is pinned to a released tag and deliberately
 			// carries no bookmark, which is exactly the shape the checks below
 			// read as an abandoned worktree. Rigs are owned by `wgo rig rm`.
-			isRig := rig.IsWorkspace(pass.rigDir, ws.Path, ws.Name)
+			isRig := rigref.IsWorkspace(pass.rigDir, ws.Path, ws.Name)
 			// An orphaned workspace has no working copy to read, so it must be
 			// caught before it is classified: reading "" would read whichever
 			// repo wgo was run from. One that cannot be checked at all is left

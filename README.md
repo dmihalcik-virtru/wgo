@@ -75,6 +75,9 @@ go build -o wgo ./cmd/wgo
 
 # Optionally install to your PATH
 go install ./cmd/wgo
+
+# Optionally install the wgo-rig plugin (enables `wgo rig ...`)
+(cd rig && go install ./cmd/wgo-rig)
 ```
 
 ### Prerequisites
@@ -822,6 +825,10 @@ wgo stack rm <branch>                # refuses if it has unmerged children
 
 ## Debugging a Shipped Artifact with `wgo rig`
 
+> **Plugin:** `wgo rig` lives in the `rig/` Go submodule (`github.com/virtru/wgo/rig`)
+> and is invoked by `wgo` as a `PATH` plugin (`wgo-rig`). Install it with
+> `go install github.com/virtru/wgo/rig/cmd/wgo-rig@latest` or `(cd rig && go install ./cmd/wgo-rig)`.
+
 A **rig** is a directory of jj workspaces, each pinned to the commit a released
 artifact shipped with, wired together by a generated `go.work`.
 
@@ -898,9 +905,9 @@ wgo rig verify --format json            # for CI
 
 ```bash
 # Checkout drift: has someone run `jj new`/`jj edit`/`jj rebase` in a checkout,
-# moving it off its pin? doctor reports it and names the fix; it never moves
-# anything itself, because restoring a pin discards whatever you moved it to.
-wgo doctor
+# moving it off its pin? `wgo rig doctor` reports it and names the fix; it never
+# moves anything itself, because restoring a pin discards whatever you moved it to.
+wgo rig doctor
 
 #   ~/Documents/GitHub/rigs/dsp-2.7.1 [platform-service-v0.11.6]
 #     moved off its pin: opentdf/platform is pinned to service/v0.11.6 but sits on cccccccc5555.

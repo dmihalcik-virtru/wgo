@@ -11,7 +11,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/internal/gotool/gotooltest"
+	"github.com/virtru/wgo/rig/internal/gotool/gotooltest"
 )
 
 // update rewrites the golden files instead of comparing against them:
