@@ -1,17 +1,38 @@
 package cmd
 
-import "github.com/spf13/cobra"
+import (
+	"github.com/spf13/cobra"
+	"github.com/virtru/wgo/internal/config"
+	"github.com/virtru/wgo/internal/review"
+)
 
 // reviewCmd groups the tools that work on year-in-review run directories.
 var reviewCmd = &cobra.Command{
 	Use:   "review",
-	Short: "Explore year-in-review results",
-	Long: `Tools for the data behind a /year-in-review report.
+	Short: "Collect, slice, explore, and prompt year-in-review runs",
+	Long: `Self-contained tools for collecting, slicing, inspecting, and visualizing
+contribution reviews across GitHub, Jira, and local workspaces.
 
-The report is written by the year-in-review skill; these commands read the run
-directory it leaves under ~/.wgo/cache/review/runs/ and never modify it.`,
+Runs are stored under ~/.wgo/cache/review/runs/<label>/ and work with any AI
+coding harness (Claude Code, OpenCode, Codex, Antigravity) or directly from
+the CLI.`,
 }
 
 func init() {
 	rootCmd.AddCommand(reviewCmd)
+}
+
+// reviewBotMatcherFromConfig compiles the [review] bot matcher from config.toml
+// (best-effort init so a missing config uses built-in defaults) plus any extra
+// CLI --bot-pattern regexes.
+func reviewBotMatcherFromConfig(cliExtra []string) (*review.BotMatcher, error) {
+	var base, extra []string
+	if err := config.Init(); err == nil {
+		if cfg := config.Get(); cfg != nil {
+			base = cfg.Review.BotLogins
+			extra = append(extra, cfg.Review.ExtraBotLogins...)
+		}
+	}
+	extra = append(extra, cliExtra...)
+	return review.CompileBotMatcher(base, extra)
 }

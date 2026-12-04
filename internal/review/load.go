@@ -1,7 +1,5 @@
-// Package review turns a year-in-review run directory (written by the
-// year-in-review skill under ~/.wgo/cache/review/runs/<label>/) into an
-// influence graph of people, PRs, tickets and repos. The run-dir layout is the
-// only contract with the skill; everything here is read-only.
+// Package review collects, slices, prompts, and visualizes contribution review
+// run directories under ~/.wgo/cache/review/runs/<label>/.
 package review
 
 import (

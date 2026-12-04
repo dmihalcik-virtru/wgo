@@ -8,7 +8,7 @@
 - **`wgo-jj` worktree strategy (`id: "wgo-jj"`)** — creates secondary `jj` workspaces at `<worktrees_dir>/<slug>/<repo>` (reading `worktrees_dir` from `~/.wgo/config.toml`), creates a matching bookmark when none is given, lists `jj` workspaces, and safely forgets/removes secondary workspaces while refusing to delete main clones or non-empty `@` changes without `force`.
 - **TUI status badge & `/wgo-refresh` (`id: "wgo.tui"`)** — appends a live compact status badge to `home.footer.status` and `prompt.footer.status` (bookmark/change, ticket + Jira status, PR + CI state, `>200L` warning, `stranded@main`, and `⚠agent-conflict`) and adds `/wgo-refresh` (`Refresh wgo PR & Jira status`) to the command palette and slash menu.
 - **OpenCode Desktop `ComposerPill` (`gui-experimental.cjs`)** — renders an interactive `wgo Workspace Context` pill above the Desktop composer with one-click rows for the GitHub branch, Jira/GitHub ticket, open PRs & failing CI checks, `spec/<ID>.md`, file manager reveal, and PR/Jira refresh.
-- **Global slash commands** — `/wgo`, `/wgo-to`, `/jj-split`, and `/wgo-doctor`.
+- **Global slash commands** — `/wgo`, `/wgo-to`, `/jj-split`, `/wgo-doctor`, and `/wgo-review`.
 
 ## Directory layout
 
@@ -20,6 +20,7 @@ contrib/opencode/
 ├── commands/                  # Global slash commands -> ~/.config/opencode/commands/
 │   ├── jj-split.md
 │   ├── wgo-doctor.md
+│   ├── wgo-review.md
 │   ├── wgo-to.md
 │   └── wgo.md
 ├── plugins/
@@ -317,6 +318,7 @@ cp contrib/opencode/AGENTS.md ~/.config/opencode/AGENTS.md
 | `/wgo-to [url\|ticket\|branch]` | Create or locate a `jj` workspace with `wgo to` / `wgo add` and move the current OpenCode session into it via `tools.opencode.session.move` |
 | `/jj-split [instructions]` | Inspect `@` against the ~200-line change target and describe or non-interactively `jj split` mixed changes |
 | `/wgo-doctor [instructions]` | Run `wgo doctor` + `jj status` and list non-destructive commands to resolve stranded work, missing specs, or drifted rigs |
+| `/wgo-review [period\|aspects\|focus:<text>]` | Run an end-to-end evidence-backed contribution review via `wgo review` (`collect`, `slice`, `prompt`, `graph`) |
 | `/wgo-refresh` *(TUI)* | Force a live PR & Jira cache refresh (`wgo statusline --refresh`) and update the TUI footer status badge |
 
 ## Rebuilding the plugin from source

@@ -83,27 +83,15 @@ type Graph struct {
 	Skipped map[string]int `json:"-"`
 }
 
-// knownBots are logins that are automation but lack a "[bot]" suffix.
-var knownBots = map[string]bool{
-	"gemini-code-assist":        true,
-	"copilot-swe-agent":         true,
-	"github-advanced-security":  true,
-	"virtru-internal":           true,
-	"virtru-contents-and-pr-rw": true,
-}
-
-// IsBot reports whether login looks like automation rather than a person.
-func IsBot(login string) bool {
-	l := strings.ToLower(login)
-	return knownBots[l] ||
-		strings.HasSuffix(l, "[bot]") ||
-		strings.Contains(l, "copilot") ||
-		strings.HasSuffix(l, "-automation") ||
-		strings.HasSuffix(l, "-bot")
+// BuildOptions configures BuildWithOptions.
+type BuildOptions struct {
+	// Bots identifies bot logins. nil uses DefaultBotMatcher().
+	Bots *BotMatcher
 }
 
 type builder struct {
 	run   *Run
+	bots  *BotMatcher
 	nodes map[string]*Node
 	edges map[[3]string]*Edge
 
@@ -112,13 +100,22 @@ type builder struct {
 	jiraBrowse string
 }
 
-// Build derives the graph from a loaded run. Only PRs the user authored or
-// reviewed, tickets they touched, people who interacted with them, and the
-// repos involved become nodes. Cross-referenced PRs the user had no part in
-// (release automation, other people's follow-ups) add no node; they yield a
-// refs edge only when both ends are in the ledger.
+// Build derives the graph from a loaded run using DefaultBotMatcher.
 func Build(r *Run) *Graph {
-	b := &builder{run: r, nodes: map[string]*Node{}, edges: map[[3]string]*Edge{}}
+	return BuildWithOptions(r, BuildOptions{})
+}
+
+// BuildWithOptions derives the graph from a loaded run. Only PRs the user
+// authored or reviewed, tickets they touched, people who interacted with them,
+// and the repos involved become nodes. Cross-referenced PRs the user had no
+// part in (release automation, other people's follow-ups) add no node; they
+// yield a refs edge only when both ends are in the ledger.
+func BuildWithOptions(r *Run, opts BuildOptions) *Graph {
+	bots := opts.Bots
+	if bots == nil {
+		bots = DefaultBotMatcher()
+	}
+	b := &builder{run: r, bots: bots, nodes: map[string]*Node{}, edges: map[[3]string]*Edge{}}
 	me := b.person(r.Me)
 	me.Me = true
 
@@ -177,7 +174,7 @@ func (b *builder) person(login string) *Node {
 	if n, ok := b.nodes[id]; ok {
 		return n
 	}
-	n := &Node{ID: id, Kind: KindPerson, Label: login, URL: "https://github.com/" + login, Bot: IsBot(login)}
+	n := &Node{ID: id, Kind: KindPerson, Label: login, URL: "https://github.com/" + login, Bot: b.bots.Match(login)}
 	b.nodes[id] = n
 	return n
 }
@@ -259,7 +256,7 @@ func (b *builder) authored(row *Row, judged map[string]CardItem) {
 		b.person(login)
 		b.edge("person:"+login, n.ID, EdgeReviewed, total)
 	}
-	// collect.py keeps bots out of Reviewers, so this is where their reviews
+	// The collector keeps bots out of Reviewers, so this is where their reviews
 	// become edges. Skip any already counted above.
 	for _, login := range row.BotReviewers {
 		b.person(login).Bot = true

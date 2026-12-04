@@ -34,6 +34,23 @@ type Config struct {
 	Rig       RigConfig       `mapstructure:"rig"`
 	Dash      DashConfig      `mapstructure:"dash"`
 	PR        PRConfig        `mapstructure:"pr"`
+	Review    ReviewConfig    `mapstructure:"review"`
+}
+
+// ReviewConfig is [review], controlling `wgo review` collection, slicing, and
+// graph rendering.
+type ReviewConfig struct {
+	// BotLogins are case-insensitive regexes of logins treated as bots or
+	// automation. Unset (nil) uses review.DefaultBotLogins; setting it
+	// replaces the built-in list.
+	BotLogins []string `mapstructure:"bot_logins"`
+	// ExtraBotLogins are case-insensitive regexes appended to the active
+	// bot list (useful for org-specific service accounts without repeating
+	// the default patterns).
+	ExtraBotLogins []string `mapstructure:"extra_bot_logins"`
+	// JiraProjects are extra Jira project keys recognized in PR titles,
+	// branches, bodies, and commits during `wgo review collect`.
+	JiraProjects []string `mapstructure:"jira_projects"`
 }
 
 // PRConfig is [pr].
@@ -729,6 +746,14 @@ gh_stack = "auto"
 # match = "review:approved;!prstate:draft"
 # [[pr.triage.rules]]
 # bucket = "parked"
+
+# [review]
+# Settings for "wgo review" (collect, slice, graph). All optional.
+# Bot login patterns are case-insensitive regexes. Setting bot_logins replaces
+# the built-in defaults; extra_bot_logins appends org-specific service accounts.
+# bot_logins = ['\[bot\]$', '-bot$', '-automation$', 'copilot', '^coderabbit', '^github-actions', '^renovate', '^dependabot', '^gemini-code-assist$', '^github-advanced-security$']
+# extra_bot_logins = ['^myorg-automation$']
+# jira_projects = ["TEAM"]
 
 # [pair]
 # GitHub handle of your pairing teammate (enables pair features in team, plan, spec)

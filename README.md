@@ -949,38 +949,43 @@ leaves the rig in place for `rig rm --force`.
 
 ---
 
-## Year in Review (Claude Code skill)
+## Contribution Reviews (`wgo review`)
 
-This repo ships a `/year-in-review` Claude Code skill at
-`.claude/skills/year-in-review/`, with its agents in `.claude/agents/yir-*.md`.
-It turns your GitHub and Jira activity for a period into an evidence-backed
-report grouped by theme, effectiveness, collaboration, and complexity. It
-isn't a `wgo` command, but it uses `wgo ls` to find local repos that have no
-GitHub activity, and saves a `wgo contrib` heatmap alongside the run.
+`wgo review` is a self-contained CLI for collecting, slicing, exploring, and
+prompting evidence-backed contribution reviews across GitHub, Jira, and local
+`jj` workspaces. It works directly from the terminal or with any AI coding
+harness (OpenCode, Antigravity, Claude Code, Codex, etc.) — no Python or
+repository checkout required.
 
+```bash
+wgo review collect --period 2026-H1       # collect GitHub, Jira, teams, releases, local context
+wgo review slice                          # group into work items, slices, review digests, and stats
+wgo review slice --focus "zip64, tdf"     # build a deep-dive focus slice
+wgo review runs                           # list collected runs under ~/.wgo/cache/review/runs/
+wgo review prompt                         # print the harness-agnostic workflow guide
+wgo review prompt --list                  # list embedded rubric & analysis stage prompts
 ```
-/year-in-review                  # year to date
-/year-in-review 2026-H1 collab   # one aspect
-/year-in-review 2026 focus:zip64 # deep dive on one theme
-```
 
-It needs `gh` (with the `read:org` scope for the team map) and, optionally,
-`twg` for Jira. The collector finds `twg` on `PATH` or at `~/.local/bin/twg`
-and fetches Jira tickets in batches. `collect.py` caches closed months under
-`~/.wgo/cache/review`. The first full-year run takes a few minutes because
-GitHub search is limited to 30 requests a minute. Reports are written to
-`~/.wgo/reviews/<label>.md`, named after the run: `2026-Q3.md`, or
-`2026-to-2026-10-09.md` for a period still in progress. The skill is read-only
-against GitHub and Jira.
+Collection is read-only: GitHub talks directly to `api.github.com` using
+`GITHUB_TOKEN` (or `gh auth token`; add `read:org` scope for the team map),
+Jira uses `twg` when available (on `PATH` or `~/.local/bin/twg`), and local
+repos and commit heatmaps are read in-process. Closed calendar months are
+cached under `~/.wgo/cache/review/raw/` so subsequent runs only fetch the
+current month.
 
-### Exploring a year in review
+Bot filtering and extra Jira project keys are configurable under `[review]` in
+`~/.wgo/config.toml` (`bot_logins`, `extra_bot_logins`, `jira_projects`). For
+thin harness adapters (OpenCode `/wgo-review` via `wgo setup opencode`,
+Antigravity, Claude Code, Codex), see [`contrib/review/README.md`](contrib/review/README.md).
 
-`wgo review graph` turns a finished run (under `~/.wgo/cache/review/runs/`)
+### Exploring a review run
+
+`wgo review graph` turns a collected run (under `~/.wgo/cache/review/runs/`)
 into an influence graph: people, PRs, tickets and repos, joined by who wrote,
 reviewed, built on or referenced what. Pass a run label or directory, or omit
 it for the most recent run.
 
-```
+```bash
 wgo review graph | jq '.nodes | length'          # JSON on stdout
 wgo review graph --open         # offline explorer, opened in the browser
 wgo review graph 2026-H1 --out /tmp/h1.html      # .html extension selects html

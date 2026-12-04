@@ -230,7 +230,7 @@ func TestResolve(t *testing.T) {
 	require.ErrorContains(t, err, `no run "nope"`)
 
 	_, err = Resolve(t.TempDir(), "")
-	require.ErrorContains(t, err, "run the /year-in-review skill")
+	require.ErrorContains(t, err, "wgo review collect")
 
 	// A runs path that exists but can't be listed is a real error, not "no runs".
 	broken := t.TempDir()
@@ -238,16 +238,27 @@ func TestResolve(t *testing.T) {
 	require.NoError(t, os.WriteFile(RunsDir(broken), nil, 0o644))
 	_, err = Resolve(broken, "")
 	require.Error(t, err)
-	assert.NotContains(t, err.Error(), "/year-in-review")
+	assert.NotContains(t, err.Error(), "wgo review collect")
 }
 
 func TestIsBot(t *testing.T) {
-	for _, l := range []string{"gemini-code-assist", "dependabot[bot]", "opentdf-automation", "copilot-swe-agent", "virtru-internal"} {
+	for _, l := range []string{"gemini-code-assist", "dependabot[bot]", "opentdf-automation", "copilot-swe-agent"} {
 		assert.True(t, IsBot(l), l)
 	}
-	for _, l := range []string{"alice", "c-r33d", "strantalis"} {
+	for _, l := range []string{"alice", "c-r33d", "strantalis", "virtru-internal"} {
 		assert.False(t, IsBot(l), l)
 	}
+}
+
+func TestBuildWithCustomBotMatcher(t *testing.T) {
+	bots, err := CompileBotMatcher(nil, []string{`^acme-internal$`})
+	require.NoError(t, err)
+	g := BuildWithOptions(&Run{Me: "dana", Rows: []Row{
+		{Kind: "pr_authored", URL: mine, Repo: "o/r", Number: 1,
+			Reviewers: map[string]map[string]int{"acme-internal": {"APPROVED": 1}, "alice": {"APPROVED": 1}}},
+	}}, BuildOptions{Bots: bots})
+	assert.True(t, node(t, g, "person:acme-internal").Bot)
+	assert.False(t, node(t, g, "person:alice").Bot)
 }
 
 func mtime(days int) time.Time { return time.Now().AddDate(0, 0, days) }
