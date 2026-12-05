@@ -280,6 +280,7 @@ func TestColdCacheNeverFetchesSynchronously(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer d.Close()
 
 	start := time.Now()
 	if err := d.Refresh(context.Background(), RefreshOptions{Remote: true}); err != nil {
@@ -308,6 +309,7 @@ func TestColdCacheNeverFetchesSynchronously(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
+	d.bgWG.Wait()
 	s := d.Current().Snapshot
 	if bf.calls.Load() != 4 {
 		t.Fatalf("fetch calls = %d, want 4 (2 PR, 1 Jira, 1 issue)", bf.calls.Load())
@@ -449,6 +451,7 @@ func TestBackgroundRepublishFailureIsVisible(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer d.Close()
 	// The write fails, but the snapshot is served and the remote refresh
 	// still starts.
 	if err := d.Refresh(context.Background(), RefreshOptions{Remote: true}); !errors.Is(err, ErrPersist) {
@@ -464,6 +467,7 @@ func TestBackgroundRepublishFailureIsVisible(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
+	d.bgWG.Wait()
 	// The republished snapshot could not be saved either: that is shown
 	// once, as a write failure, not again as a refresh failure.
 	v := d.Current()
