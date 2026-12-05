@@ -81,8 +81,8 @@ func initBareBackedClone(t *testing.T, root, mainsDir, owner, repo string) strin
 	return repoPath
 }
 
-// TestLookupExistingCheckoutIsSublinearAcrossWorkspaces reproduces the shape of
-// docs/wgo-to-checkout-lookup.md: one base_dir at scan_depth=4 holding multiple
+// TestLookupExistingCheckoutIsSublinearAcrossWorkspaces reproduces the
+// multi-workspace lookup scenario: one base_dir at scan_depth=4 holding multiple
 // clones and a dozen secondary workspaces of the target repo. Neither a miss
 // nor a hit may scale with checkouts × workspaces.
 func TestLookupExistingCheckoutIsSublinearAcrossWorkspaces(t *testing.T) {
