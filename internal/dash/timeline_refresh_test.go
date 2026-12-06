@@ -91,11 +91,12 @@ func timelineDash(t *testing.T, gc inventory.TimelineFetcher, ignoreLeases bool)
 	t.Helper()
 	c := NewCollector(Config{People: []Person{{Login: "alice"}}, Identity: func() (string, string) { return "alice", "" }})
 	r := NewRefresher(Fetchers{Timelines: gc}, RefresherOptions{Workers: 2, IgnoreLeases: ignoreLeases})
-	t.Cleanup(r.Close)
 	d, err := Open(Options{Dir: t.TempDir(), Collector: c, Refresher: r})
 	if err != nil {
+		r.Close()
 		t.Fatal(err)
 	}
+	t.Cleanup(d.Close)
 	return d
 }
 
@@ -390,13 +391,16 @@ func TestWaitedRefreshLeavesTimelinesToTheBackground(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := 0; i < 200; i++ {
-		if _, reqs := g.fetches(); reqs == 3 {
+		if d.Current().Snapshot.Sources[SourceGitHubTimelines].Fresh == 3 {
+			if _, reqs := g.fetches(); reqs != 3 {
+				t.Fatalf("the background refresh made %d timeline requests, want 3", reqs)
+			}
 			return
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
 	_, reqs := g.fetches()
-	t.Fatalf("the background refresh made %d timeline requests, want 3", reqs)
+	t.Fatalf("the background refresh made %d timeline requests and %+v, want 3 fresh", reqs, d.Current().Snapshot.Sources[SourceGitHubTimelines])
 }
 
 // scriptedTimelines fails or answers each call in turn, counting calls.

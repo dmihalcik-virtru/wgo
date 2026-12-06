@@ -360,6 +360,7 @@ func runDash(ctx context.Context, out io.Writer, flagChanged func(name string) b
 			ln.Close()
 			return err
 		}
+		defer d.Close()
 		ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		lcfg := dashLaunchConfig("wgo dash", cfg.Dash, os.Stderr)

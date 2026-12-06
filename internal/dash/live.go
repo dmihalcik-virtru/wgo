@@ -313,6 +313,7 @@ type Dash struct {
 
 	refreshMu sync.Mutex // serializes collections
 	latest    *localState
+	bgWG      sync.WaitGroup // tracks background republishes from Refresh
 
 	mu       sync.Mutex // guards gen, ring, baseline and publishing
 	gen      uint64
@@ -611,7 +612,9 @@ func (d *Dash) Refresh(ctx context.Context, opts RefreshOptions) error {
 		}
 		return remoteErr
 	}
+	d.bgWG.Add(1)
 	go func() {
+		defer d.bgWG.Done()
 		res := <-b.done
 		d.refreshMu.Lock()
 		defer d.refreshMu.Unlock()
@@ -632,6 +635,15 @@ func (d *Dash) Refresh(ctx context.Context, opts RefreshOptions) error {
 		d.recordRefreshError(err)
 	}()
 	return persistErr
+}
+
+// Close closes the Refresher, if any, and waits for any background
+// republishes started by Refresh to finish before returning.
+func (d *Dash) Close() {
+	if d.opts.Refresher != nil {
+		d.opts.Refresher.Close()
+	}
+	d.bgWG.Wait()
 }
 
 // assemble builds a snapshot of ls and the caches, showing any pause of
