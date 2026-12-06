@@ -3,6 +3,7 @@ name: CI
 on:
   pull_request:
   push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -10,7 +11,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   go:
@@ -34,23 +35,34 @@ jobs:
 
       - name: Install jj (Jujutsu)
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           # Fetch the latest jj release tarball from GitHub. No version pin
           # by design (gh-21 constraint) — the schema-drift smoke test in
           # internal/jj catches breaking template changes at PR time.
+          curl_args=(
+            -fsSL
+            --retry 3
+            --retry-delay 2
+            -H "Accept: application/vnd.github+json"
+            -H "X-GitHub-Api-Version: 2022-11-28"
+          )
+          if [ -n "${GH_TOKEN:-}" ]; then
+            curl_args+=(-H "Authorization: Bearer ${GH_TOKEN}")
+          fi
           asset_url="$(
-            curl -fsSL https://api.github.com/repos/jj-vcs/jj/releases/latest \
-              | grep -E '"browser_download_url".*x86_64-unknown-linux-musl.tar.gz"' \
-              | head -n1 \
-              | sed -E 's/.*"(https[^"]+)".*/\1/'
+            curl "${curl_args[@]}" https://api.github.com/repos/jj-vcs/jj/releases/latest \
+              | jq -r '.assets[] | select(.name | endswith("x86_64-unknown-linux-musl.tar.gz")) | .browser_download_url' \
+              | head -n1
           )"
           if [ -z "$asset_url" ]; then
             echo "could not locate a jj x86_64-unknown-linux-musl asset"
             exit 1
           fi
           echo "Downloading $asset_url"
-          curl -fsSL "$asset_url" -o /tmp/jj.tar.gz
+          curl -fsSL --retry 3 --retry-delay 2 "$asset_url" -o /tmp/jj.tar.gz
           mkdir -p /tmp/jj-extract
           tar -xzf /tmp/jj.tar.gz -C /tmp/jj-extract
           # Locate the jj binary inside the extracted tree and move it to PATH.
