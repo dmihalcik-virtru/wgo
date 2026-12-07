@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/virtru/wgo/internal/jj"
 	"github.com/virtru/wgo/internal/jjtest"
 	"github.com/virtru/wgo/internal/store"
 )
@@ -96,4 +97,32 @@ func TestAgentContextOutputLimit(t *testing.T) {
 	}))
 	assert.LessOrEqual(t, out.Len(), agentContextMaxBytes)
 	assert.Greater(t, out.Len(), agentContextMaxBytes/2)
+}
+
+func TestAgentContextWorkspaceGroup(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
+	jjtest.RequireJJ(t)
+	jjtest.SetIdentity(t)
+	group := filepath.Join(t.TempDir(), "gh-140-shared")
+	for _, name := range []string{"api", "web"} {
+		member := filepath.Join(group, name)
+		require.NoError(t, os.MkdirAll(member, 0o755))
+		require.NoError(t, jj.NewCLI().GitInit(member, jj.InitOpts{}))
+		jjtest.Bookmark(t, member, "context", "@")
+	}
+	path := filepath.Join(group, "api", "spec", "gh-140.md")
+	require.NoError(t, os.Mkdir(filepath.Dir(path), 0o755))
+	require.NoError(t, os.WriteFile(path, nil, 0o644))
+	s, err := store.New()
+	require.NoError(t, err)
+	require.NoError(t, s.SavePlan("# Plan\n\n## Tasks\n\n○ Add API hook #api:context\n○ Add web hook #web:context\n○ Unrelated #other:context\n"))
+	summary := agentContext(group)
+	assert.Contains(t, summary, "Workspace group:")
+	assert.Contains(t, summary, `api"`)
+	assert.Contains(t, summary, `web"`)
+	assert.Contains(t, summary, "gh-140.md")
+	assert.Contains(t, summary, "Add API hook")
+	assert.Contains(t, summary, "Add web hook")
+	assert.NotContains(t, summary, "Unrelated")
 }
