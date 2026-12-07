@@ -41,13 +41,13 @@ var agentHookCmd = &cobra.Command{
 
 The agent passes hook data as JSON on stdin; wgo reads session_id (or
 Antigravity's conversationId), cwd (falling back to workspacePaths) and
-hook_event_name (or hookEventName) from it, plus tool_name/tool_input or
+hook_event_name (or hookEventName) from it, plus source and tool_name/tool_input or
 toolCall for file edits, and ignores everything else. Hook data is never placed
 on a command line or passed to a shell. The event argument overrides
 hook_event_name when given. Pass --tool codex for Codex hooks,
 --tool antigravity for Antigravity hooks, or --tool opencode for OpenCode hooks.
 
-  SessionStart, Stop, Notification,
+  SessionStart (except compact), Stop, Notification,
   Interrupt                             the session is waiting for input
   UserPromptSubmit, PreInvocation,
   PreToolUse, PostToolUse, SubagentStop the session is working
@@ -100,13 +100,14 @@ func init() {
 // (conversationId, hookEventName, workspacePaths, toolCall). Unknown fields
 // (tool_response, ...) are ignored.
 type hookPayload struct {
-	SessionID          string   `json:"session_id"`
-	ConversationID     string   `json:"conversationId"`
-	HookEventName      string   `json:"hook_event_name"`
-	HookEventNameCamel string   `json:"hookEventName"`
-	Cwd                string   `json:"cwd"`
-	WorkspacePaths     []string `json:"workspacePaths"`
-	ToolName           string   `json:"tool_name"`
+	SessionID          string          `json:"session_id"`
+	ConversationID     string          `json:"conversationId"`
+	HookEventName      string          `json:"hook_event_name"`
+	HookEventNameCamel string          `json:"hookEventName"`
+	Cwd                string          `json:"cwd"`
+	WorkspacePaths     []string        `json:"workspacePaths"`
+	ToolName           string          `json:"tool_name"`
+	Source             json.RawMessage `json:"source"`
 	// ToolInput and ToolCall are decoded only for the file tools (see
 	// editedPath), and leniently: a shape wgo does not expect must not fail
 	// the hook.
@@ -340,6 +341,12 @@ func runAgentHook(r io.Reader, event, tool string) error {
 	tool = store.NormalizeAgentTool(tool)
 	if tool == "" {
 		tool = "claude"
+	}
+	if (tool == "codex" || tool == "claude") && strings.EqualFold(event, "SessionStart") {
+		var source string
+		if json.Unmarshal(p.Source, &source) == nil && source == "compact" {
+			return nil // compaction can happen while a turn is still working
+		}
 	}
 	act := hookActionFor(event)
 	if act == (hookAction{}) {

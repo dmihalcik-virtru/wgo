@@ -78,6 +78,27 @@ Codex reads `AGENTS.md` for project instructions. This repository has one, and
 `wgo add`, `wgo join`, and `wgo rig` generate a shared `AGENTS.md` alongside
 `CLAUDE.md` for multi-repo workspaces and rigs.
 
+## Optional task context
+
+Add this group to the `hooks.SessionStart` array in `hooks.json` and trust it
+in `/hooks`. It can also be used without the session tracking hooks.
+
+```json
+{
+  "matcher": "startup|resume|clear|compact|fork",
+  "hooks": [
+    { "type": "command", "command": "wgo agent context --session-start", "timeout": 8 }
+  ]
+}
+```
+
+The hook reads the session's `cwd` and adds its workspace, bookmark, effort,
+plan entry, spec path, and first pending task where available. Multi-repo roots
+summarize up to six workspaces. Output is capped at 4 KiB, including the JSON
+wrapper. It reads only local data, leaves session tracking untouched, and
+returns no output outside a jj workspace or workspace group. Preview the text
+with `wgo agent context`.
+
 See the [Codex hooks documentation](https://developers.openai.com/codex/hooks)
 for hook loading, trust, event payloads, and supported environments, and the
 [Codex AGENTS.md guide](https://developers.openai.com/codex/agent-configuration/agents-md)

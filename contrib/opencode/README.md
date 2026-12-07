@@ -75,6 +75,22 @@ It refuses to replace an existing plugin directory or command file that it did
 not install. If you previously copied or symlinked these files manually, move
 them aside before using the command.
 
+### Optional task context
+
+To include local workspace, effort, plan, spec, and pending task context in
+OpenCode's model requests, replace the `"./plugins/wgo"` entry in `plugins`
+with this object in `opencode.jsonc`:
+
+```json
+{ "package": "./plugins/wgo", "options": { "taskContext": true } }
+```
+
+The plugin reads `wgo agent context` at the session's location before each
+agent model request, including the first request after compaction. Context is
+limited to 4 KiB and is added to the model request without altering chat
+history or agent status. The command uses only local data. To turn it off,
+remove `taskContext` or set it to `false`.
+
 ### Manual installation: runtime plugin and slash commands
 
 From the root of your `wgo` checkout, symlink (recommended so updates track `wgo`) or copy `plugins/wgo` and `commands/*.md` into `~/.config/opencode/`:

@@ -3,7 +3,6 @@ package opencode
 import (
 	"encoding/json"
 	"fmt"
-	"strconv"
 )
 
 const registration = "./plugins/wgo"
@@ -86,7 +85,12 @@ func tokens(src []byte) ([]token, []byte, error) {
 	return out, clean, nil
 }
 
-func pluginArray(ts []token) (int, int, []int, error) {
+type pluginEntry struct {
+	first, last int // token indices, excluding commas
+	name        string
+}
+
+func pluginArray(ts []token, clean []byte) (int, int, []pluginEntry, error) {
 	if len(ts) < 2 || ts[0].value != "{" {
 		return 0, 0, nil, fmt.Errorf("opencode.jsonc must contain an object")
 	}
@@ -105,16 +109,37 @@ func pluginArray(ts []token) (int, int, []int, error) {
 			return 0, 0, nil, fmt.Errorf("opencode.jsonc plugins must be an array")
 		}
 		open := i + 2
-		var entries []int
+		var entries []pluginEntry
 		for j := open + 1; j < len(ts); j++ {
-			if ts[j].value == "]" {
+			switch ts[j].value {
+			case "]":
 				return open, j, entries, nil
-			}
-			if ts[j].value != "," {
-				if _, err := strconv.Unquote(ts[j].value); err != nil {
-					return 0, 0, nil, fmt.Errorf("opencode.jsonc plugins must contain strings")
+			case ",":
+				continue
+			case "{":
+				start := j
+				for depth := 1; depth > 0; {
+					j++ // tokens already validated the full JSON document
+					switch ts[j].value {
+					case "{":
+						depth++
+					case "}":
+						depth--
+					}
 				}
-				entries = append(entries, j)
+				var entry struct {
+					Package string `json:"package"`
+				}
+				if err := json.Unmarshal(clean[ts[start].start:ts[j].end], &entry); err != nil || entry.Package == "" {
+					return 0, 0, nil, fmt.Errorf("opencode.jsonc plugin objects must name a package")
+				}
+				entries = append(entries, pluginEntry{start, j, entry.Package})
+			default:
+				var name string
+				if ts[j].value[0] != '"' || json.Unmarshal([]byte(ts[j].value), &name) != nil {
+					return 0, 0, nil, fmt.Errorf("opencode.jsonc plugins must contain strings or package objects")
+				}
+				entries = append(entries, pluginEntry{j, j, name})
 			}
 		}
 		return 0, 0, nil, fmt.Errorf("unterminated plugins array")
@@ -129,11 +154,11 @@ func updateConfig(src []byte, add bool) ([]byte, bool, error) {
 		}
 		return src, false, nil
 	}
-	ts, _, err := tokens(src)
+	ts, clean, err := tokens(src)
 	if err != nil {
 		return nil, false, err
 	}
-	open, close, entries, err := pluginArray(ts)
+	open, close, entries, err := pluginArray(ts, clean)
 	if err != nil {
 		return nil, false, err
 	}
@@ -147,19 +172,18 @@ func updateConfig(src []byte, add bool) ([]byte, bool, error) {
 		}
 		return splice(src, ts[0].end, ts[0].end, insert), true, nil
 	}
-	for k, i := range entries {
-		value, _ := strconv.Unquote(ts[i].value)
-		if value != registration {
+	for k, entry := range entries {
+		if entry.name != registration {
 			continue
 		}
 		if add {
 			return src, false, nil
 		}
-		start, end := ts[i].start, ts[i].end
-		if i+1 < close && ts[i+1].value == "," {
-			end = ts[i+1].end
-		} else if k > 0 && ts[i-1].value == "," {
-			start = ts[i-1].start
+		start, end := ts[entry.first].start, ts[entry.last].end
+		if entry.last+1 < close && ts[entry.last+1].value == "," {
+			end = ts[entry.last+1].end
+		} else if k > 0 && ts[entry.first-1].value == "," {
+			start = ts[entry.first-1].start
 		}
 		return splice(src, start, end, ""), true, nil
 	}

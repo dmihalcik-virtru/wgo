@@ -90,6 +90,7 @@ type CLIClient struct {
 	// returns a copy with it set; it is meant for viewers (wgo dash) that
 	// must not snapshot a workspace just by looking.
 	IgnoreWorkingCopy bool
+	atHead            bool
 
 	// ctx cancels in-flight jj subprocesses. Nil means uncancellable, the
 	// default for one-shot commands. Set it with WithContext.
@@ -134,6 +135,14 @@ func (c *CLIClient) ReadOnly() *CLIClient {
 	return &clone
 }
 
+// ReadAtHead is like ReadOnly but also prevents jj from merging divergent
+// operation heads. Queries that need an unambiguous head may fail instead.
+func (c *CLIClient) ReadAtHead() *CLIClient {
+	clone := c.ReadOnly()
+	clone.atHead = true
+	return clone
+}
+
 // command builds the exec.Cmd for a jj invocation, wiring cancellation when
 // the client carries a context.
 func (c *CLIClient) command(dir string, args ...string) *exec.Cmd {
@@ -143,6 +152,9 @@ func (c *CLIClient) command(dir string, args ...string) *exec.Cmd {
 	}
 	if c.IgnoreWorkingCopy {
 		args = append([]string{"--ignore-working-copy"}, args...)
+	}
+	if c.atHead {
+		args = append([]string{"--at-op=@"}, args...)
 	}
 	var cmd *exec.Cmd
 	if c.ctx != nil {
