@@ -885,7 +885,7 @@ func createWorktree(jjc jj.Client, repoPath string, cfg *config.Config, parsed *
 		// stable, slash-free id even though bookmarks may carry slashes.
 		wsName := fmt.Sprintf("pr-%d-%s", num, gh.SanitizeBranch(named.Branch))
 		logTo("creating workspace at bookmark %s...", landOn)
-		if err := addWorkspace(jjc, repoPath, wtPath, wsName, landOn); err != nil {
+		if err := addWorkspace(jjc, repoPath, wtPath, wsName, strconv.Quote(landOn)); err != nil {
 			return "", fmt.Errorf("workspace add failed: %w", err)
 		}
 
@@ -914,7 +914,7 @@ func createWorktree(jjc jj.Client, repoPath string, cfg *config.Config, parsed *
 			}
 		}
 		logTo("creating workspace for branch %s...", branch)
-		if err := addWorkspace(jjc, repoPath, wtPath, branch, branch); err != nil {
+		if err := addWorkspace(jjc, repoPath, wtPath, gh.SanitizeBranch(branch), strconv.Quote(branch)); err != nil {
 			return "", fmt.Errorf("workspace add failed: %w", err)
 		}
 

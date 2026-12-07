@@ -1229,6 +1229,52 @@ func TestGitFetchTags(t *testing.T) {
 	}
 }
 
+// TestSpecialCharBranchNames verifies that branch/bookmark names containing
+// jj pattern/revset metacharacters (such as parentheses) work across GitFetch,
+// BookmarkList, BookmarkTrack, WorkspaceAdd, and BookmarkDelete.
+func TestSpecialCharBranchNames(t *testing.T) {
+	const branch = "feat/CCR-5186/redaction-(SEC-5879)"
+
+	source, c := jjtest.NewRepo(t)
+	jjtest.Commit(t, source, "work", map[string]string{"a.txt": "hello\n"})
+	if err := c.BookmarkCreate(source, branch, "@-"); err != nil {
+		t.Fatalf("BookmarkCreate(%q): %v", branch, err)
+	}
+
+	dest := t.TempDir()
+	if err := c.GitInit(dest, jj.InitOpts{}); err != nil {
+		t.Fatalf("GitInit: %v", err)
+	}
+	if err := c.GitRemoteAdd(dest, "origin", source); err != nil {
+		t.Fatalf("GitRemoteAdd: %v", err)
+	}
+
+	if err := c.GitFetch(dest, "origin", []string{branch}); err != nil {
+		t.Fatalf("GitFetch(%q): %v", branch, err)
+	}
+
+	bms, err := c.BookmarkList(dest, jj.BookmarkListOpts{AllRemotes: true, Names: []string{branch}})
+	if err != nil {
+		t.Fatalf("BookmarkList(%q): %v", branch, err)
+	}
+	if len(bms) == 0 {
+		t.Fatalf("BookmarkList(%q) returned 0 bookmarks, want at least 1", branch)
+	}
+
+	if err := c.BookmarkTrack(dest, branch, "origin"); err != nil {
+		t.Fatalf("BookmarkTrack(%q): %v", branch, err)
+	}
+
+	ws := filepath.Join(t.TempDir(), "ws")
+	if err := c.WorkspaceAdd(dest, ws, jj.WorkspaceAddOpts{Name: "special", Revset: `"` + branch + `"`}); err != nil {
+		t.Fatalf("WorkspaceAdd(%q): %v", branch, err)
+	}
+
+	if err := c.BookmarkDelete(dest, branch); err != nil {
+		t.Fatalf("BookmarkDelete(%q): %v", branch, err)
+	}
+}
+
 // workingCopyFiles lists the tracked-looking files in a workspace, sorted and
 // slash-separated, skipping VCS metadata.
 func workingCopyFiles(t *testing.T, root string) []string {
