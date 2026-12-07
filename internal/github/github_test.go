@@ -110,6 +110,7 @@ func TestSanitizeBranch(t *testing.T) {
 		{"fix--double--dash", "fix-double-dash"},
 		{"has spaces", "has-spaces"},
 		{"special!@#chars", "special-chars"},
+		{"feat/CCR-5186/redaction-(SEC-5879)", "feat-CCR-5186-redaction-SEC-5879"},
 		{"-leading-dash", "leading-dash"},
 		{"trailing-dash-", "trailing-dash"},
 		{"a/very/long/branch/name/that/exceeds/the/sixty/character/limit/by/quite/a/bit", "a-very-long-branch-name-that-exceeds-the-sixty-character-lim"},

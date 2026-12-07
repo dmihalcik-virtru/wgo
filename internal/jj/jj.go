@@ -346,7 +346,7 @@ func (c *CLIClient) RemoteURLs(path string) (map[string]string, error) {
 func (c *CLIClient) BookmarkRemoteURLs(repo, name string) ([]string, error) {
 	bms, err := c.BookmarkList(repo, BookmarkListOpts{
 		AllRemotes: true,
-		Names:      []string{"exact:" + strconv.Quote(name)},
+		Names:      []string{name},
 	})
 	if err != nil {
 		return nil, err
@@ -841,6 +841,14 @@ func (c *CLIClient) ChangedFiles(repo, revset string) ([]string, error) {
 	return files, nil
 }
 
+// exactPattern wraps a literal bookmark or branch name in jj's exact string
+// pattern syntax (`exact:"..."`) so characters that are meaningful in jj's
+// pattern/revset grammar (such as parentheses, `*`, `|`, `&`, `~`) are matched
+// literally rather than rejected as syntax errors.
+func exactPattern(name string) string {
+	return "exact:" + strconv.Quote(name)
+}
+
 // BookmarkList lists bookmarks matching the filters in opts.
 func (c *CLIClient) BookmarkList(repo string, opts BookmarkListOpts) ([]Bookmark, error) {
 	args := []string{"bookmark", "list", "-T", BookmarkListTemplate}
@@ -856,7 +864,9 @@ func (c *CLIClient) BookmarkList(repo string, opts BookmarkListOpts) ([]Bookmark
 	if opts.Remote != "" {
 		args = append(args, "--remote", opts.Remote)
 	}
-	args = append(args, opts.Names...)
+	for _, n := range opts.Names {
+		args = append(args, exactPattern(n))
+	}
 	out, err := c.runR(repo, args...)
 	if err != nil {
 		return nil, err
@@ -889,7 +899,7 @@ func (c *CLIClient) BookmarkSet(repo, name, revset string, allowBackwards bool) 
 	if revset != "" {
 		args = append(args, "-r", revset)
 	}
-	args = append(args, name)
+	args = append(args, strconv.Quote(name))
 	_, err := c.runR(repo, args...)
 	return err
 }
@@ -901,7 +911,7 @@ func (c *CLIClient) BookmarkCreate(repo, name, revset string) error {
 	if revset != "" {
 		args = append(args, "-r", revset)
 	}
-	args = append(args, name)
+	args = append(args, strconv.Quote(name))
 	_, err := c.runR(repo, args...)
 	return err
 }
@@ -919,7 +929,7 @@ func (c *CLIClient) BookmarkCreate(repo, name, revset string) error {
 // bookmark actually exists afterward and repair it by pointing it at the
 // remote's current target if not.
 func (c *CLIClient) BookmarkTrack(repo, name, remote string) error {
-	_, err := c.runR(repo, "bookmark", "track", name+"@"+remote)
+	_, err := c.runR(repo, "bookmark", "track", exactPattern(name), "--remote", exactPattern(remote))
 	if err != nil && !strings.Contains(err.Error(), "already tracked") {
 		return err
 	}
@@ -932,14 +942,15 @@ func (c *CLIClient) BookmarkTrack(repo, name, remote string) error {
 			return nil
 		}
 	}
-	_, err = c.runR(repo, "bookmark", "set", name, "-r", name+"@"+remote)
+	revset := fmt.Sprintf("remote_bookmarks(exact:%q, remote=exact:%q)", name, remote)
+	_, err = c.runR(repo, "bookmark", "set", strconv.Quote(name), "-r", revset)
 	return err
 }
 
 // BookmarkDelete deletes a bookmark and queues the deletion to be pushed
 // to any tracked remote on the next `jj git push`.
 func (c *CLIClient) BookmarkDelete(repo, name string) error {
-	_, err := c.runR(repo, "bookmark", "delete", name)
+	_, err := c.runR(repo, "bookmark", "delete", exactPattern(name))
 	return err
 }
 
@@ -1047,7 +1058,7 @@ func (c *CLIClient) GitFetch(repo, remote string, refs []string) error {
 		args = append(args, "--remote", remote)
 	}
 	for _, r := range refs {
-		args = append(args, "--branch", r)
+		args = append(args, "--branch", exactPattern(r))
 	}
 	_, err := c.runR(repo, args...)
 	return err
@@ -1092,7 +1103,7 @@ func (c *CLIClient) GitPush(repo string, opts PushOpts) (PushResult, error) {
 		args = append(args, "--remote", opts.Remote)
 	}
 	for _, b := range opts.Bookmarks {
-		args = append(args, "--bookmark", b)
+		args = append(args, "--bookmark", exactPattern(b))
 	}
 	if len(opts.Bookmarks) == 0 {
 		args = append(args, "--tracked")
