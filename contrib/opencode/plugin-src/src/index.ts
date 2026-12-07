@@ -8,6 +8,7 @@ import {
   makeJJVcsProvider,
   makeJJWorktreeStrategy,
   readWgoStatus,
+  runCommand,
   sendAgentHook,
   warmWgoCache,
 } from "./jj.ts"
@@ -60,6 +61,19 @@ export default Plugin.define({
     const canonicalDir = path.resolve(ctx.location.project.canonical)
     const tracked = new Map<string, TrackedSession>()
     const disposables: Array<() => Promise<void> | void> = []
+
+    if (ctx.options.taskContext === true) {
+      // The model context is assembled again after compaction. Inject here so
+      // the next request gets fresh context without persisting a chat message.
+      const taskContext = await ctx.session.hook("context", async (event) => {
+        const result = await runCommand("wgo", ["-C", locationDir, "agent", "context"], { timeoutMs: 3_000 })
+          .catch(() => undefined)
+        if (result?.code === 0 && result.stdout) {
+          event.system.push({ type: "text", text: result.stdout })
+        }
+      })
+      disposables.push(() => taskContext.dispose())
+    }
 
     const getOrCreateSession = (sessionID: string, cwd = locationDir): TrackedSession => {
       let entry = tracked.get(sessionID)

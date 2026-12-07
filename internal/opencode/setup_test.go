@@ -10,7 +10,8 @@ import (
 
 func TestInstallUpgradeAndUninstallPreserveConfig(t *testing.T) {
 	dir := t.TempDir()
-	original := "{\n  // keep this comment\n  \"permissions\": {\"shell\": \"ask\"},\n  \"plugins\": [\"./other\",],\n}\n"
+	other := `{"package":"./other","options":{"nested":[{"x":1}]}}`
+	original := "{\n  // keep this comment\n  \"permissions\": {\"shell\": \"ask\"},\n  \"plugins\": [" + other + ",],\n}\n"
 	config := filepath.Join(dir, "opencode.jsonc")
 	if err := os.WriteFile(config, []byte(original), 0600); err != nil {
 		t.Fatal(err)
@@ -24,7 +25,7 @@ func TestInstallUpgradeAndUninstallPreserveConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(installed), "// keep this comment") || !strings.Contains(string(installed), `"./other"`) || !strings.Contains(string(installed), registration) {
+	if !strings.Contains(string(installed), "// keep this comment") || !strings.Contains(string(installed), other) || !strings.Contains(string(installed), registration) {
 		t.Fatalf("config lost content: %s", installed)
 	}
 	info, err := os.Stat(config)
@@ -40,6 +41,15 @@ func TestInstallUpgradeAndUninstallPreserveConfig(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "plugins", "wgo", "gui-experimental.cjs")); err != nil {
 		t.Fatal(err)
 	}
+	enabled := strings.Replace(string(installed), `"./plugins/wgo"`, `{"package":"./plugins/wgo", /* opt in */ "options":{"taskContext":true,},}`, 1)
+	if err := os.WriteFile(config, []byte(enabled), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, issue := range in.Check() {
+		if strings.Contains(issue, "does not register") || strings.Contains(issue, "plugins must") || strings.Contains(issue, "plugin objects") {
+			t.Fatalf("enabled registration was not recognized: %s", issue)
+		}
+	}
 	out.Reset()
 	if err := in.Run(false); err != nil {
 		t.Fatal(err)
@@ -54,7 +64,7 @@ func TestInstallUpgradeAndUninstallPreserveConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(final), registration) || !strings.Contains(string(final), `"./other"`) || !strings.Contains(string(final), "// keep this comment") {
+	if strings.Contains(string(final), registration) || !strings.Contains(string(final), other) || !strings.Contains(string(final), "// keep this comment") {
 		t.Fatalf("uninstall damaged config: %s", final)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "commands", "wgo.md")); !os.IsNotExist(err) {

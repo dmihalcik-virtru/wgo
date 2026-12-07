@@ -11,7 +11,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 
 	assets "github.com/virtru/wgo/contrib/opencode"
@@ -306,18 +305,17 @@ func (in Installer) Check() []string {
 	} else if err != nil {
 		issues = append(issues, err.Error())
 	} else {
-		ts, _, err := tokens(config)
+		ts, clean, err := tokens(config)
 		if err != nil {
 			issues = append(issues, "opencode.jsonc is invalid: "+err.Error())
 		} else {
-			_, _, entries, err := pluginArray(ts)
+			_, _, entries, err := pluginArray(ts, clean)
 			if err != nil {
 				issues = append(issues, err.Error())
 			} else {
 				found := false
-				for _, i := range entries {
-					s, _ := strconv.Unquote(ts[i].value)
-					if s == registration {
+				for _, entry := range entries {
+					if entry.name == registration {
 						found = true
 					}
 				}
