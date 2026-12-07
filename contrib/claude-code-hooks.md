@@ -49,13 +49,31 @@ make the status more precise.
 `SessionStart`, `UserPromptSubmit` and `Stop` also re-read the workspace and
 bookmark from the payload's `cwd`. `PostToolUse` only refreshes activity, and
 repeated events with no status change within 60 seconds skip the write, so the
-per-tool cost stays small.
+per-tool cost stays small. `SessionStart` with source `compact` leaves tracking
+unchanged.
+
+## Optional task context
+
+Add this group to the `hooks.SessionStart` array in your Claude Code settings
+to give Claude fresh workspace, effort, plan, spec, and pending task context
+when it starts, resumes, or compacts. This also works without session tracking.
+
+```json
+{
+  "hooks": [
+    { "type": "command", "command": "wgo agent context --session-start", "timeout": 8 }
+  ]
+}
+```
+
+The command reads only local data and returns up to 4 KiB of hook JSON. Preview
+the context with `wgo agent context`.
 
 ## How it works and why it is safe
 
 - **Hook data stays on stdin.** The command line is fixed; Claude Code's JSON
-  is decoded from stdin and only `session_id`, `cwd` and `hook_event_name` are
-  used, plus `tool_name` and the absolute file path in `tool_input` for file
+  is decoded from stdin. Tracking uses `session_id`, `cwd`, `hook_event_name`,
+  and `source`, plus `tool_name` and the absolute file path in `tool_input` for file
   edits (`Edit`, `MultiEdit`, `Write`, `NotebookEdit`). That path is only
   compared with the session's folder and checked for a `.jj` directory above
   it. Nothing from the payload is placed on a command line or handed to a

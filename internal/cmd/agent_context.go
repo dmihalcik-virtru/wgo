@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -25,6 +26,10 @@ var agentContextCmd = &cobra.Command{
 	Short: "Print local workspace task context for an agent",
 	Args:  cobra.NoArgs,
 	Run: func(cmd *cobra.Command, _ []string) {
+		if sessionStart, _ := cmd.Flags().GetBool("session-start"); sessionStart {
+			writeSessionStartContext(cmd.InOrStdin(), cmd.OutOrStdout())
+			return
+		}
 		if cwd, err := resolveCwd(); err == nil {
 			fmt.Fprint(cmd.OutOrStdout(), agentContext(cwd))
 		}
@@ -33,6 +38,23 @@ var agentContextCmd = &cobra.Command{
 
 func init() {
 	agentCmd.AddCommand(agentContextCmd)
+	agentContextCmd.Flags().Bool("session-start", false, "Read Codex or Claude Code SessionStart JSON on stdin and return hook JSON")
+}
+
+func writeSessionStartContext(r io.Reader, w io.Writer) {
+	var event struct {
+		Name string `json:"hook_event_name"`
+		Cwd  string `json:"cwd"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r, 64<<10)).Decode(&event); err != nil ||
+		event.Name != "SessionStart" || !filepath.IsAbs(event.Cwd) {
+		return
+	}
+	if summary := agentContext(event.Cwd); summary != "" {
+		_ = json.NewEncoder(w).Encode(map[string]map[string]string{
+			"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": summary},
+		})
+	}
 }
 
 func agentContext(cwd string) string {

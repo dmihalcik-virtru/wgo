@@ -107,6 +107,9 @@ func TestAgentHookCodexLifecycle(t *testing.T) {
 
 	send("UserPromptSubmit", `,"turn_id":"turn_1","prompt":"Fix the bug"`)
 	assert.Equal(t, store.AgentWorking, loadState(t).GetAgentSession(sessionID).Status)
+	working := loadState(t).GetAgentSession(sessionID)
+	send("SessionStart", `,"source":"compact"`)
+	assert.Equal(t, working, loadState(t).GetAgentSession(sessionID))
 	send("PostToolUse", `,"turn_id":"turn_1","tool_name":"Bash"`)
 	assert.Equal(t, store.AgentWorking, loadState(t).GetAgentSession(sessionID).Status)
 	send("Stop", `,"turn_id":"turn_1"`)
