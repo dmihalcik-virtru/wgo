@@ -6,9 +6,18 @@
 version: 2
 updates:
   - package-ecosystem: "gomod"
-    directory: "/"
+    directories:
+      - "/"
+      - "/rig"
     schedule:
       interval: "weekly"
+    allow:
+      - dependency-type: "direct"
+      # x/sys is direct in the root module but indirect in rig.
+      - dependency-name: "golang.org/x/sys"
+    groups:
+      go-modules:
+        group-by: "dependency-name"
 
   - package-ecosystem: "github-actions"
     directory: "/"
