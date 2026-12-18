@@ -92,49 +92,6 @@ func (p *apiPullRequest) toPRInfo() *PRInfo {
 	return info
 }
 
-// apiSearchResults is GET /search/issues with q=is:pr ...
-type apiSearchResults struct {
-	TotalCount        int             `json:"total_count"`
-	IncompleteResults bool            `json:"incomplete_results"`
-	Items             []apiSearchItem `json:"items"`
-}
-
-type apiSearchItem struct {
-	Number      int       `json:"number"`
-	Title       string    `json:"title"`
-	HTMLURL     string    `json:"html_url"`
-	UpdatedAt   time.Time `json:"updated_at"`
-	State       string    `json:"state"`
-	Draft       bool      `json:"draft"`
-	User        apiUser   `json:"user"`
-	PullRequest *struct {
-		HTMLURL  string     `json:"html_url"`
-		MergedAt *time.Time `json:"merged_at"`
-	} `json:"pull_request"`
-	// repository_url is "https://api.github.com/repos/owner/repo"; we parse it
-	// because the search payload doesn't include a structured repo object.
-	RepositoryURL string `json:"repository_url"`
-}
-
-// toExtendedPRInfo converts a search payload into ExtendedPRInfo.
-func (s *apiSearchItem) toExtendedPRInfo() ExtendedPRInfo {
-	owner, repo := splitOwnerRepoFromAPIURL(s.RepositoryURL)
-	state := s.State
-	if s.PullRequest != nil && s.PullRequest.MergedAt != nil {
-		state = "merged"
-	}
-	return ExtendedPRInfo{
-		Number:    s.Number,
-		Title:     s.Title,
-		State:     state,
-		IsDraft:   s.Draft,
-		URL:       s.HTMLURL,
-		UpdatedAt: s.UpdatedAt,
-		RepoOwner: owner,
-		RepoName:  repo,
-	}
-}
-
 // apiCheckRun and apiStatus mirror the relevant fields from
 // /repos/{slug}/commits/{ref}/check-runs and /commits/{ref}/status.
 type apiCheckRunsResponse struct {

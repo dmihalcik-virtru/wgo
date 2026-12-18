@@ -596,37 +596,6 @@ func TestGetSpecFrontmatter_Base64(t *testing.T) {
 	assert.Equal(t, "hello\nworld", out)
 }
 
-func TestSearchPRs_ListPRsByAuthor(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assertCommonHeaders(t, r)
-		assert.Equal(t, "/search/issues", r.URL.Path)
-		assert.Contains(t, r.URL.Query().Get("q"), "author:alice")
-		assert.Contains(t, r.URL.Query().Get("q"), "is:pr")
-		_, _ = w.Write([]byte(`{
-			"total_count": 1,
-			"incomplete_results": false,
-			"items": [{
-				"number": 5,
-				"title": "Open PR",
-				"html_url": "https://github.com/o/r/pull/5",
-				"state": "open",
-				"draft": false,
-				"updated_at": "2025-01-01T00:00:00Z",
-				"user": {"login": "alice"},
-				"repository_url": "https://api.github.com/repos/o/r"
-			}]
-		}`))
-	}))
-	defer srv.Close()
-	c := newTestClient(t, srv, "o/r")
-	prs, err := c.ListPRsByAuthor("alice")
-	require.NoError(t, err)
-	require.Len(t, prs, 1)
-	assert.Equal(t, 5, prs[0].Number)
-	assert.Equal(t, "o", prs[0].RepoOwner)
-	assert.Equal(t, "r", prs[0].RepoName)
-}
-
 func TestSlugFromRemoteURL(t *testing.T) {
 	tests := []struct {
 		name, in, want string
