@@ -814,12 +814,12 @@ func repoRelativeReplace(target string) string {
 //
 // dir is relative to the checkout root, not to the primary module, because a
 // go.work covering a subdirectory module lives above it: platform's names
-// ./otdfctl and ./sdk as siblings, so joining them onto the otdfctl primary
-// would invent github.com/opentdf/platform/otdfctl/sdk.
+// ./cli-tool and ./sdk as siblings, so joining them onto the cli-tool primary
+// would invent github.com/acme/platform/cli-tool/sdk.
 //
 // Even so it is only a guess. The repository root is not a module path — a
 // submodule carries its own major-version suffix, independent of the root
-// module's, and nothing here can recover it: "sdk" under opentdf/platform may
+// module's, and nothing here can recover it: "sdk" under acme/platform may
 // be ".../platform/sdk" or ".../platform/sdk/v2". See localReplacePaths for the
 // case where the build list knows the answer.
 func useDirModulePath(origin gomod.Origin, primaryPath, dir string) string {

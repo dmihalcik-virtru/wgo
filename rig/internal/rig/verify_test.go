@@ -13,11 +13,11 @@ import (
 // three-module baseline, which is enough shape to exercise every exemption.
 func verifyManifest() *Manifest {
 	return &Manifest{
-		Name:    "dsp-2.7.1",
-		Primary: "github.com/virtru-corp/data-security-platform",
+		Name:    "app-2.7.1",
+		Primary: "github.com/beta-corp/app-server",
 		Members: []Member{
-			{Path: "github.com/virtru-corp/data-security-platform", Version: "v2.7.1", Checkout: "dsp-v2.7.1"},
-			{Path: "github.com/opentdf/platform/sdk", Version: "v0.11.6", Checkout: "platform-sdk-v0.11.6", Subdir: "sdk"},
+			{Path: "github.com/beta-corp/app-server", Version: "v2.7.1", Checkout: "dsp-v2.7.1"},
+			{Path: "github.com/acme/platform/sdk", Version: "v0.11.6", Checkout: "platform-sdk-v0.11.6", Subdir: "sdk"},
 		},
 		Baseline: map[string]string{
 			"google.golang.org/grpc": "v1.68.0",
@@ -55,7 +55,7 @@ func TestVerifyReportsNoDriftWhenEverythingMatches(t *testing.T) {
 	// Compared is what tells "everything matched" apart from "nothing was
 	// checked", so it has to be the real count.
 	assert.Equal(t, 3, rep.Compared)
-	assert.Equal(t, "dsp-2.7.1", rep.Rig)
+	assert.Equal(t, "app-2.7.1", rep.Rig)
 }
 
 func TestVerifyClassifiesEachKindOfDifference(t *testing.T) {
@@ -89,13 +89,13 @@ func TestVerifyClassifiesEachKindOfDifference(t *testing.T) {
 
 func TestVerifyExemptsMembersAndTheMainModule(t *testing.T) {
 	m := verifyManifest()
-	m.Baseline["github.com/opentdf/platform/sdk"] = "v0.11.6"
+	m.Baseline["github.com/acme/platform/sdk"] = "v0.11.6"
 
 	rep := Verify(m, []gomod.Module{
 		// A member is a main module of the workspace: no version, source from
 		// disk. Comparing it would report drift on every single checkout.
-		{Path: "github.com/virtru-corp/data-security-platform", Main: true},
-		{Path: "github.com/opentdf/platform/sdk", Version: gomod.DevelVersion},
+		{Path: "github.com/beta-corp/app-server", Main: true},
+		{Path: "github.com/acme/platform/sdk", Version: gomod.DevelVersion},
 		mod("google.golang.org/grpc", "v1.68.0"),
 		mod("github.com/spf13/cobra", "v1.8.1"),
 		mod("golang.org/x/sync", "v0.9.0"),
@@ -265,7 +265,7 @@ func forked(path, version, forkPath, forkVersion string) gomod.Module {
 func TestVerifyDoesNotCompareAcrossModulePaths(t *testing.T) {
 	const (
 		grpc = "google.golang.org/grpc"
-		fork = "github.com/virtru-corp/grpc-go"
+		fork = "github.com/beta-corp/grpc-go"
 	)
 	m := verifyManifest()
 	m.Baseline[grpc] = BaselineEntry(forked(grpc, "v1.68.0", fork, "v1.68.1"))
@@ -294,7 +294,7 @@ func TestVerifyDoesNotCompareAcrossModulePaths(t *testing.T) {
 func TestFreezeRestoresTheModuleTheArtifactActuallyBuilt(t *testing.T) {
 	const (
 		grpc = "google.golang.org/grpc"
-		fork = "github.com/virtru-corp/grpc-go"
+		fork = "github.com/beta-corp/grpc-go"
 	)
 	m := verifyManifest()
 	m.Baseline[grpc] = BaselineEntry(forked(grpc, "v1.68.0", fork, "v1.68.1"))
@@ -316,8 +316,8 @@ func TestBaselineEntry(t *testing.T) {
 		{"plain", mod("google.golang.org/grpc", "v1.68.0"), "v1.68.0"},
 		{
 			"fork replace names the module the version belongs to",
-			forked("google.golang.org/grpc", "v1.68.0", "github.com/virtru-corp/grpc-go", "v1.68.1"),
-			"github.com/virtru-corp/grpc-go@v1.68.1",
+			forked("google.golang.org/grpc", "v1.68.0", "github.com/beta-corp/grpc-go", "v1.68.1"),
+			"github.com/beta-corp/grpc-go@v1.68.1",
 		},
 		{
 			"a version replace of the same module is just a version",
@@ -345,8 +345,8 @@ func TestPackagePatternsCoverEveryMemberOnce(t *testing.T) {
 	// Two modules can share one checkout; a duplicate pattern would make `go
 	// list` do the same work twice.
 	m.Members = append(m.Members,
-		Member{Path: "github.com/opentdf/platform/service", Checkout: "platform-sdk-v0.11.6", Subdir: "sdk"},
-		Member{Path: "github.com/opentdf/platform/lib/ocrypto", Checkout: "platform-sdk-v0.11.6", Subdir: "lib/ocrypto"})
+		Member{Path: "github.com/acme/platform/service", Checkout: "platform-sdk-v0.11.6", Subdir: "sdk"},
+		Member{Path: "github.com/acme/platform/lib/ocrypto", Checkout: "platform-sdk-v0.11.6", Subdir: "lib/ocrypto"})
 
 	assert.Equal(t, []string{
 		"./src/dsp-v2.7.1/...",
@@ -487,8 +487,8 @@ func TestUnfreezeReportsAModuleThatWasNotFrozen(t *testing.T) {
 func TestRebaselineAcceptsTheWorkspaceAsTheNewBaseline(t *testing.T) {
 	m := verifyManifest()
 	n := Rebaseline(m, []gomod.Module{
-		{Path: "github.com/virtru-corp/data-security-platform", Main: true},
-		{Path: "github.com/opentdf/platform/sdk", Version: gomod.DevelVersion},
+		{Path: "github.com/beta-corp/app-server", Main: true},
+		{Path: "github.com/acme/platform/sdk", Version: gomod.DevelVersion},
 		mod("google.golang.org/grpc", "v1.69.2"),
 		mod("github.com/kr/pretty", "v0.3.1"),
 		{Path: "golang.org/x/sync", Version: "v0.9.0",

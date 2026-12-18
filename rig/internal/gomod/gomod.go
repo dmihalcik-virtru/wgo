@@ -12,8 +12,8 @@
 // after stripping any trailing major-version element, the first two path
 // elements following a recognised code host name the repository and everything
 // after them is the subdirectory. Prefix matching gets this wrong in practice —
-// github.com/opentdf/otdfctl is its own repository, while
-// github.com/opentdf/platform/otdfctl is a module inside opentdf/platform.
+// github.com/acme/cli-tool is its own repository, while
+// github.com/acme/platform/cli-tool is a module inside acme/platform.
 //
 // Everything here is pure: no subprocesses, no network, no filesystem. The
 // `go` toolchain shell-outs that produce this package's inputs live in
@@ -43,7 +43,7 @@ var (
 	// malformed one.
 	ErrUnsupportedHost = errors.New("gomod: module host is not a supported code host")
 	// ErrNotRepoPath is returned for module paths with too few elements to name
-	// a repository, e.g. "github.com/opentdf" or "gopkg.in/yaml.v3".
+	// a repository, e.g. "github.com/acme" or "gopkg.in/yaml.v3".
 	ErrNotRepoPath = errors.New("gomod: module path has too few elements to name a repo")
 	// ErrMalformedPath is returned when a path cannot be split into a module
 	// prefix and major-version suffix at all.
@@ -61,7 +61,7 @@ var codeHosts = map[string]bool{
 // Origin identifies where a module's source lives in version control.
 type Origin struct {
 	Host   string // "github.com"
-	Owner  string // "opentdf"
+	Owner  string // "acme"
 	Repo   string // "platform"
 	Subdir string // "" for a root module; "service"; "protocol/go"
 	Major  string // "" or "v2" — the /vN element stripped from the module path
@@ -74,10 +74,10 @@ func (o Origin) Slug() string { return o.Owner + "/" + o.Repo }
 //
 // A trailing major-version element is stripped first, so:
 //
-//	github.com/virtru-corp/data-security-platform/v2     -> dsp,      subdir ""
-//	github.com/virtru-corp/data-security-platform/sdk/v2 -> dsp,      subdir "sdk"
-//	github.com/opentdf/otdfctl                           -> otdfctl,  subdir ""
-//	github.com/opentdf/platform/otdfctl                  -> platform, subdir "otdfctl"
+//	github.com/beta-corp/app-server/v2     -> dsp,      subdir ""
+//	github.com/beta-corp/app-server/sdk/v2 -> dsp,      subdir "sdk"
+//	github.com/acme/cli-tool                           -> cli-tool,  subdir ""
+//	github.com/acme/platform/cli-tool                  -> platform, subdir "cli-tool"
 func ParseOrigin(modulePath string) (Origin, error) {
 	prefix, pathMajor, ok := module.SplitPathVersion(modulePath)
 	if !ok {
@@ -199,8 +199,8 @@ func IsResolvableVersion(version string) bool {
 
 // InOrg reports whether modulePath falls under any of prefixes.
 //
-// Matching is on whole path elements, so the prefix "github.com/opentdf" does
-// not match "github.com/opentdfx/thing".
+// Matching is on whole path elements, so the prefix "github.com/acme" does
+// not match "github.com/acmex/thing".
 func InOrg(modulePath string, prefixes []string) bool {
 	for _, p := range prefixes {
 		p = strings.TrimSuffix(strings.TrimSpace(p), "/")

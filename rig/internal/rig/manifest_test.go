@@ -14,23 +14,23 @@ import (
 // writes, so the round-trip test proves nothing is silently dropped.
 func sampleManifest() *Manifest {
 	return &Manifest{
-		Name:       "dsp-2.7.1",
+		Name:       "app-2.7.1",
 		Created:    "2026-08-25T00:00:00Z",
 		WgoVersion: "0.1.0",
 		GoVersion:  "1.24.5",
 		Sparse:     true,
 		Source: Source{
 			Kind:        "repo",
-			Ref:         "virtru-corp/data-security-platform@v2.7.1",
-			OrgPrefixes: []string{"github.com/opentdf", "github.com/virtru-corp"},
+			Ref:         "beta-corp/app-server@v2.7.1",
+			OrgPrefixes: []string{"github.com/acme", "github.com/beta-corp"},
 		},
-		Primary:    "github.com/virtru-corp/data-security-platform/v2",
+		Primary:    "github.com/beta-corp/app-server/v2",
 		PrimaryUse: []string{"", "sdk"},
 		Checkouts: []Checkout{
 			{
-				Dir:       "data-security-platform-v2.7.1",
-				Workspace: "rig-dsp-2.7.1-data-security-platform-v2.7.1",
-				Repo:      "virtru-corp/data-security-platform",
+				Dir:       "app-server-v2.7.1",
+				Workspace: "rig-app-2.7.1-app-server-v2.7.1",
+				Repo:      "beta-corp/app-server",
 				MainClone: dspClone,
 				Revset:    `present(tags(exact:"v2.7.1"))`,
 				Commit:    "dsp0000000000000000000000000000000000000",
@@ -39,8 +39,8 @@ func sampleManifest() *Manifest {
 			},
 			{
 				Dir:       "platform-service-v0.11.6",
-				Workspace: "rig-dsp-2.7.1-platform-service-v0.11.6",
-				Repo:      "opentdf/platform",
+				Workspace: "rig-app-2.7.1-platform-service-v0.11.6",
+				Repo:      "acme/platform",
 				MainClone: platformClone,
 				Revset:    `present(tags(exact:"service/v0.11.6"))`,
 				Commit:    "6a5827d7000000000000000000000000000000aa",
@@ -50,12 +50,12 @@ func sampleManifest() *Manifest {
 		},
 		Members: []Member{
 			{
-				Path:     "github.com/virtru-corp/data-security-platform/v2",
+				Path:     "github.com/beta-corp/app-server/v2",
 				Version:  "v2.7.1",
-				Checkout: "data-security-platform-v2.7.1",
+				Checkout: "app-server-v2.7.1",
 			},
 			{
-				Path:     "github.com/opentdf/platform/service",
+				Path:     "github.com/acme/platform/service",
 				Version:  "v0.11.6",
 				Checkout: "platform-service-v0.11.6",
 				Subdir:   "service",
@@ -63,7 +63,7 @@ func sampleManifest() *Manifest {
 			},
 		},
 		Skipped: []Skip{
-			{Path: "github.com/opentdf/private", Version: "v0.1.0", Kind: SkipUnreachable, Detail: "no such repo"},
+			{Path: "github.com/acme/private", Version: "v0.1.0", Kind: SkipUnreachable, Detail: "no such repo"},
 		},
 		Baseline: map[string]string{
 			"google.golang.org/grpc": "v1.65.0",
@@ -86,7 +86,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 // Save creates the rig root: `wgo rig new` writes the manifest before it has
 // materialised anything else into the directory.
 func TestSaveCreatesRoot(t *testing.T) {
-	root := filepath.Join(t.TempDir(), "nested", "dsp-2.7.1")
+	root := filepath.Join(t.TempDir(), "nested", "app-2.7.1")
 	require.NoError(t, Save(root, sampleManifest()))
 
 	_, err := os.Stat(ManifestPath(root))
@@ -229,7 +229,7 @@ func TestCheckoutByDir(t *testing.T) {
 
 	c := m.CheckoutByDir("platform-service-v0.11.6")
 	require.NotNil(t, c)
-	assert.Equal(t, "opentdf/platform", c.Repo)
+	assert.Equal(t, "acme/platform", c.Repo)
 
 	// The pointer aliases the manifest, so callers such as WidenSparse mutate
 	// the real checkout rather than a copy that is then dropped.
@@ -246,7 +246,7 @@ func TestMemberUseDir(t *testing.T) {
 		member Member
 		want   string
 	}{
-		{"root module", Member{Checkout: "otdfctl-v0.26.2"}, "./src/otdfctl-v0.26.2"},
+		{"root module", Member{Checkout: "cli-tool-v0.26.2"}, "./src/cli-tool-v0.26.2"},
 		{
 			"nested module",
 			Member{Checkout: "platform-service-v0.11.6", Subdir: "service"},
@@ -266,14 +266,14 @@ func TestMemberUseDir(t *testing.T) {
 }
 
 func TestManifestRoot(t *testing.T) {
-	m := &Manifest{Name: "dsp-2.7.1"}
-	assert.Equal(t, filepath.Join("/rigs", "dsp-2.7.1"), m.Root("/rigs"))
+	m := &Manifest{Name: "app-2.7.1"}
+	assert.Equal(t, filepath.Join("/rigs", "app-2.7.1"), m.Root("/rigs"))
 }
 
 func TestList(t *testing.T) {
 	rigDir := t.TempDir()
 
-	for _, name := range []string{"dsp-2.7.1", "abc-1.0.0"} {
+	for _, name := range []string{"app-2.7.1", "abc-1.0.0"} {
 		m := sampleManifest()
 		m.Name = name
 		require.NoError(t, Save(filepath.Join(rigDir, name), m))
@@ -287,7 +287,7 @@ func TestList(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, got, 2)
 	assert.Equal(t, "abc-1.0.0", got[0].Name, "rigs are sorted by name")
-	assert.Equal(t, "dsp-2.7.1", got[1].Name)
+	assert.Equal(t, "app-2.7.1", got[1].Name)
 	assert.Equal(t, filepath.Join(rigDir, "abc-1.0.0"), got[0].Root)
 }
 
@@ -297,13 +297,13 @@ func TestList(t *testing.T) {
 func TestListRootIsTheDirectoryNotTheManifestName(t *testing.T) {
 	rigDir := t.TempDir()
 	m := sampleManifest()
-	m.Name = "dsp-2.7.1"
+	m.Name = "app-2.7.1"
 	require.NoError(t, Save(filepath.Join(rigDir, "renamed-by-hand"), m))
 
 	got, err := List(rigDir)
 	require.NoError(t, err)
 	require.Len(t, got, 1)
-	assert.Equal(t, "dsp-2.7.1", got[0].Name)
+	assert.Equal(t, "app-2.7.1", got[0].Name)
 	assert.Equal(t, filepath.Join(rigDir, "renamed-by-hand"), got[0].Root)
 }
 
@@ -318,7 +318,7 @@ func TestListMissingDir(t *testing.T) {
 func TestNames(t *testing.T) {
 	rigDir := t.TempDir()
 
-	for _, name := range []string{"dsp-2.7.1", "abc-1.0.0"} {
+	for _, name := range []string{"app-2.7.1", "abc-1.0.0"} {
 		m := sampleManifest()
 		m.Name = name
 		require.NoError(t, Save(filepath.Join(rigDir, name), m))
@@ -343,7 +343,7 @@ func TestNames(t *testing.T) {
 
 	got, err := Names(rigDir)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"abc-1.0.0", "dsp-2.7.1", "half-written", "interrupted"}, got)
+	assert.Equal(t, []string{"abc-1.0.0", "app-2.7.1", "half-written", "interrupted"}, got)
 	assert.NotContains(t, got, "not-a-rig", "rig.dir may hold directories that are not rigs")
 }
 

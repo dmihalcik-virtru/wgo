@@ -82,12 +82,12 @@ func TestCheckRigsReportsAMovedCheckout(t *testing.T) {
 
 func TestCheckRigsReportsAMissingCheckout(t *testing.T) {
 	cfg, p, root := rigOnDisk(t)
-	require.NoError(t, os.RemoveAll(filepath.Join(root, rig.SrcDir, "otdfctl-v0.3.0")))
+	require.NoError(t, os.RemoveAll(filepath.Join(root, rig.SrcDir, "cli-tool-v0.3.0")))
 
 	got := checkRigs(p, cfg)
 
 	require.Len(t, got, 1)
-	assert.Equal(t, "otdfctl-v0.3.0", got[0].Workspace)
+	assert.Equal(t, "cli-tool-v0.3.0", got[0].Workspace)
 	assert.Contains(t, got[0].Issue, "missing")
 	assert.Contains(t, got[0].Issue, "wgo rig sync dsp")
 }

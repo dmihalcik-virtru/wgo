@@ -70,7 +70,7 @@ versions that were actually linked, so the rig reproduces them exactly rather
 than re-deriving them and risking a different resolution.
 
 The rig path is the only thing printed to stdout, so it composes with cd:
-  cd $(wgo rig new dsp-2.7.1 --from virtru-corp/data-security-platform@v2.7.1)
+  cd $(wgo rig new app-2.7.1 --from beta-corp/app-server@v2.7.1)
 
 Then source the generated env.sh — or eval "$(wgo rig show <name> --env)" —
 before running any go command. GOWORK must point at the rig's go.work; the
@@ -103,7 +103,7 @@ var rigShowCmd = &cobra.Command{
 With no name, shows the rig containing the current directory.
 
 --env prints shell exports instead, for:
-  eval "$(wgo rig show dsp-2.7.1 --env)"`,
+  eval "$(wgo rig show app-2.7.1 --env)"`,
 	Args:         cobra.MaximumNArgs(1),
 	SilenceUsage: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -495,11 +495,11 @@ func parseRigFrom(from string) (owner, repo, ref string, err error) {
 	}
 	slug, ref, ok := strings.Cut(from, "@")
 	if !ok || strings.TrimSpace(ref) == "" {
-		return "", "", "", fmt.Errorf("--from %q: expected <owner/repo>@<ref>, e.g. --from virtru-corp/data-security-platform@v2.7.1", from)
+		return "", "", "", fmt.Errorf("--from %q: expected <owner/repo>@<ref>, e.g. --from beta-corp/app-server@v2.7.1", from)
 	}
 	owner, repo, ok = strings.Cut(slug, "/")
 	if !ok || strings.TrimSpace(owner) == "" || strings.TrimSpace(repo) == "" {
-		return "", "", "", fmt.Errorf("--from %q: expected <owner/repo>@<ref>, e.g. --from virtru-corp/data-security-platform@v2.7.1", from)
+		return "", "", "", fmt.Errorf("--from %q: expected <owner/repo>@<ref>, e.g. --from beta-corp/app-server@v2.7.1", from)
 	}
 	return owner, repo, ref, nil
 }
@@ -510,7 +510,7 @@ func parseModulePins(pins []string) ([]gomod.Module, error) {
 	for _, pin := range pins {
 		path, version, ok := strings.Cut(strings.TrimSpace(pin), "@")
 		if !ok || path == "" || version == "" {
-			return nil, fmt.Errorf("-m %q: expected <module-path>@<version>, e.g. -m github.com/opentdf/platform/sdk@v0.10.1", pin)
+			return nil, fmt.Errorf("-m %q: expected <module-path>@<version>, e.g. -m github.com/acme/platform/sdk@v0.10.1", pin)
 		}
 		out = append(out, gomod.Module{Path: path, Version: version})
 	}
@@ -787,7 +787,7 @@ func buildInfoModules(bi *gomod.BuildInfo) []gomod.Module {
 // subdir is the primary module's directory within the repository, empty for a
 // root module. A monorepo publishes each of its modules separately, so the
 // artifact's own go.mod is not necessarily at the checkout root:
-// github.com/opentdf/platform/otdfctl lives at otdfctl/go.mod, and reading the
+// github.com/acme/platform/cli-tool lives at cli-tool/go.mod, and reading the
 // root would report the repo as holding no module at all.
 //
 // wantPath, when non-empty, is the module path the caller already believes the
@@ -836,7 +836,7 @@ func readPrimaryModule(dest, subdir, wantPath string) (gomod.Module, []string, e
 //
 // The search starts at the primary module and walks up to the checkout root,
 // which is Go's own rule — a subdirectory module can be covered by a go.work at
-// the repo root, as otdfctl is by platform's. Wherever it is found, the `use`
+// the repo root, as cli-tool is by platform's. Wherever it is found, the `use`
 // paths are rebased onto the checkout root so they line up with Member.Subdir.
 func readWorkUse(dest, modDir string) ([]string, error) {
 	work, err := gotool.FindWorkFile(modDir, dest)

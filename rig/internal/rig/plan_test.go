@@ -55,33 +55,33 @@ func (f *fakeResolver) Resolve(_, revset string) (string, error) {
 }
 
 const (
-	dspClone      = "/mains/virtru-corp/data-security-platform"
-	platformClone = "/mains/opentdf/platform"
-	otdfctlClone  = "/mains/opentdf/otdfctl"
+	dspClone      = "/mains/beta-corp/app-server"
+	platformClone = "/mains/acme/platform"
+	cliToolClone  = "/mains/acme/cli-tool"
 )
 
-// dspRequest reproduces virtru-corp/data-security-platform@v2.7.1: seven
-// opentdf/platform modules spanning seven distinct commits, plus a second
-// opentdf repo, plus a locally replaced sibling module.
+// dspRequest reproduces beta-corp/app-server@v2.7.1: seven
+// acme/platform modules spanning seven distinct commits, plus a second
+// acme repo, plus a locally replaced sibling module.
 func dspRequest() (Request, *Planner) {
 	primary := gomod.Module{
-		Path: "github.com/virtru-corp/data-security-platform/v2", Version: "v2.7.1",
+		Path: "github.com/beta-corp/app-server/v2", Version: "v2.7.1",
 		Main: true, GoVersion: "1.24.5",
 	}
 	buildList := []gomod.Module{
 		primary,
-		{Path: "github.com/opentdf/platform/service", Version: "v0.11.6", GoVersion: "1.23.0"},
-		{Path: "github.com/opentdf/platform/sdk", Version: "v0.10.1"},
-		{Path: "github.com/opentdf/platform/protocol/go", Version: "v0.13.0"},
-		{Path: "github.com/opentdf/platform/lib/ocrypto", Version: "v0.7.0"},
-		{Path: "github.com/opentdf/platform/lib/identifier", Version: "v0.2.0"},
-		{Path: "github.com/opentdf/platform/lib/fixtures", Version: "v0.3.0"},
-		{Path: "github.com/opentdf/platform/lib/flattening", Version: "v0.1.3", Indirect: true},
-		{Path: "github.com/opentdf/otdfctl", Version: "v0.26.2"},
+		{Path: "github.com/acme/platform/service", Version: "v0.11.6", GoVersion: "1.23.0"},
+		{Path: "github.com/acme/platform/sdk", Version: "v0.10.1"},
+		{Path: "github.com/acme/platform/protocol/go", Version: "v0.13.0"},
+		{Path: "github.com/acme/platform/lib/ocrypto", Version: "v0.7.0"},
+		{Path: "github.com/acme/platform/lib/identifier", Version: "v0.2.0"},
+		{Path: "github.com/acme/platform/lib/fixtures", Version: "v0.3.0"},
+		{Path: "github.com/acme/platform/lib/flattening", Version: "v0.1.3", Indirect: true},
+		{Path: "github.com/acme/cli-tool", Version: "v0.26.2"},
 		// Pinned at a pseudo-version but replaced with a directory inside the
 		// primary's own tree, so it must not get a checkout of its own.
 		{
-			Path:    "github.com/virtru-corp/data-security-platform/sdk/v2",
+			Path:    "github.com/beta-corp/app-server/sdk/v2",
 			Version: "v2.7.1-0.20260801120000-abcdefabcdef",
 			Replace: &gomod.Module{Path: "./sdk"},
 		},
@@ -91,12 +91,12 @@ func dspRequest() (Request, *Planner) {
 	}
 
 	req := Request{
-		Name:        "dsp-2.7.1",
-		Source:      Source{Kind: "repo", Ref: "virtru-corp/data-security-platform@v2.7.1"},
-		OrgPrefixes: []string{"github.com/opentdf", "github.com/virtru-corp"},
+		Name:        "app-2.7.1",
+		Source:      Source{Kind: "repo", Ref: "beta-corp/app-server@v2.7.1"},
+		OrgPrefixes: []string{"github.com/acme", "github.com/beta-corp"},
 		Sparse:      true,
 		Primary:     primary,
-		// data-security-platform ships `use (. ./sdk)` at v2.7.1.
+		// app-server ships `use (. ./sdk)` at v2.7.1.
 		PrimaryUse: []string{".", "./sdk"},
 		BuildList:  buildList,
 		GoVersion:  "1.24.5",
@@ -106,9 +106,9 @@ func dspRequest() (Request, *Planner) {
 
 	p := &Planner{
 		Locator: &fakeLocator{clones: map[string]string{
-			"virtru-corp/data-security-platform": dspClone,
-			"opentdf/platform":                   platformClone,
-			"opentdf/otdfctl":                    otdfctlClone,
+			"beta-corp/app-server": dspClone,
+			"acme/platform":        platformClone,
+			"acme/cli-tool":        cliToolClone,
 		}},
 		Resolver: &fakeResolver{commits: map[string]string{
 			`present(tags(exact:"v2.7.1"))`:                "dsp0000000000000000000000000000000000000",
@@ -131,7 +131,7 @@ func TestPlanDSP(t *testing.T) {
 	require.NoError(t, err)
 
 	// One dsp checkout, seven platform checkouts at seven distinct commits, one
-	// otdfctl checkout. The locally replaced sdk/v2 adds none.
+	// cli-tool checkout. The locally replaced sdk/v2 adds none.
 	require.Len(t, m.Checkouts, 9)
 
 	var dirs []string
@@ -140,12 +140,12 @@ func TestPlanDSP(t *testing.T) {
 		dirs = append(dirs, c.Dir)
 		byRepo[c.Repo]++
 	}
-	assert.Equal(t, 7, byRepo["opentdf/platform"])
-	assert.Equal(t, 1, byRepo["opentdf/otdfctl"])
-	assert.Equal(t, 1, byRepo["virtru-corp/data-security-platform"])
+	assert.Equal(t, 7, byRepo["acme/platform"])
+	assert.Equal(t, 1, byRepo["acme/cli-tool"])
+	assert.Equal(t, 1, byRepo["beta-corp/app-server"])
 
 	assert.ElementsMatch(t, []string{
-		"data-security-platform-v2.7.1",
+		"app-server-v2.7.1",
 		"platform-service-v0.11.6",
 		"platform-sdk-v0.10.1",
 		"platform-protocol-go-v0.13.0",
@@ -153,7 +153,7 @@ func TestPlanDSP(t *testing.T) {
 		"platform-lib-identifier-v0.2.0",
 		"platform-lib-fixtures-v0.3.0",
 		"platform-lib-flattening-v0.1.3",
-		"otdfctl-v0.26.2",
+		"cli-tool-v0.26.2",
 	}, dirs)
 
 	// go.work `use` entries. Order is asserted separately by
@@ -163,9 +163,9 @@ func TestPlanDSP(t *testing.T) {
 		uses = append(uses, mem.UseDir())
 	}
 	assert.ElementsMatch(t, []string{
-		"./src/data-security-platform-v2.7.1",
-		"./src/data-security-platform-v2.7.1/sdk",
-		"./src/otdfctl-v0.26.2",
+		"./src/app-server-v2.7.1",
+		"./src/app-server-v2.7.1/sdk",
+		"./src/cli-tool-v0.26.2",
 		"./src/platform-lib-fixtures-v0.3.0/lib/fixtures",
 		"./src/platform-lib-flattening-v0.1.3/lib/flattening",
 		"./src/platform-lib-identifier-v0.2.0/lib/identifier",
@@ -197,7 +197,7 @@ func TestPlanGoVersion(t *testing.T) {
 
 	for i := range req.BuildList {
 		switch req.BuildList[i].Path {
-		case "github.com/opentdf/platform/service":
+		case "github.com/acme/platform/service":
 			req.BuildList[i].GoVersion = "1.25rc1" // a member: must win
 		case "google.golang.org/grpc":
 			req.BuildList[i].GoVersion = "1.26" // out of org: must not count
@@ -223,9 +223,9 @@ func TestPlanOrdersCheckoutsForReading(t *testing.T) {
 		dirs = append(dirs, c.Dir)
 	}
 	assert.Equal(t, []string{
-		"data-security-platform-v2.7.1", // the primary leads
-		"otdfctl-v0.26.2",
-		"platform-lib-fixtures-v0.3.0", // then opentdf/platform, by tag
+		"app-server-v2.7.1", // the primary leads
+		"cli-tool-v0.26.2",
+		"platform-lib-fixtures-v0.3.0", // then acme/platform, by tag
 		"platform-lib-flattening-v0.1.3",
 		"platform-lib-identifier-v0.2.0",
 		"platform-lib-ocrypto-v0.7.0",
@@ -240,9 +240,9 @@ func TestPlanOrdersCheckoutsForReading(t *testing.T) {
 		members = append(members, mem.Checkout)
 	}
 	assert.Equal(t, []string{
-		"data-security-platform-v2.7.1",
-		"data-security-platform-v2.7.1",
-		"otdfctl-v0.26.2",
+		"app-server-v2.7.1",
+		"app-server-v2.7.1",
+		"cli-tool-v0.26.2",
 		"platform-lib-fixtures-v0.3.0",
 		"platform-lib-flattening-v0.1.3",
 		"platform-lib-identifier-v0.2.0",
@@ -276,7 +276,7 @@ func TestPlanSparseSets(t *testing.T) {
 
 	for _, c := range m.Checkouts {
 		switch c.Dir {
-		case "data-security-platform-v2.7.1", "otdfctl-v0.26.2":
+		case "app-server-v2.7.1", "cli-tool-v0.26.2":
 			assert.True(t, c.Full, "%s is a repo-root module", c.Dir)
 			assert.Empty(t, c.Sparse)
 		case "platform-service-v0.11.6":
@@ -317,7 +317,7 @@ func TestPlanWorkspaceNames(t *testing.T) {
 	// The name is rig + commit, not rig + checkout dir: the commit is short and
 	// fixed-width, so it cannot be pushed out by a long directory name.
 	c := mustCheckout(t, m, "platform-service-v0.11.6")
-	assert.Equal(t, "rig-dsp-2.7.1-"+c.Commit[:8], c.Workspace)
+	assert.Equal(t, "rig-app-2.7.1-"+c.Commit[:8], c.Workspace)
 }
 
 // Building the workspace name by sanitising rig+dir as one string let
@@ -368,7 +368,7 @@ func TestPlanSkips(t *testing.T) {
 		[]string{"google.golang.org/grpc", "github.com/stretchr/testify"},
 		kinds[SkipOutOfOrg])
 	assert.Equal(t,
-		[]string{"github.com/virtru-corp/data-security-platform/sdk/v2"},
+		[]string{"github.com/beta-corp/app-server/sdk/v2"},
 		kinds[SkipLocalReplace])
 	assert.Empty(t, kinds[SkipUnreachable])
 }
@@ -377,7 +377,7 @@ func TestPlanSkips(t *testing.T) {
 func TestPlanUnreachableRepoIsSkipped(t *testing.T) {
 	req, p := dspRequest()
 	p.Locator.(*fakeLocator).err = map[string]error{
-		"opentdf/otdfctl": errors.New("repository not found"),
+		"acme/cli-tool": errors.New("repository not found"),
 	}
 
 	m, err := p.Plan(context.Background(), req)
@@ -391,7 +391,7 @@ func TestPlanUnreachableRepoIsSkipped(t *testing.T) {
 			assert.Contains(t, s.Detail, "repository not found")
 		}
 	}
-	assert.Equal(t, []string{"github.com/opentdf/otdfctl"}, unreachable)
+	assert.Equal(t, []string{"github.com/acme/cli-tool"}, unreachable)
 }
 
 // The primary is the one module the rig exists to provide. Skipping it left
@@ -399,23 +399,23 @@ func TestPlanUnreachableRepoIsSkipped(t *testing.T) {
 // under debug — Validate passed, because a manifest missing an *expected*
 // member is structurally indistinguishable from one that never wanted it.
 //
-// opentdf/platform rather than the primary's own repo is deliberate: it is the
+// acme/platform rather than the primary's own repo is deliberate: it is the
 // repo whose Locate result is memoised across seven modules, so this also
 // covers the cached-failure path where the primary is not the first module to
 // hit it.
 func TestPlanUnreachablePrimaryIsFatal(t *testing.T) {
 	req, p := dspRequest()
 	req.Primary = gomod.Module{
-		Path: "github.com/opentdf/platform/service", Version: "v0.11.6", Main: true,
+		Path: "github.com/acme/platform/service", Version: "v0.11.6", Main: true,
 	}
 	p.Locator.(*fakeLocator).err = map[string]error{
-		"opentdf/platform": errors.New("repository not found"),
+		"acme/platform": errors.New("repository not found"),
 	}
 
 	_, err := p.Plan(context.Background(), req)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "primary module")
-	assert.Contains(t, err.Error(), "github.com/opentdf/platform/service")
+	assert.Contains(t, err.Error(), "github.com/acme/platform/service")
 	assert.Contains(t, err.Error(), "repository not found")
 }
 
@@ -430,9 +430,9 @@ func TestPlanLocatesEachRepoOnce(t *testing.T) {
 	for _, slug := range p.Locator.(*fakeLocator).calls {
 		counts[slug]++
 	}
-	assert.Equal(t, 1, counts["opentdf/platform"])
-	assert.Equal(t, 1, counts["virtru-corp/data-security-platform"])
-	assert.Equal(t, 1, counts["opentdf/otdfctl"])
+	assert.Equal(t, 1, counts["acme/platform"])
+	assert.Equal(t, 1, counts["beta-corp/app-server"])
+	assert.Equal(t, 1, counts["acme/cli-tool"])
 }
 
 // A repo we can reach but a tag we cannot resolve means the pin is wrong, not
@@ -444,7 +444,7 @@ func TestPlanUnresolvableTagIsFatal(t *testing.T) {
 
 	_, err := p.Plan(context.Background(), req)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "github.com/opentdf/platform/service@v0.11.6")
+	assert.Contains(t, err.Error(), "github.com/acme/platform/service@v0.11.6")
 	assert.Contains(t, err.Error(), "jj git fetch", "the error names the fix")
 }
 
@@ -597,7 +597,7 @@ func TestPlanRequiresNameAndPrimary(t *testing.T) {
 }
 
 // The primary repo's own go.work `use` list has to be mirrored: at v2.7.1
-// data-security-platform's sdk submodule pins platform/service v0.7.2 against
+// app-server's sdk submodule pins platform/service v0.7.2 against
 // the root's v0.11.6, so a rig that used only the root module would compute a
 // different build list than the artifact.
 func TestPlanMirrorsPrimaryGoWork(t *testing.T) {
@@ -607,7 +607,7 @@ func TestPlanMirrorsPrimaryGoWork(t *testing.T) {
 
 	assert.Equal(t, []string{"", "sdk"}, m.PrimaryUse)
 
-	primaryDir := "data-security-platform-v2.7.1"
+	primaryDir := "app-server-v2.7.1"
 	var subdirs []string
 	for _, mem := range m.Members {
 		if mem.Checkout == primaryDir {
@@ -620,8 +620,8 @@ func TestPlanMirrorsPrimaryGoWork(t *testing.T) {
 // A use dir is a directory in the primary's repo, so its module path is built
 // from the repo root — not by joining the dir onto the primary's module path,
 // which carries a /vN suffix that is part of the path and not a directory.
-// Joining produced ".../data-security-platform/v2/sdk"; the source is at
-// ".../data-security-platform/sdk", published as ".../sdk/v2".
+// Joining produced ".../app-server/v2/sdk"; the source is at
+// ".../app-server/sdk", published as ".../sdk/v2".
 //
 // Nor does it carry a version: nothing in the build list pinned it, and copying
 // the primary's version asserts a pin that does not exist.
@@ -630,11 +630,11 @@ func TestPlanPrimaryUseMemberIdentity(t *testing.T) {
 	m, err := p.Plan(context.Background(), req)
 	require.NoError(t, err)
 
-	// Scoped to the primary's own checkout: opentdf/platform/sdk also sits at
+	// Scoped to the primary's own checkout: acme/platform/sdk also sits at
 	// subdir "sdk", in a different one.
 	var sdk *Member
 	for i := range m.Members {
-		if m.Members[i].Subdir == "sdk" && m.Members[i].Checkout == "data-security-platform-v2.7.1" {
+		if m.Members[i].Subdir == "sdk" && m.Members[i].Checkout == "app-server-v2.7.1" {
 			sdk = &m.Members[i]
 		}
 	}
@@ -644,7 +644,7 @@ func TestPlanPrimaryUseMemberIdentity(t *testing.T) {
 	// and that entry is the only thing that knows the submodule's own major
 	// suffix: it is not "/v2/" spliced in from the primary, and it is not
 	// absent either.
-	assert.Equal(t, "github.com/virtru-corp/data-security-platform/sdk/v2", sdk.Path)
+	assert.Equal(t, "github.com/beta-corp/app-server/sdk/v2", sdk.Path)
 	assert.NotContains(t, sdk.Path, "/v2/", "the primary's major suffix is not a directory")
 	assert.Empty(t, sdk.Version, "a use dir is not a pinned module")
 }
@@ -665,7 +665,7 @@ func TestPlanPrimaryUseMemberFallsBackToTheGuessedPath(t *testing.T) {
 		}
 	}
 	require.NotNil(t, tools)
-	assert.Equal(t, "github.com/virtru-corp/data-security-platform/tools", tools.Path)
+	assert.Equal(t, "github.com/beta-corp/app-server/tools", tools.Path)
 }
 
 // The regression this guards: members are looked up in the build list by path,
@@ -676,7 +676,7 @@ func TestPlanGoVersionCountsLocallyReplacedMembers(t *testing.T) {
 	req.GoVersion = ""
 	req.Primary.GoVersion = "1.24.5"
 	for i := range req.BuildList {
-		if req.BuildList[i].Path == "github.com/virtru-corp/data-security-platform/sdk/v2" {
+		if req.BuildList[i].Path == "github.com/beta-corp/app-server/sdk/v2" {
 			req.BuildList[i].GoVersion = "1.25.0"
 		}
 	}
@@ -694,7 +694,7 @@ func TestPlanGoVersionCountsLocallyReplacedMembers(t *testing.T) {
 // go.work will not accept — "module ... appears multiple times in workspace" —
 // and it takes the whole rig down, not just that module.
 func TestPlanPrimaryUseDoesNotDuplicateABuildListModule(t *testing.T) {
-	const tools = "github.com/virtru-corp/data-security-platform/tools"
+	const tools = "github.com/beta-corp/app-server/tools"
 
 	req, p := dspRequest()
 	// The primary's go.work uses ./tools from its own tree, and the build list
@@ -737,7 +737,7 @@ func TestPlanWithoutPrimaryGoWork(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, mem := range m.Members {
-		assert.NotEqual(t, "./src/data-security-platform-v2.7.1/sdk", mem.UseDir())
+		assert.NotEqual(t, "./src/app-server-v2.7.1/sdk", mem.UseDir())
 	}
 }
 
@@ -760,7 +760,7 @@ func TestPlanUnresolvableRevisionHint(t *testing.T) {
 		req, p := dspRequest()
 		// Same module, now pinned at a pseudo-version nothing resolves.
 		for i := range req.BuildList {
-			if req.BuildList[i].Path == "github.com/opentdf/platform/service" {
+			if req.BuildList[i].Path == "github.com/acme/platform/service" {
 				req.BuildList[i].Version = "v0.11.7-0.20260101000000-badc0ffee000"
 			}
 		}
@@ -775,20 +775,20 @@ func TestPlanUnresolvableRevisionHint(t *testing.T) {
 func TestWidenSparse(t *testing.T) {
 	// platform/test/integration replaces ../../lib/fixtures and ../ocrypto.
 	f, err := modfile.Parse("go.mod", []byte(`
-module github.com/opentdf/platform/test/integration
+module github.com/acme/platform/test/integration
 
 go 1.23
 
-require github.com/opentdf/platform/lib/fixtures v0.3.0
+require github.com/acme/platform/lib/fixtures v0.3.0
 
-replace github.com/opentdf/platform/lib/fixtures => ../../lib/fixtures
+replace github.com/acme/platform/lib/fixtures => ../../lib/fixtures
 
-replace github.com/opentdf/platform/lib/ocrypto => ../../lib/ocrypto
+replace github.com/acme/platform/lib/ocrypto => ../../lib/ocrypto
 `), nil)
 	require.NoError(t, err)
 
-	c := Checkout{Dir: "platform-x", Repo: "opentdf/platform", Sparse: []string{"test/integration"}}
-	members := []Member{{Path: "github.com/opentdf/platform/test/integration", Checkout: "platform-x", Subdir: "test/integration"}}
+	c := Checkout{Dir: "platform-x", Repo: "acme/platform", Sparse: []string{"test/integration"}}
+	members := []Member{{Path: "github.com/acme/platform/test/integration", Checkout: "platform-x", Subdir: "test/integration"}}
 
 	skips := WidenSparse(&c, members, map[string]*modfile.File{"test/integration": f})
 	assert.Empty(t, skips)
@@ -956,7 +956,7 @@ func TestResolvePrimaryAgreesWithThePlanner(t *testing.T) {
 	require.NotEmpty(t, m.Checkouts)
 	planned := m.Checkouts[0]
 
-	assert.Equal(t, "data-security-platform-v2.7.1", pc.Dir)
+	assert.Equal(t, "app-server-v2.7.1", pc.Dir)
 	assert.Equal(t, planned.Dir, pc.Dir)
 	assert.Equal(t, planned.Workspace, pc.Workspace)
 	assert.Equal(t, planned.Repo, pc.Repo)
@@ -1001,7 +1001,7 @@ func TestResolvePrimaryFailsLoudly(t *testing.T) {
 
 	// A dependency we cannot reach is a skip; the primary is the rig.
 	p.Locator = &fakeLocator{err: map[string]error{
-		"virtru-corp/data-security-platform": errors.New("no such repository"),
+		"beta-corp/app-server": errors.New("no such repository"),
 	}}
 	_, err := p.ResolvePrimary(req.Name, req.Primary)
 	require.Error(t, err)
@@ -1032,7 +1032,7 @@ func TestPlanSkipsUnpinnedModules(t *testing.T) {
 	// What a go.work `use` sibling looks like in a build list: real module
 	// path, no release behind it.
 	req.BuildList = append(req.BuildList, gomod.Module{
-		Path: "github.com/opentdf/platform/lib/scratch", Version: gomod.DevelVersion,
+		Path: "github.com/acme/platform/lib/scratch", Version: gomod.DevelVersion,
 	})
 
 	m, err := p.Plan(context.Background(), req)
@@ -1042,7 +1042,7 @@ func TestPlanSkipsUnpinnedModules(t *testing.T) {
 	// down with it.
 	require.NoError(t, err)
 
-	skip := findSkip(m.Skipped, "github.com/opentdf/platform/lib/scratch")
+	skip := findSkip(m.Skipped, "github.com/acme/platform/lib/scratch")
 	require.NotNil(t, skip)
 	assert.Equal(t, SkipUnpinned, skip.Kind)
 	assert.Contains(t, skip.Detail, "names no release")
@@ -1069,18 +1069,18 @@ func TestResolvePrimaryCommit(t *testing.T) {
 		"deadbeefdeadbeefdeadbeefdeadbeefdeadbeef": "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
 	}}
 
-	c, err := p.ResolvePrimaryCommit("dsp-devel", "virtru-corp", "data-security-platform",
+	c, err := p.ResolvePrimaryCommit("dsp-devel", "beta-corp", "app-server",
 		"deadbeefdeadbeefdeadbeefdeadbeefdeadbeef")
 	require.NoError(t, err)
 
-	assert.Equal(t, "virtru-corp/data-security-platform", c.Repo)
+	assert.Equal(t, "beta-corp/app-server", c.Repo)
 	assert.Equal(t, dspClone, c.MainClone)
 	// The commit is used as the revset directly: there is no tag to go through.
 	assert.Equal(t, "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef", c.Revset)
 	assert.Empty(t, c.Tag, "an untagged commit must not be given a tag")
 	assert.True(t, c.Full)
 	// With no tag the directory falls back to the short commit.
-	assert.Equal(t, "data-security-platform-deadbeef", c.Dir)
+	assert.Equal(t, "app-server-deadbeef", c.Dir)
 	assert.Equal(t, "rig-dsp-devel-deadbeef", c.Workspace)
 }
 
@@ -1110,7 +1110,7 @@ func TestResolvePrimaryCommitFetchesBranchesBeforeGivingUp(t *testing.T) {
 	loc := &fetchLocator{fakeLocator: p.Locator.(*fakeLocator), resolver: resolver, rev: rev}
 	p.Locator, p.Resolver = loc, resolver
 
-	c, err := p.ResolvePrimaryCommit("dsp-devel", "virtru-corp", "data-security-platform", rev)
+	c, err := p.ResolvePrimaryCommit("dsp-devel", "beta-corp", "app-server", rev)
 	require.NoError(t, err)
 	assert.Equal(t, rev, c.Commit)
 	assert.Equal(t, []string{dspClone}, loc.fetches)
@@ -1125,14 +1125,14 @@ func TestResolvePrimaryCommitDoesNotFetchWhenTheCommitIsPresent(t *testing.T) {
 	loc := &fetchLocator{fakeLocator: p.Locator.(*fakeLocator), resolver: resolver, rev: rev}
 	p.Locator, p.Resolver = loc, resolver
 
-	_, err := p.ResolvePrimaryCommit("dsp-devel", "virtru-corp", "data-security-platform", rev)
+	_, err := p.ResolvePrimaryCommit("dsp-devel", "beta-corp", "app-server", rev)
 	require.NoError(t, err)
 	assert.Empty(t, loc.fetches)
 }
 
 func TestResolvePrimaryCommitReportsAnUnknownCommit(t *testing.T) {
 	_, p := dspRequest()
-	_, err := p.ResolvePrimaryCommit("dsp-devel", "virtru-corp", "data-security-platform", "cafebabe")
+	_, err := p.ResolvePrimaryCommit("dsp-devel", "beta-corp", "app-server", "cafebabe")
 	require.Error(t, err)
 	// Fetching tags cannot conjure a commit, so the hint must not suggest it.
 	assert.Contains(t, err.Error(), "never seen")
@@ -1147,9 +1147,9 @@ func TestPlanAdoptsAnUnpinnedPrimaryCheckout(t *testing.T) {
 	req.Primary.Version = gomod.DevelVersion
 	req.BuildList[0] = req.Primary
 	req.PrimaryCheckout = &Checkout{
-		Dir:       "data-security-platform-deadbeef",
+		Dir:       "app-server-deadbeef",
 		Workspace: "rig-dsp-devel-deadbeef",
-		Repo:      "virtru-corp/data-security-platform",
+		Repo:      "beta-corp/app-server",
 		MainClone: dspClone,
 		Revset:    "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
 		Commit:    "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
@@ -1181,7 +1181,7 @@ func TestPlanDoesNotReResolveAnAdoptedPrimary(t *testing.T) {
 	loc := p.Locator.(*fakeLocator)
 	req.PrimaryCheckout = &Checkout{
 		Dir: "dsp-adopted", Workspace: "rig-dsp-2-7-1-dsp00000",
-		Repo: "virtru-corp/data-security-platform", MainClone: dspClone,
+		Repo: "beta-corp/app-server", MainClone: dspClone,
 		Revset: "x", Commit: "dsp0000000000000000000000000000000000000", Full: true,
 	}
 
@@ -1190,7 +1190,7 @@ func TestPlanDoesNotReResolveAnAdoptedPrimary(t *testing.T) {
 
 	require.NotEmpty(t, loc.calls, "the dependencies still have to be located")
 	for _, slug := range loc.calls {
-		assert.NotEqual(t, "virtru-corp/data-security-platform", slug,
+		assert.NotEqual(t, "beta-corp/app-server", slug,
 			"the primary's repo was already located by the caller")
 	}
 }
