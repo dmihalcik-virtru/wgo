@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
 )
 
 // DAGRevset selects the changes sync builds its graph from: every bookmarked

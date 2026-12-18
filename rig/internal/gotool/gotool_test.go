@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/virtru/wgo/rig/internal/gomod"
-	"github.com/virtru/wgo/rig/internal/gotool/gotooltest"
+	"github.com/dmihalcik-virtru/wgo/rig/internal/gomod"
+	"github.com/dmihalcik-virtru/wgo/rig/internal/gotool/gotooltest"
 )
 
 func TestParsePackageModules(t *testing.T) {

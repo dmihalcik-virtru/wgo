@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmihalcik-virtru/wgo/internal/proc"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/internal/proc"
 )
 
 // fakeProcs is a static process table for liveness tests.

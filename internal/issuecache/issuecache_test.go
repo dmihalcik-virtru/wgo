@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmihalcik-virtru/wgo/internal/github"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/internal/github"
 )
 
 var key = Key{Owner: "acme", Repo: "widgets", Number: 70}

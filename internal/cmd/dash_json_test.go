@@ -12,10 +12,10 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/virtru/wgo/internal/dash"
-	"github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/inventory"
-	"github.com/virtru/wgo/internal/jjtest"
+	"github.com/dmihalcik-virtru/wgo/internal/dash"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/inventory"
+	"github.com/dmihalcik-virtru/wgo/internal/jjtest"
 )
 
 // dashJSONOut is the part of `wgo dash --json` the test checks.

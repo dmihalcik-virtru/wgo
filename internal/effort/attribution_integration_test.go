@@ -3,8 +3,8 @@ package effort
 import (
 	"testing"
 
-	"github.com/virtru/wgo/internal/jjtest"
-	"github.com/virtru/wgo/internal/store"
+	"github.com/dmihalcik-virtru/wgo/internal/jjtest"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 )
 
 // TestCrossRepoNoMatch_JJ uses jjtest to create two real repos with the same

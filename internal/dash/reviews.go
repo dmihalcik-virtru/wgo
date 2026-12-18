@@ -15,8 +15,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/review"
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/review"
 )
 
 // maxRunLabel bounds a review run label.

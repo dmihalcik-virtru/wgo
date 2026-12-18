@@ -26,9 +26,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
 
-	"github.com/virtru/wgo/models"
+	"github.com/dmihalcik-virtru/wgo/models"
 )
 
 // URLType represents the type of GitHub URL.

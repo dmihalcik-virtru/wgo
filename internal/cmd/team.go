@@ -8,13 +8,13 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dmihalcik-virtru/wgo/internal/cache"
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/discovery"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
+	specpkg "github.com/dmihalcik-virtru/wgo/internal/spec"
 	"github.com/spf13/cobra"
-	"github.com/virtru/wgo/internal/cache"
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/discovery"
-	"github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/jj"
-	specpkg "github.com/virtru/wgo/internal/spec"
 )
 
 var teamRefresh bool

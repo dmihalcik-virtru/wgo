@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/virtru/wgo/internal/jiracache"
+	"github.com/dmihalcik-virtru/wgo/internal/jiracache"
 )
 
 // addPlanning reads the one board-wide search cache and queues a refresh when

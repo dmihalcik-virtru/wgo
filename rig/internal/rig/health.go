@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
 )
 
 // minAbbrev is the shortest commit-id prefix treated as identifying a commit.

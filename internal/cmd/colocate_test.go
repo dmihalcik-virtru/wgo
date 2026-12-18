@@ -4,9 +4,9 @@ import (
 	"os/exec"
 	"testing"
 
-	"github.com/virtru/wgo/internal/config"
-	gh "github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/jjtest"
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	gh "github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/jjtest"
 )
 
 // TestCreateWorktreeColocatesLegacyRepo verifies that createWorktree brings a

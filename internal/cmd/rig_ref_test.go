@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/rigref"
+	"github.com/dmihalcik-virtru/wgo/models"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/rigref"
-	"github.com/virtru/wgo/models"
 )
 
 func writeSampleRigManifest(t *testing.T, root string) {

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/internal/jjtest"
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/jjtest"
 )
 
 func TestParkSlug(t *testing.T) {

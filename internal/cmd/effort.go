@@ -10,13 +10,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/discovery"
+	"github.com/dmihalcik-virtru/wgo/internal/effort"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/plan"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 	"github.com/spf13/cobra"
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/discovery"
-	"github.com/virtru/wgo/internal/effort"
-	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/internal/plan"
-	"github.com/virtru/wgo/internal/store"
 )
 
 var (

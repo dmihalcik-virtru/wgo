@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
 )
 
 // Workspace classification answers, for each non-default jj workspace, the

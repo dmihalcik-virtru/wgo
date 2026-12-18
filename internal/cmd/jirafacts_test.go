@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/jira"
+	"github.com/dmihalcik-virtru/wgo/internal/jiracache"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/jira"
-	"github.com/virtru/wgo/internal/jiracache"
 )
 
 // viewAll is a flattened twg work item for an invented

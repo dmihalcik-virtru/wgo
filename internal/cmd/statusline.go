@@ -6,9 +6,9 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/models"
 	"github.com/spf13/cobra"
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/models"
 )
 
 var (

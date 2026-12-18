@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/virtru/wgo/internal/proc"
+	"github.com/dmihalcik-virtru/wgo/internal/proc"
 )
 
 // AgentStatus is what an agent session is doing, as last reported.

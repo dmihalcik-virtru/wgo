@@ -7,16 +7,16 @@ import (
 	"os/signal"
 	"time"
 
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/discovery"
+	gh "github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/links"
+	"github.com/dmihalcik-virtru/wgo/internal/plan"
+	"github.com/dmihalcik-virtru/wgo/internal/status"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
+	"github.com/dmihalcik-virtru/wgo/models"
 	"github.com/spf13/cobra"
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/discovery"
-	gh "github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/internal/links"
-	"github.com/virtru/wgo/internal/plan"
-	"github.com/virtru/wgo/internal/status"
-	"github.com/virtru/wgo/internal/store"
-	"github.com/virtru/wgo/models"
 )
 
 var (

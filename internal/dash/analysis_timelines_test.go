@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
 )
 
 // analysisTimelinesPath holds the review histories of the analysis fixture's

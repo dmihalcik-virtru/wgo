@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/internal/store"
 )
 
 // realLookupWorkspace is lookupWorkspace before any test stubs it.

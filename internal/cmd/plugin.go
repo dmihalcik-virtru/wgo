@@ -34,7 +34,7 @@ func tryPluginDispatch(root *cobra.Command, args []string) (int, bool) {
 		if req.name == "rig" && !req.completion {
 			fmt.Fprintln(os.Stderr, "wgo rig is provided by the wgo-rig plugin, which was not found on PATH.")
 			fmt.Fprintln(os.Stderr, "Install it with:")
-			fmt.Fprintln(os.Stderr, "  go install github.com/virtru/wgo/rig/cmd/wgo-rig@latest")
+			fmt.Fprintln(os.Stderr, "  go install github.com/dmihalcik-virtru/wgo/rig/cmd/wgo-rig@latest")
 			fmt.Fprintln(os.Stderr, "Or from a local checkout of wgo:")
 			fmt.Fprintln(os.Stderr, "  cd rig && go install ./cmd/wgo-rig")
 			return 1, true

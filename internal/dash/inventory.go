@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/inventory"
-	"github.com/virtru/wgo/internal/issuecache"
-	"github.com/virtru/wgo/internal/spec"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/inventory"
+	"github.com/dmihalcik-virtru/wgo/internal/issuecache"
+	"github.com/dmihalcik-virtru/wgo/internal/spec"
 )
 
 // This file joins the PR inventory (gh-97) into a snapshot: every PR the

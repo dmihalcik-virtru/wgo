@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/discovery"
-	"github.com/virtru/wgo/internal/effort"
-	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/internal/store"
+	"github.com/dmihalcik-virtru/wgo/internal/discovery"
+	"github.com/dmihalcik-virtru/wgo/internal/effort"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 )
 
 // fakeReader is a wsReader that needs no jj. Each call sleeps for delay while

@@ -6,11 +6,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/discovery"
-	gh "github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/rig/internal/rig"
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/discovery"
+	gh "github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/rig/internal/rig"
 )
 
 // findOrCloneRepoNoInit locates an existing main clone for owner/repo or clones

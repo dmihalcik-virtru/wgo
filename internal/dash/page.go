@@ -10,7 +10,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/virtru/wgo/internal/review"
+	"github.com/dmihalcik-virtru/wgo/internal/review"
 )
 
 // liveBoot is the bootstrap the live page reads from its

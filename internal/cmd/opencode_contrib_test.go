@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmihalcik-virtru/wgo/internal/proc"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/internal/proc"
-	"github.com/virtru/wgo/internal/store"
 )
 
 // TestAgentHookOpenCodeLifecycle verifies the exact JSON payload contract sent

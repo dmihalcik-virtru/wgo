@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/virtru/wgo/internal/config"
-	gh "github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	gh "github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
 )
 
 type githubIssueRef struct {

@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/virtru/wgo/internal/atomicfile"
-	"github.com/virtru/wgo/internal/store"
+	"github.com/dmihalcik-virtru/wgo/internal/atomicfile"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 )
 
 // PlanningTTL is the freshness window for a board-wide planning search.

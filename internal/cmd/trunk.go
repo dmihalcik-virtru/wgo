@@ -3,7 +3,7 @@ package cmd
 import (
 	"strings"
 
-	"github.com/virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
 )
 
 // rootCommitID is the all-zeros commit jj uses as the DAG root. A clone of a

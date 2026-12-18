@@ -6,7 +6,7 @@ import (
 	"os"
 	"runtime/debug"
 
-	"github.com/virtru/wgo/internal/interrupt"
+	"github.com/dmihalcik-virtru/wgo/internal/interrupt"
 )
 
 var (

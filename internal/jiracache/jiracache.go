@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/store"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 )
 
 // Logf, when non-nil, receives diagnostic messages for otherwise-swallowed

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/jiracache"
+	"github.com/dmihalcik-virtru/wgo/internal/jiracache"
 )
 
 // TestJiraTicketFacts maps every cached fact onto a ticket a bookmark leads

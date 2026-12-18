@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/review"
+	"github.com/dmihalcik-virtru/wgo/internal/review"
 )
 
 func get(t *testing.T, url string) (*http.Response, string) {

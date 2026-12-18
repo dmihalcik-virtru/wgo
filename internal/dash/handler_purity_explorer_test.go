@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/discovery"
+	"github.com/dmihalcik-virtru/wgo/internal/discovery"
 )
 
 // TestExplorerRoutesArePure: /lookup, /api/review-links and /review/ routes

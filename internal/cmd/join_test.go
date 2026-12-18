@@ -3,8 +3,8 @@ package cmd
 import (
 	"testing"
 
+	"github.com/dmihalcik-virtru/wgo/internal/plan"
 	"github.com/stretchr/testify/assert"
-	"github.com/virtru/wgo/internal/plan"
 )
 
 func TestPlanDescriptionForBranch(t *testing.T) {

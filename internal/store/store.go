@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/virtru/wgo/internal/bujo"
+	"github.com/dmihalcik-virtru/wgo/internal/bujo"
 )
 
 // Store is the interface for storing and loading wgo state.
@@ -136,7 +136,7 @@ type NewerStateError struct {
 func (e *NewerStateError) Error() string {
 	return fmt.Sprintf(
 		"state file %s is at schema version %d, newer than this wgo understands (version %d); "+
-			"refusing to write it. Upgrade wgo (go install github.com/virtru/wgo/cmd/wgo@latest), "+
+			"refusing to write it. Upgrade wgo (go install github.com/dmihalcik-virtru/wgo/cmd/wgo@latest), "+
 			"and check `which -a wgo` for an older binary earlier on PATH, such as one run by a hook",
 		e.Path, e.Version, StateVersion)
 }

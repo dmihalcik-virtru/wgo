@@ -4,9 +4,9 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/dmihalcik-virtru/wgo/rig/internal/gomod"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/rig/internal/gomod"
 )
 
 // verifyManifest is a rig with one member served from a checkout and a

@@ -13,14 +13,14 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/dmihalcik-virtru/wgo/internal/cleanup"
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/links"
+	"github.com/dmihalcik-virtru/wgo/internal/prcache"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 	"github.com/spf13/cobra"
-	"github.com/virtru/wgo/internal/cleanup"
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/internal/links"
-	"github.com/virtru/wgo/internal/prcache"
-	"github.com/virtru/wgo/internal/store"
 )
 
 var (

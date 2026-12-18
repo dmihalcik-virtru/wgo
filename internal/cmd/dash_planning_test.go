@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/virtru/wgo/internal/dash"
+	"github.com/dmihalcik-virtru/wgo/internal/dash"
 )
 
 func TestDashMDPlanningMatchesGoldenAndRoute(t *testing.T) {

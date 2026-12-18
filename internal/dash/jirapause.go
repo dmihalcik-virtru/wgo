@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/virtru/wgo/internal/jira"
+	"github.com/dmihalcik-virtru/wgo/internal/jira"
 )
 
 // This file is the Refresher's Jira circuit breaker. Once twg's login has

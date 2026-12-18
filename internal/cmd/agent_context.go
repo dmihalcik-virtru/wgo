@@ -10,13 +10,13 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/dmihalcik-virtru/wgo/internal/effort"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/plan"
+	"github.com/dmihalcik-virtru/wgo/internal/spec"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 	"github.com/spf13/cobra"
-	"github.com/virtru/wgo/internal/effort"
-	"github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/internal/plan"
-	"github.com/virtru/wgo/internal/spec"
-	"github.com/virtru/wgo/internal/store"
 )
 
 const agentContextMaxBytes = 4096

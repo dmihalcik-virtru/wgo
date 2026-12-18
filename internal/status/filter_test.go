@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmihalcik-virtru/wgo/models"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/models"
 )
 
 func TestFilterActivities(t *testing.T) {

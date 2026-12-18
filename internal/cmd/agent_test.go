@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmihalcik-virtru/wgo/internal/proc"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/internal/proc"
-	"github.com/virtru/wgo/internal/store"
 )
 
 // captureStdout runs fn with os.Stdout redirected to a pipe and returns what it

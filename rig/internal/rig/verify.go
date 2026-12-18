@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/virtru/wgo/rig/internal/gomod"
+	"github.com/dmihalcik-virtru/wgo/rig/internal/gomod"
 )
 
 // DriftKind classifies one difference between what the artifact shipped with

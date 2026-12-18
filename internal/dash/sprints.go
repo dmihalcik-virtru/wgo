@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/virtru/wgo/internal/jiracache"
+	"github.com/dmihalcik-virtru/wgo/internal/jiracache"
 )
 
 // This file adds the sprints of [jira] board, and their tickets, to the

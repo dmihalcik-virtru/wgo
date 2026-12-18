@@ -19,7 +19,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/virtru/wgo/internal/bujo"
+	"github.com/dmihalcik-virtru/wgo/internal/bujo"
 )
 
 // Section describes a "## " section the parser does not own. It is

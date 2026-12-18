@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/discovery"
-	"github.com/virtru/wgo/internal/jjtest"
-	"github.com/virtru/wgo/internal/store"
+	"github.com/dmihalcik-virtru/wgo/internal/discovery"
+	"github.com/dmihalcik-virtru/wgo/internal/jjtest"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 )
 
 // memSource is an in-memory effort.Source.

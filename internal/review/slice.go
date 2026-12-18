@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/virtru/wgo/internal/atomicfile"
+	"github.com/dmihalcik-virtru/wgo/internal/atomicfile"
 )
 
 const (

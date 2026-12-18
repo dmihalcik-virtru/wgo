@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/virtru/wgo/internal/discovery"
-	"github.com/virtru/wgo/internal/jjtest"
-	"github.com/virtru/wgo/internal/plan"
-	"github.com/virtru/wgo/internal/store"
+	"github.com/dmihalcik-virtru/wgo/internal/discovery"
+	"github.com/dmihalcik-virtru/wgo/internal/jjtest"
+	"github.com/dmihalcik-virtru/wgo/internal/plan"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 )
 
 // TestCollect_JJ runs Collect over real jj repos: two clones carrying the

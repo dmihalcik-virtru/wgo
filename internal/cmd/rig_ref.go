@@ -1,9 +1,9 @@
 package cmd
 
 import (
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/rigref"
-	"github.com/virtru/wgo/models"
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/rigref"
+	"github.com/dmihalcik-virtru/wgo/models"
 )
 
 // resolveRigRef identifies the rig a workspace belongs to, for `wgo .` and the

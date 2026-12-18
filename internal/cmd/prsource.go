@@ -4,10 +4,10 @@ import (
 	"context"
 	"time"
 
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/prcache"
-	"github.com/virtru/wgo/models"
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/prcache"
+	"github.com/dmihalcik-virtru/wgo/models"
 )
 
 // Route prcache's otherwise-swallowed cache write faults through the

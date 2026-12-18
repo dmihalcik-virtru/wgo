@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/virtru/wgo/internal/atomicfile"
-	"github.com/virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/atomicfile"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
 )
 
 // This file caches each followed PR's review history (gh-104): one entry per

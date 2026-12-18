@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dmihalcik-virtru/wgo/rig/internal/gotool/gotooltest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/rig/internal/gotool/gotooltest"
 )
 
 // update rewrites the golden files instead of comparing against them:

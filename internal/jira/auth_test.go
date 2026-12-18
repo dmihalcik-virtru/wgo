@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/config"
 )
 
 // withFakeTwg places a v2-speaking twg on PATH for subprocess tests.

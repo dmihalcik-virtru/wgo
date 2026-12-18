@@ -12,7 +12,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/virtru/wgo/internal/atomicfile"
+	"github.com/dmihalcik-virtru/wgo/internal/atomicfile"
 )
 
 // BaselineSchema is the last-seen.json layout version.

@@ -8,8 +8,8 @@ import (
 	"runtime/debug"
 	"strings"
 
+	"github.com/dmihalcik-virtru/wgo/internal/interrupt"
 	"github.com/spf13/cobra"
-	"github.com/virtru/wgo/internal/interrupt"
 )
 
 var (

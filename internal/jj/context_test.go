@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/internal/jjtest"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/jjtest"
 )
 
 // A client with no context behaves exactly as before: every read-only caller

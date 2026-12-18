@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/inventory"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/inventory"
 )
 
 // This file turns each followed PR's cached review history (gh-104) into

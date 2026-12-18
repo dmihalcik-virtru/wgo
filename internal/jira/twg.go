@@ -13,7 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/config"
 )
 
 // ErrMissingTWG means the optional Jira integration is unavailable.

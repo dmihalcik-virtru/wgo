@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/review"
+	"github.com/dmihalcik-virtru/wgo/internal/review"
 )
 
 // writeReviewRun writes a minimal year-in-review run under runsDir. Its PR

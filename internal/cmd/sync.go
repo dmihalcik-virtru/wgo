@@ -5,12 +5,12 @@ import (
 	"os"
 	"strings"
 
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/prcache"
+	wgosync "github.com/dmihalcik-virtru/wgo/internal/sync"
 	"github.com/spf13/cobra"
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/internal/prcache"
-	wgosync "github.com/virtru/wgo/internal/sync"
 )
 
 var (

@@ -3,7 +3,7 @@ package dash
 import (
 	"testing"
 
-	"github.com/virtru/wgo/internal/effort"
+	"github.com/dmihalcik-virtru/wgo/internal/effort"
 )
 
 func TestResolveTheme(t *testing.T) {

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/dash"
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/dash"
 )
 
 func TestTriageRulesFromConfig(t *testing.T) {

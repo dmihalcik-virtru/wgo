@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
 )
 
 // minGHStackVersion is the minimum gh CLI version that ships the native Stack

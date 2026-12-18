@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/virtru/wgo/internal/bujo"
+	"github.com/dmihalcik-virtru/wgo/internal/bujo"
 )
 
 // Owned section names. Only the first occurrence of each is managed; a

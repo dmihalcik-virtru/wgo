@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	gh "github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/rig/internal/gomod"
+	gh "github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/rig/internal/gomod"
 	"golang.org/x/mod/modfile"
 )
 

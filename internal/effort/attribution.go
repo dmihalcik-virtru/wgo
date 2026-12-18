@@ -6,9 +6,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/virtru/wgo/internal/plan"
-	"github.com/virtru/wgo/internal/spec"
-	"github.com/virtru/wgo/internal/store"
+	"github.com/dmihalcik-virtru/wgo/internal/plan"
+	"github.com/dmihalcik-virtru/wgo/internal/spec"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 )
 
 // WorkspaceInfo represents a workspace for attribution.

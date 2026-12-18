@@ -1,4 +1,4 @@
-module github.com/virtru/wgo
+module github.com/dmihalcik-virtru/wgo
 
 go 1.26.0
 

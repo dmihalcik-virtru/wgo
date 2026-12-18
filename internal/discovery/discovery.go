@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/config"
 )
 
 // DiscoveredRepo represents a discovered jj repository or workspace.

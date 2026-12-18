@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/jira"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/jira"
 )
 
 type fakeGitHubAPI struct {

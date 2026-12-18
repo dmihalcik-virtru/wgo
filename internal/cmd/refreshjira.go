@@ -1,9 +1,9 @@
 package cmd
 
 import (
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/jiracache"
 	"github.com/spf13/cobra"
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/jiracache"
 )
 
 // refreshJiraCmd is the hidden background warmer for the on-disk Jira cache. It

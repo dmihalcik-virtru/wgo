@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmihalcik-virtru/wgo/internal/discovery"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/models"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/internal/discovery"
-	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/models"
 )
 
 // mockJJClient implements jj.Client for collector tests. Each field

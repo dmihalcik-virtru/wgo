@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/virtru/wgo/models"
+	"github.com/dmihalcik-virtru/wgo/models"
 )
 
 // ExtendedPRInfo contains pull request summary fields returned by GitHub search.

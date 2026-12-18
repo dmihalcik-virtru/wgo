@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
 )
 
 // GitHubAPI is the minimal read-only GitHub interface needed by Collector.

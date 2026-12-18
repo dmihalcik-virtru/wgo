@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/virtru/wgo/internal/jiracache"
+	"github.com/dmihalcik-virtru/wgo/internal/jiracache"
 )
 
 func TestFetchPlanningOneBoardWideSearch(t *testing.T) {

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dmihalcik-virtru/wgo/rig/internal/gomod"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/rig/internal/gomod"
 	"golang.org/x/mod/modfile"
 )
 

@@ -4,10 +4,10 @@ import (
 	"errors"
 	"testing"
 
+	gh "github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	gh "github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/jj"
 )
 
 // A PR workspace can be sitting on either bookmark, and the re-entry paths

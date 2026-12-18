@@ -6,12 +6,12 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/dmihalcik-virtru/wgo/internal/cleanup"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/jjtest"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/internal/cleanup"
-	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/internal/jjtest"
-	"github.com/virtru/wgo/internal/store"
 )
 
 func workspaceNames(t *testing.T, c *jj.CLIClient, repo string) []string {

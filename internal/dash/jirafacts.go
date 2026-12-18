@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/virtru/wgo/internal/jiracache"
+	"github.com/dmihalcik-virtru/wgo/internal/jiracache"
 )
 
 // This file maps cached Jira ticket facts onto ticket nodes (gh-98).

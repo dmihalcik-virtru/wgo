@@ -5,11 +5,11 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	gh "github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/jjtest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/internal/config"
-	gh "github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/jjtest"
 )
 
 // The re-entry block in createWorktree decides whether an existing directory

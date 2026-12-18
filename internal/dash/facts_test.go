@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
 )
 
 // factsNow is generated_at in the facts tests.

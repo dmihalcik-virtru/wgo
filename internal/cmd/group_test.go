@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmihalcik-virtru/wgo/internal/jjtest"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
+	"github.com/dmihalcik-virtru/wgo/models"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/internal/jjtest"
-	"github.com/virtru/wgo/internal/store"
-	"github.com/virtru/wgo/models"
 )
 
 // mkdirs creates each path (and its parents) under root.

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/virtru/wgo/internal/review"
+	"github.com/dmihalcik-virtru/wgo/internal/review"
 )
 
 // ViewSource supplies the published view. Dash implements it.

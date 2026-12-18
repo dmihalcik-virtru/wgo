@@ -11,12 +11,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/virtru/wgo/internal/issuecache"
-	"github.com/virtru/wgo/internal/jiracache"
-	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/internal/prcache"
-	"github.com/virtru/wgo/internal/spec"
-	"github.com/virtru/wgo/internal/store"
+	"github.com/dmihalcik-virtru/wgo/internal/issuecache"
+	"github.com/dmihalcik-virtru/wgo/internal/jiracache"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/prcache"
+	"github.com/dmihalcik-virtru/wgo/internal/spec"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 )
 
 // builder accumulates nodes and edges with dedupe.

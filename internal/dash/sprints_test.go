@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/jiracache"
+	"github.com/dmihalcik-virtru/wgo/internal/jiracache"
 )
 
 // stubSprintFetcher serves canned board sprints and counts calls.

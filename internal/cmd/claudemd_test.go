@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dmihalcik-virtru/wgo/internal/claudemd"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/internal/claudemd"
 )
 
 func twoRepos() []claudemd.RepoEntry {

@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/virtru/wgo/internal/plan"
-	"github.com/virtru/wgo/internal/store"
+	"github.com/dmihalcik-virtru/wgo/internal/plan"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 )
 
 func TestAttributeWorkspaces_SimpleMatch(t *testing.T) {

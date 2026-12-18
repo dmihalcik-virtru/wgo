@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/issuecache"
-	"github.com/virtru/wgo/internal/jiracache"
-	"github.com/virtru/wgo/models"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/issuecache"
+	"github.com/dmihalcik-virtru/wgo/internal/jiracache"
+	"github.com/dmihalcik-virtru/wgo/models"
 )
 
 const (
