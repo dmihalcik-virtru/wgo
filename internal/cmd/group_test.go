@@ -36,9 +36,9 @@ func TestGroupWorkspaces(t *testing.T) {
 	})
 	t.Run("rig root", func(t *testing.T) {
 		root := t.TempDir()
-		mkdirs(t, root, "src/platform-v1/.jj", "src/otdfctl-v2/.jj")
+		mkdirs(t, root, "src/platform-v1/.jj", "src/cli-v2/.jj")
 		require.NoError(t, os.WriteFile(filepath.Join(root, "rig.toml"), nil, 0o644))
-		assert.Equal(t, []string{filepath.Join(root, "src", "otdfctl-v2"), filepath.Join(root, "src", "platform-v1")}, groupWorkspaces(root))
+		assert.Equal(t, []string{filepath.Join(root, "src", "cli-v2"), filepath.Join(root, "src", "platform-v1")}, groupWorkspaces(root))
 	})
 	t.Run("no workspaces", func(t *testing.T) {
 		root := t.TempDir()

@@ -47,7 +47,7 @@ func (f *fakeWSClient) BookmarkCreate(_, name, revset string) error {
 
 func TestEnsureWorkspaceAndBookmarkIdempotent(t *testing.T) {
 	f := &fakeWSClient{}
-	const branch = "DSPX-3636-audiotel"
+	const branch = "TEAM-3636-audiotel"
 
 	// First run: nothing exists yet, so both are created.
 	err := ensureWorkspaceAndBookmark(f, "/repo", branch, "/wt", "main@origin", "owner/repo")
@@ -66,7 +66,7 @@ func TestEnsureWorkspaceAndBookmarkIdempotent(t *testing.T) {
 // not deleted) must not cause a re-run to fail: the workspace is created, the
 // bookmark is skipped.
 func TestEnsureWorkspaceAndBookmarkOrphanBookmark(t *testing.T) {
-	const branch = "DSPX-3636-audiotel"
+	const branch = "TEAM-3636-audiotel"
 	f := &fakeWSClient{bookmarks: []jj.Bookmark{{Name: branch}}}
 
 	err := ensureWorkspaceAndBookmark(f, "/repo", branch, "/wt", "main@origin", "owner/repo")
@@ -100,16 +100,16 @@ func TestIsJiraTicket(t *testing.T) {
 		input string
 		want  bool
 	}{
-		{"DSPX-2674", true},
+		{"TEAM-2674", true},
 		{"A-1", true},
 		{"FOO-123", true},
-		{"dspx-2674", false},
-		{"DSPX-", false},
+		{"team-2674", false},
+		{"TEAM-", false},
 		{"2674", false},
-		{"DSPX2674", false},
+		{"TEAM2674", false},
 		{"", false},
-		{"DSPX-abc", false},
-		{"dspx-ABC", false},
+		{"TEAM-abc", false},
+		{"team-ABC", false},
 	}
 	for _, tt := range tests {
 		got := isJiraTicket(tt.input)
@@ -131,7 +131,7 @@ func TestParseGitHubIssueRef(t *testing.T) {
 		{"gh-42", "", "", 42, true, false},
 		{"owner/repo#42", "owner", "repo", 42, true, false},
 		{"https://github.com/owner/repo/issues/42", "owner", "repo", 42, true, false},
-		{"DSPX-42", "", "", 0, false, false},
+		{"TEAM-42", "", "", 0, false, false},
 		{"fix bug", "", "", 0, false, false},
 		{"#0", "", "", 0, false, true},
 		{"owner/repo#oops", "", "", 0, false, true},
@@ -158,23 +158,23 @@ func TestParseRepoSpecs(t *testing.T) {
 		want  string // "" means the value must be rejected
 	}{
 		// short form
-		{"virtru/platform", "virtru/platform"},
-		{"virtru-corp/.github", "virtru-corp/.github"},
+		{"acme/platform", "acme/platform"},
+		{"acme-corp/.github", "acme-corp/.github"},
 		{"owner/repo.with.dots", "owner/repo.with.dots"},
 		// URLs, as copied out of a browser or a clone dialog
-		{"https://github.com/virtru-corp/.github", "virtru-corp/.github"},
-		{"https://github.com/virtru/platform.git", "virtru/platform"},
-		{"https://github.com/virtru/platform/tree/main", "virtru/platform"},
-		{"https://github.com/virtru/platform/pull/42", "virtru/platform"},
-		{"git@github.com:virtru-corp/.github", "virtru-corp/.github"},
-		{"git@github.com:virtru/platform.git", "virtru/platform"},
+		{"https://github.com/acme-corp/.github", "acme-corp/.github"},
+		{"https://github.com/acme/platform.git", "acme/platform"},
+		{"https://github.com/acme/platform/tree/main", "acme/platform"},
+		{"https://github.com/acme/platform/pull/42", "acme/platform"},
+		{"git@github.com:acme-corp/.github", "acme-corp/.github"},
+		{"git@github.com:acme/platform.git", "acme/platform"},
 		// rejections: the old parser let the first of these through as
 		// owner="https:", which is what produced a bogus clone
-		{"https://gitlab.com/virtru/platform", ""},
-		{"virtru", ""},
-		{"virtru/platform/extra", ""},
+		{"https://gitlab.com/acme/platform", ""},
+		{"acme", ""},
+		{"acme/platform/extra", ""},
 		{"/platform", ""},
-		{"virtru/", ""},
+		{"acme/", ""},
 		{"", ""},
 		{"owner/..", ""},
 	}
@@ -194,9 +194,9 @@ func TestParseRepoSpecs(t *testing.T) {
 // A value that is only missing its scheme should say so by name, so the user
 // can copy the fix straight out of the error.
 func TestParseRepoSpecsSuggestsOwnerRepo(t *testing.T) {
-	_, err := parseRepoSpecs([]string{"github.com/virtru-corp/.github"})
+	_, err := parseRepoSpecs([]string{"github.com/acme-corp/.github"})
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "-r virtru-corp/.github")
+	assert.Contains(t, err.Error(), "-r acme-corp/.github")
 }
 
 func TestSlugTicketBranch(t *testing.T) {
@@ -205,13 +205,13 @@ func TestSlugTicketBranch(t *testing.T) {
 		desc   string
 		want   string
 	}{
-		{"DSPX-123", "", "DSPX-123"},
-		{"DSPX-123", "remove volume directive", "DSPX-123-remove-volume-directive"},
-		{"DSPX-123", "fix the login bug", "DSPX-123-fix-the-login-bug"},
+		{"TEAM-123", "", "TEAM-123"},
+		{"TEAM-123", "remove volume directive", "TEAM-123-remove-volume-directive"},
+		{"TEAM-123", "fix the login bug", "TEAM-123-fix-the-login-bug"},
 		// result must never end in a dash, capped at 60 chars
-		{"DSPX-123", "a very long description that will be truncated at the sixty character limit", "DSPX-123-a-very-long-description-that-will-be-truncated-at-t"},
+		{"TEAM-123", "a very long description that will be truncated at the sixty character limit", "TEAM-123-a-very-long-description-that-will-be-truncated-at-t"},
 		// special characters are sanitized
-		{"DSPX-1", "hello world!", "DSPX-1-hello-world"},
+		{"TEAM-1", "hello world!", "TEAM-1-hello-world"},
 		// scratch workspaces carry no ticket prefix
 		{"", "repro token refresh race", "repro-token-refresh-race"},
 		{"", "a very long description that will be truncated at the sixty character limit", "a-very-long-description-that-will-be-truncated-at-the-sixty"},
@@ -232,7 +232,7 @@ func TestAddScratchRejectsRequireJira(t *testing.T) {
 	addRequireJira = true
 	t.Cleanup(func() { addRequireJira = false })
 
-	err := addWithWorktree("", "repro race", []string{"virtru/wgo"}, false)
+	err := addWithWorktree("", "repro race", []string{"acme/wgo"}, false)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "--require-jira needs a ticket ID")
 }
@@ -245,7 +245,7 @@ func TestTruncateSlug(t *testing.T) {
 	}{
 		{"short", 30, "short"},
 		{"exactly-ten", 11, "exactly-ten"},
-		{"DSPX-123-remove-volume-directive", 20, "DSPX-123-remove"},
+		{"TEAM-123-remove-volume-directive", 20, "TEAM-123-remove"},
 		// truncates at last dash boundary
 		{"abc-def-ghi", 8, "abc-def"},
 		// no dash in range: raw truncation
@@ -419,7 +419,7 @@ func jiraIssue(summary, description, priority string) *jira.Issue {
 func TestFetchJiraEnrichmentUsesJiraFields(t *testing.T) {
 	withStubJiraGetIssue(t, jiraIssue("Streaming codec for NanoTDF", "Long ticket body.", "High"), nil)
 
-	title, desc, priority, enriched := fetchJiraEnrichment("DSPX-4499", "streaming codec", true)
+	title, desc, priority, enriched := fetchJiraEnrichment("TEAM-4499", "streaming codec", true)
 
 	assert.True(t, enriched)
 	assert.Equal(t, "Streaming codec for NanoTDF", title)
@@ -433,7 +433,7 @@ func TestFetchJiraEnrichmentUsesJiraFields(t *testing.T) {
 func TestFetchJiraEnrichmentSucceedsWhenJiraMatchesFallback(t *testing.T) {
 	withStubJiraGetIssue(t, jiraIssue("streaming codec", "streaming codec", ""), nil)
 
-	title, desc, _, enriched := fetchJiraEnrichment("DSPX-4499", "streaming codec", true)
+	title, desc, _, enriched := fetchJiraEnrichment("TEAM-4499", "streaming codec", true)
 
 	assert.True(t, enriched, "identical values are still a successful fetch")
 	assert.Equal(t, "streaming codec", title)
@@ -443,7 +443,7 @@ func TestFetchJiraEnrichmentSucceedsWhenJiraMatchesFallback(t *testing.T) {
 func TestFetchJiraEnrichmentFallsBackAndReportsFailure(t *testing.T) {
 	withStubJiraGetIssue(t, nil, errors.New("unauthorized"))
 
-	title, desc, priority, enriched := fetchJiraEnrichment("DSPX-4499", "streaming codec", true)
+	title, desc, priority, enriched := fetchJiraEnrichment("TEAM-4499", "streaming codec", true)
 
 	assert.False(t, enriched)
 	assert.Equal(t, "streaming codec", title)
@@ -455,7 +455,7 @@ func TestFetchJiraEnrichmentFallsBackAndReportsFailure(t *testing.T) {
 func TestFetchJiraEnrichmentFallsBackPerField(t *testing.T) {
 	withStubJiraGetIssue(t, jiraIssue("", "", "Low"), nil)
 
-	title, desc, priority, enriched := fetchJiraEnrichment("DSPX-4499", "streaming codec", true)
+	title, desc, priority, enriched := fetchJiraEnrichment("TEAM-4499", "streaming codec", true)
 
 	assert.True(t, enriched)
 	assert.Equal(t, "streaming codec", title)
@@ -467,7 +467,7 @@ func TestFetchJiraEnrichmentFallsBackPerField(t *testing.T) {
 
 func TestJiraPreflightReadyWhenAuthenticated(t *testing.T) {
 	called := false
-	ready, err := jiraPreflight("DSPX-4499", false, false, func() error { called = true; return nil })
+	ready, err := jiraPreflight("TEAM-4499", false, false, func() error { called = true; return nil })
 
 	assert.NoError(t, err)
 	assert.True(t, ready)
@@ -475,18 +475,18 @@ func TestJiraPreflightReadyWhenAuthenticated(t *testing.T) {
 }
 
 func TestJiraPreflightRequireJiraIsFatal(t *testing.T) {
-	ready, err := jiraPreflight("DSPX-4499", false, true, func() error {
+	ready, err := jiraPreflight("TEAM-4499", false, true, func() error {
 		return errors.New("twg jira not authenticated")
 	})
 
 	require.Error(t, err, "--require-jira must abort before any repo is touched")
 	assert.False(t, ready)
-	assert.Contains(t, err.Error(), "DSPX-4499")
+	assert.Contains(t, err.Error(), "TEAM-4499")
 	assert.Contains(t, err.Error(), "not authenticated")
 }
 
 func TestJiraPreflightDegradesWithoutRequireJira(t *testing.T) {
-	ready, err := jiraPreflight("DSPX-4499", false, false, func() error {
+	ready, err := jiraPreflight("TEAM-4499", false, false, func() error {
 		return errors.New("twg jira not authenticated")
 	})
 
@@ -496,7 +496,7 @@ func TestJiraPreflightDegradesWithoutRequireJira(t *testing.T) {
 
 // --no-spec has nothing to enrich, so the probe should not spend an twg call.
 func TestJiraPreflightSkippedWithNoSpec(t *testing.T) {
-	ready, err := jiraPreflight("DSPX-4499", true, true, func() error {
+	ready, err := jiraPreflight("TEAM-4499", true, true, func() error {
 		t.Fatal("auth check must not run when --no-spec is set")
 		return nil
 	})

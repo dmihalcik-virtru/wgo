@@ -9,14 +9,14 @@ import (
 
 func TestParseSprintsSingleDocument(t *testing.T) {
 	raw := `{"sprints":[
-		{"id":7677,"name":"PQ 🗝️ 26s6","goal":"ML-KEM","state":"closed",
+		{"id":1042,"name":"Platform Sprint 6","goal":"Release prep","state":"closed",
 		 "startDate":"2026-06-05T14:49:34.525Z","endDate":"2026-06-24T16:00:00.000Z"}
 	]}`
 	sprints, err := parseSprints([]byte(raw))
 	require.NoError(t, err)
 	require.Len(t, sprints, 1)
-	assert.Equal(t, 7677, sprints[0].ID)
-	assert.Equal(t, "PQ 🗝️ 26s6", sprints[0].Name)
+	assert.Equal(t, 1042, sprints[0].ID)
+	assert.Equal(t, "Platform Sprint 6", sprints[0].Name)
 	assert.Equal(t, "closed", sprints[0].State)
 	assert.False(t, sprints[0].EndDate.IsZero(), "end date should parse")
 	assert.Equal(t, 2026, sprints[0].EndDate.Year())

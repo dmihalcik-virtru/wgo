@@ -52,7 +52,7 @@ func liveWorkspace(t *testing.T, root, rel string) string {
 // abandoned, fully-merged worktree, which is what `wgo clean` offers to delete.
 func TestFindRepoCandidateSkipsRigWorkspaces(t *testing.T) {
 	home := t.TempDir()
-	repoPath := liveWorkspace(t, home, "mains/opentdf/platform")
+	repoPath := liveWorkspace(t, home, "mains/acme/platform")
 	rigDir := filepath.Join(home, "rigs")
 
 	rigWS := liveWorkspace(t, rigDir, "dsp-2.7.1/src/platform-service-v0.11.6")
@@ -80,7 +80,7 @@ func TestFindRepoCandidateSkipsRigWorkspaces(t *testing.T) {
 // asserts the guard is what is doing the work, not some unrelated filter.
 func TestFindRepoCandidateWithoutRigExclusion(t *testing.T) {
 	home := t.TempDir()
-	repoPath := liveWorkspace(t, home, "mains/opentdf/platform")
+	repoPath := liveWorkspace(t, home, "mains/acme/platform")
 	rigWS := liveWorkspace(t, home, "rigs/dsp-2.7.1/src/platform-service-v0.11.6")
 
 	jjc := &stubJJ{

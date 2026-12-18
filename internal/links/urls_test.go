@@ -11,9 +11,9 @@ func TestRepoURL(t *testing.T) {
 		remote string
 		want   string
 	}{
-		{"git@github.com:virtru/wgo.git", "https://github.com/virtru/wgo"},
-		{"https://github.com/virtru/wgo.git", "https://github.com/virtru/wgo"},
-		{"https://github.com/virtru/wgo", "https://github.com/virtru/wgo"},
+		{"git@github.com:acme/wgo.git", "https://github.com/acme/wgo"},
+		{"https://github.com/acme/wgo.git", "https://github.com/acme/wgo"},
+		{"https://github.com/acme/wgo", "https://github.com/acme/wgo"},
 		{"git@github.com:owner/repo.git", "https://github.com/owner/repo"},
 		{"https://gitlab.com/owner/repo.git", ""},
 		{"not-a-url", ""},
@@ -26,30 +26,30 @@ func TestRepoURL(t *testing.T) {
 }
 
 func TestBranchURL(t *testing.T) {
-	got := BranchURL("git@github.com:virtru/wgo.git", "main")
-	assert.Equal(t, "https://github.com/virtru/wgo/tree/main", got)
+	got := BranchURL("git@github.com:acme/wgo.git", "main")
+	assert.Equal(t, "https://github.com/acme/wgo/tree/main", got)
 }
 
 func TestCommitURL(t *testing.T) {
-	got := CommitURL("git@github.com:virtru/wgo.git", "abc1234")
-	assert.Equal(t, "https://github.com/virtru/wgo/commit/abc1234", got)
+	got := CommitURL("git@github.com:acme/wgo.git", "abc1234")
+	assert.Equal(t, "https://github.com/acme/wgo/commit/abc1234", got)
 }
 
 func TestPRURL(t *testing.T) {
-	got := PRURL("https://github.com/virtru/wgo.git", 42)
-	assert.Equal(t, "https://github.com/virtru/wgo/pull/42", got)
+	got := PRURL("https://github.com/acme/wgo.git", 42)
+	assert.Equal(t, "https://github.com/acme/wgo/pull/42", got)
 }
 
 func TestIssueURL(t *testing.T) {
-	got := IssueURL("https://github.com/virtru/wgo.git", 7)
-	assert.Equal(t, "https://github.com/virtru/wgo/issues/7", got)
+	got := IssueURL("https://github.com/acme/wgo.git", 7)
+	assert.Equal(t, "https://github.com/acme/wgo/issues/7", got)
 }
 
 func TestJiraIssueURL(t *testing.T) {
-	assert.Equal(t, "https://virtru.atlassian.net/browse/DSPX-3397",
-		JiraIssueURL("virtru.atlassian.net", "DSPX-3397"))
-	assert.Empty(t, JiraIssueURL("", "DSPX-1"))
-	assert.Empty(t, JiraIssueURL("virtru.atlassian.net", ""))
+	assert.Equal(t, "https://acme.atlassian.net/browse/TEAM-3397",
+		JiraIssueURL("acme.atlassian.net", "TEAM-3397"))
+	assert.Empty(t, JiraIssueURL("", "TEAM-1"))
+	assert.Empty(t, JiraIssueURL("acme.atlassian.net", ""))
 }
 
 func TestNonGitHub(t *testing.T) {
