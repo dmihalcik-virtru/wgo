@@ -26,9 +26,9 @@ If the spec file exists, treat its Acceptance Criteria as the definition of done
 
 ##  Design Constraints
 
-- **Read-heavy, write-light** — most operations query state; `go-git` is sufficient (no merge support needed)
-- **Fast** — queries under 100ms; cache `gh` API calls with TTL
-- **Non-destructive** — never modify user's repos; only read git state and maintain separate `~/.wgo` storage
+- **Read-heavy, write-light** — most operations query state; `jj --ignore-working-copy` keeps read paths non-mutating
+- **Fast** — queries under 100ms; cache GitHub/Jira API calls with TTL
+- **Non-destructive** — never modify user's repos; only read VCS state and maintain separate `~/.wgo` storage
   - `wgo park` is the one deliberate exception: it rewrites the jj DAG of a main
     clone to relocate stranded work. It is opt-in (never triggered by a lookup),
     preflight-gated (every check is read-only and runs before the first
@@ -56,7 +56,7 @@ If the spec file exists, treat its Acceptance Criteria as the definition of done
    - **Claude Code First-Class Support:** Designed for workflows where Claude Code (or other AI agents) create branches, worktrees, and PRs
    - **Agent Session Tracking:** Record which AI tool is working on which worktree/branch via `wgo agent status`
    - **Markdown-Native:** The `.plan` file and spec files are markdown so agents can read/write them naturally
-   - **Command Consistency:** Simple, composable commands that agents can chain together (e.g., `wgo to --on parent-branch && wgo stack push child-branch --draft`)
+   - **Command Consistency:** Simple, composable commands that agents can chain together (e.g., `wgo to <url> --on parent-branch && wgo sync --create-prs --bookmark child-branch`)
 
 4. **Developer Productivity Over Purity**
    - **Fast Over Perfect:** Better to show cached PR data in 50ms than wait 2s for fresh data
@@ -68,7 +68,7 @@ If the spec file exists, treat its Acceptance Criteria as the definition of done
 `wgo` is **designed for AI-augmented development** where tools like Claude Code are first-class participants:
 
 - **Readable State:** All persistent state is human-readable (markdown plans, JSON state files, TOML config)
-- **Command Discoverability:** Commands are verb-noun (`wgo stack push`, `wgo plan add`) with consistent flags
+- **Command Discoverability:** Commands are verb-noun (`wgo plan add`, `wgo plan effort add`) with consistent flags
 - **Error Messages:** Errors explain what went wrong AND suggest the command to fix it
 - **Spec-Driven:** Specs in `spec/*.md` provide structured context for agents to understand requirements before coding
 - **Observable Actions:** `wgo .` always shows what changed (new commits, updated PRs, stack reordering)

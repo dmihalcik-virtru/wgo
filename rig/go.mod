@@ -3,7 +3,7 @@ module github.com/dmihalcik-virtru/wgo/rig
 go 1.26.0
 
 require (
-	github.com/dmihalcik-virtru/wgo v0.0.0
+	github.com/dmihalcik-virtru/wgo v0.0.0-20261218171101-7f111e373ef2
 	github.com/pelletier/go-toml/v2 v2.4.3
 	github.com/spf13/cobra v1.10.2
 	github.com/stretchr/testify v1.12.1
@@ -25,5 +25,3 @@ require (
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.28.0 // indirect
 )
-
-replace github.com/dmihalcik-virtru/wgo => ..

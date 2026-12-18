@@ -57,7 +57,6 @@ Developers with many branches, worktrees, and repos across multiple checkouts lo
 
 ### Coming Soon
 
-- GitHub PR integration with cached status
 - Fuzzy finder for quick worktree/branch selection
 - Effort grouping in `wgo status` and `wgo .` (efforts and workspace attribution exist; `wgo dash --json` uses them, `wgo status` and `wgo .` do not yet)
 
@@ -741,73 +740,45 @@ wgo status --sort activity    # active repos should now be at the top
 
 ## Stacked Pull Requests
 
-When a change is too big for one PR, split it into a *stack* of small, dependent PRs and let `wgo` keep them in sync. Each PR in the stack targets the previous one as its base (instead of `main`), so reviewers can read one focused change at a time and you can land the bottom of the stack while the top is still in review.
+When a change is too big for one PR, split it into a *stack* of small, dependent PRs and let `jj` and `wgo sync` keep them aligned. Each PR in the stack targets the nearest ancestor bookmark with an open PR as its base (instead of `main`), so reviewers can read one focused change at a time and you can land the bottom of the stack while the top is still in review.
 
-`wgo` tracks the stack as a DAG in `~/.wgo/state.json`, keyed by the repo's canonical main checkout path rather than the current worktree path. That keeps stack membership stable even if a branch is opened from different worktrees or a worktree is later moved/recreated. The topology is also mirrored into each PR body as a fenced `<!-- wgo-stack -->` block so reviewers can see it and another machine can rebuild local state from GitHub.
+`jj`'s commit DAG is the single source of truth for stack topology — there is no separate stack state file to drift out of sync. When you edit a lower commit in `jj`, `jj` automatically rebases every descendant commit. `wgo sync` then walks each repo's `jj` DAG, aligns GitHub PR bases, updates a fenced `<!-- wgo-stack -->` summary block in each PR body, and optionally links native GitHub Stacks via `gh stack link` (controlled by `[sync] gh_stack`).
 
-### Quick start (new stack)
-
-```bash
-# 1. Start a stack from the current branch (becomes the root)
-wgo stack new big-feature
-
-# 2. Layer the next change on top — creates a worktree on the parent's tip,
-#    pushes, and opens a draft PR with the correct --base
-wgo stack push feat/02-plumbing --on big-feature --draft
-
-# 3. After editing the bottom layer, rebase everything downstream
-wgo stack restack big-feature
-# - rebases each child in its own worktree (topological order)
-# - one atomic `git push --atomic --force-with-lease=...` per repo
-# - refreshes the marker block in every affected PR body
-```
-
-### Adopting an existing chain
-
-If you already built a stack with plain `git` + `gh`, hand it over to `wgo`:
+### Quick start (jj stack + `wgo sync`)
 
 ```bash
-wgo stack adopt big-feature \
-  feat/01-refactor \
-  feat/02-plumbing \
-  feat/03-ui
-# adopted 3 branch(es) into stack "big-feature"
-#   feat/01-refactor ← root
-#   feat/02-plumbing ↳ on feat/01-refactor
-#   feat/03-ui       ↳ on feat/02-plumbing
+# 1. Build a chain of bookmarked commits in jj (or start atop an existing branch)
+wgo to https://github.com/acme/api/pull/42 --on feat/01-refactor
+jj new feat/01-refactor -m "feat: add plumbing"
+jj bookmark create feat/02-plumbing -r @
+jj git push --bookmark feat/01-refactor --bookmark feat/02-plumbing
+
+# 2. Preview PR creation, base retargeting, and stack marker updates
+wgo sync --create-prs --bookmark feat/01-refactor --bookmark feat/02-plumbing --dry-run
+
+# 3. Open draft PRs with the right bases and write <!-- wgo-stack --> marker blocks
+wgo sync --create-prs --bookmark feat/01-refactor --bookmark feat/02-plumbing
 ```
 
-Branches are linked in the order given (linear adoption only — DAG with merge nodes is supported by `restack` but adoption from PR-graph heuristics is future work).
+> **Tip:** `--create-prs` considers every bookmark in the repo's DAG (except `wgo`'s own `pr-<N>-` pins). In a repo with bookmarks for multiple efforts, scope it with `--bookmark` and preview with `--dry-run` first.
 
 ### Keeping the stack in sync
 
-Once a parent PR merges, run `wgo stack sync` (no rebasing — just GitHub housekeeping):
+After a parent PR merges or you rearrange commits in `jj` and push, run `wgo sync`:
 
 ```bash
-wgo stack sync
-# - retargets each child whose parent has merged: `gh pr edit --base <new-base>`
-# - removes the merged parent from the child's recorded Parents
-# - refreshes the marker block in every PR body so reviewers see the new topology
+wgo sync                  # sync all discovered jj repos
+wgo sync --repo .         # limit sync to one repository
+wgo sync --dry-run        # report changes without mutating GitHub
+wgo sync --no-fetch       # skip `jj git fetch` before reading the DAG
 ```
 
-After conflicts during `wgo stack restack`, the affected worktree is left in the rebase/merge state and a checkpoint is written to `~/.wgo/cache/restack-<id>.json`. If a downstream branch has no worktree checked out, `wgo` recreates it under `worktree.worktrees_dir` before rebasing. Resolve conflicts by hand, then:
+`wgo sync` only updates GitHub state (PR bases, `<!-- wgo-stack -->` marker blocks, and optional `gh stack link` publishing) — it never rewrites local commits.
+
+### Viewing the current stack
 
 ```bash
-wgo stack restack --continue
-```
-
-### Configuration
-
-Stack commands need nothing beyond what `wgo` already requires:
-- `worktree.worktrees_dir` in `~/.wgo/config.toml` — where new worktrees from `wgo stack push` land. See [Configuration](#configuration).
-- `gh` on `PATH` and authenticated, for `--draft` PR creation, `stack sync`, and marker-block updates. Without `gh`, the local rebase + force-with-lease path still works.
-
-### Current view
-
-```bash
-wgo stack status                    # the DAG for the current branch's stack
-wgo .                                # adds a "stack: a → **b** → c" line when applicable
-wgo stack rm <branch>                # refuses if it has unmerged children
+wgo .                     # shows stack position when the current bookmark is in a chain
 ```
 
 ---
@@ -956,7 +927,7 @@ repository checkout required.
 ```bash
 wgo review collect --period 2026-H1       # collect GitHub, Jira, teams, releases, local context
 wgo review slice                          # group into work items, slices, review digests, and stats
-wgo review slice --focus "zip64, tdf"     # build a deep-dive focus slice
+wgo review slice --focus "zip64, auth"    # build a deep-dive focus slice
 wgo review runs                           # list collected runs under ~/.wgo/cache/review/runs/
 wgo review prompt                         # print the harness-agnostic workflow guide
 wgo review prompt --list                  # list embedded rubric & analysis stage prompts
@@ -1714,16 +1685,13 @@ never shown as false or zero.
 | `wgo rig sync [name] [--prune]` | Re-resolve pins and bring checkouts back in line |
 | `wgo rig add [name] -m <path>@<version>` | Add a module to a rig by hand |
 | `wgo rig rm <name>` | Forget the rig's jj workspaces and delete its tree |
-| `wgo to <url> --on <branch>` | New worktree based on `<branch>` instead of `origin/<default>` (records stack parent) |
-| `wgo stack new <name>` | Register the current branch as a stack root |
-| `wgo stack push <branch> --on <parent>` | Create a worktree/branch on top of a parent and (with `--draft`) open the PR |
-| `wgo stack restack [<branch>]` | Rebase every descendant of `<branch>` across worktrees and push atomically |
-| `wgo stack restack --continue` | Resume after resolving a rebase/merge conflict |
-| `wgo stack sync` | Retarget child PR bases when parents merge and refresh marker blocks |
-| `wgo stack status [<id>]` | Print the stack DAG with PR numbers and parents |
-| `wgo stack adopt <name> <root> [<child>...]` | Register an existing chain of branches as a managed stack |
-| `wgo stack rm <branch>` | Remove a branch from its stack (refuses if it has unmerged children) |
-| `wgo hooks install` | Install global git hooks for passive monitoring |
+| `wgo to <url> --on <branch>` | New workspace based on `<branch>` instead of trunk |
+| `wgo join <repo>` | Add a repo to the current multi-repo workspace on the same branch |
+| `wgo sync [--dry-run] [--create-prs]` | Walk each repo's jj DAG and align GitHub PR bases and stack markers |
+| `wgo spec [new\|ls\|check]` | Create, list, or validate ticket spec files |
+| `wgo agent [status\|register\|clear]` | Track AI coding agent sessions across workspaces |
+| `wgo review [collect\|slice\|graph\|prompt\|runs]` | Collect, slice, explore, and prompt contribution reviews |
+| `wgo setup opencode` | Install optional OpenCode plugin and slash commands |
 | `wgo --version` | Show version information |
 | `wgo --help` | Show help |
 
@@ -1733,27 +1701,32 @@ never shown as false or zero.
 
 ### Architecture
 
-wgo is written in Go and follows a clean architecture pattern:
+wgo is written in Go with a root module (`github.com/dmihalcik-virtru/wgo`) and an optional `wgo-rig` plugin submodule (`github.com/dmihalcik-virtru/wgo/rig`), linked locally via `go.work`:
 
 ```
-cmd/wgo/              # CLI entry point
+cmd/wgo/              # CLI entry point (cobra)
+rig/                  # Standalone wgo-rig PATH plugin submodule
+models/               # Shared data models
 internal/
-  cmd/                # Command implementations (dot, plan, ls, status)
-  git/                # Git client interface and implementation
-  store/              # State and plan file persistence
-  plan/               # Plan file parsing and rendering
-  config/             # Configuration management
-  discovery/          # Filesystem repository discovery
-pkg/
-  models/             # Shared data models
+  cmd/                # Command implementations
+  jj/                 # Jujutsu (jj) CLI wrapper and DAG queries
+  github/             # Direct GitHub REST/GraphQL client with TTL cache
+  jira/               # Optional Jira integration via twg
+  dash/               # Live dashboard collector, query engine, and server
+  review/             # Contribution review collection, slicing, and graph UI
+  store/              # State and plan file persistence (~/.wgo)
+  plan/               # Plan file parsing and rendering (~/.plan)
+  config/             # Configuration management (~/.wgo/config.toml)
+  discovery/          # Filesystem repository and workspace discovery
+  sync/               # Stacked PR base alignment and marker blocks
 ```
 
 **Key Design Patterns:**
 
-- **Interface-based git client** (workset pattern) for testability
-- **CLI wrapper** (gwq pattern) for git operations
-- **Store abstraction** for persistence layer
-- **Tolerant parsing** for plan files (preserves manual edits)
+- **Interface-based `jj` client** for testability and `--ignore-working-copy` read-only queries
+- **Direct GitHub HTTP client** with TTL response caching (no `gh` shell-outs beyond token fallback)
+- **Store abstraction** for `~/.wgo` persistence
+- **Tolerant parsing** for `.plan` files (preserves manual edits)
 
 ### Building
 
@@ -1932,9 +1905,6 @@ Follow conventional commits:
 ### Debugging
 
 ```bash
-# Run with verbose logging
-go run ./cmd/wgo -v [command]
-
 # Build with debug symbols
 go build -gcflags="all=-N -l" -o wgo ./cmd/wgo
 
@@ -1964,4 +1934,4 @@ This project draws architectural patterns from:
 - **[gwq](https://github.com/d-kuro/gwq)** (d-kuro/gwq) — Clean worktree manager with status dashboard
 - **[workset](https://github.com/strantalis/workset)** (strantalis/workset) — Multi-repo workspace manager with PR integration
 
-See `CLAUDE.md` for architectural decisions and reference implementations.
+See [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) for architectural decisions and contributor guidelines.

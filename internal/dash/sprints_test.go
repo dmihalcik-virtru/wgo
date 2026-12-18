@@ -495,7 +495,7 @@ func TestAssembleSprintsShowsSearchNotes(t *testing.T) {
 	a := newAsm(t)
 	a.c.cfg.JiraBoard = 42
 	data := boardFixture()
-	data.Notes = []string{`Jira rejected the sprint search for "acct-old" ([pair] teammate_jira)`}
+	data.Notes = []string{`Jira rejected the sprint search for "acct-old" ([[dash.people]])`}
 	cacheBoard(t, data, JiraCurrentUser)
 	s, _ := a.build()
 	if !slices.Contains(s.Diagnostics, data.Notes[0]) {

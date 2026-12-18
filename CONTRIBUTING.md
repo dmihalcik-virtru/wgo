@@ -133,31 +133,32 @@ When implementing, prefer these patterns from the reference projects:
 - `workset/internal/workspace/` — state.json pattern for persisting runtime state (current branch, PRs, sessions)
 - `workset/internal/hooks/` — hook execution engine with event context variables
 
-## Project Structure (Target)
+## Project Structure
 
 ```
 cmd/wgo/              # CLI entry point (cobra)
+rig/                  # Standalone wgo-rig PATH plugin submodule
+models/               # Shared data models
 internal/
-  cmd/                # Command definitions (follow gwq's pattern)
+  cmd/                # Command definitions
+  jj/                 # Jujutsu (jj) CLI wrapper and DAG queries
+  github/             # Direct GitHub REST/GraphQL client with TTL cache
+  jira/               # Optional Jira integration via twg
+  dash/               # Live dashboard collector, query engine, and web server
+  review/             # Contribution review collection, slicing, and graph UI
   plan/               # Plan file parsing, rendering, and updates
-  git/                # Git client interface and CLI wrapper
-  github/             # GitHub CLI integration for PR status
-  discovery/          # Filesystem-based repo/worktree discovery
-  registry/           # Persistent tracking of repos, branches, annotations
-  finder/             # Fuzzy finder for interactive selection
+  discovery/          # Filesystem-based repo/workspace discovery
   status/             # Parallel status collection and dashboard
-  agent/              # AI agent session tracking
   config/             # Configuration management
-  store/              # Storage layer for ~/.wgo (git-versioned)
-pkg/
-  models/             # Shared data models
+  store/              # Storage layer for ~/.wgo
+  sync/               # Stacked PR base alignment and marker blocks
 ```
 
 ## Key Design Constraints
 
-- **Read-heavy, write-light** — most operations query state; `go-git` is sufficient (no merge support needed)
-- **Fast** — queries under 100ms; cache `gh` API calls with TTL
-- **Non-destructive** — never modify user's repos; only read git state and maintain separate `~/.wgo` storage
+- **Read-heavy, write-light** — most operations query state; `jj --ignore-working-copy` keeps read paths non-mutating
+- **Fast** — queries under 100ms; cache GitHub/Jira API calls with TTL
+- **Non-destructive** — never modify user's repos; only read VCS state and maintain separate `~/.wgo` storage
   - `wgo park` is the one deliberate exception: it rewrites the jj DAG of a main
     clone to relocate stranded work. It is opt-in (never triggered by a lookup),
     preflight-gated (every check is read-only and runs before the first
