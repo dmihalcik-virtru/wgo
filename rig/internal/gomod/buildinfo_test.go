@@ -12,10 +12,10 @@ import (
 // trailing tab after a "(devel)" main-module version, a pseudo-versioned dep,
 // a "=>" replacement record, and build settings whose values contain "=".
 const realBuildInfo = "/tmp/dsp-server: go1.24.5\n" +
-	"\tpath\tgithub.com/virtru-corp/data-security-platform/v2/cmd/server\n" +
-	"\tmod\tgithub.com/virtru-corp/data-security-platform/v2\t(devel)\t\n" +
-	"\tdep\tgithub.com/opentdf/platform/service\tv0.11.6\th1:abc=\n" +
-	"\tdep\tgithub.com/opentdf/platform/sdk\tv0.10.1\th1:def=\n" +
+	"\tpath\tgithub.com/beta-corp/app-server/v2/cmd/server\n" +
+	"\tmod\tgithub.com/beta-corp/app-server/v2\t(devel)\t\n" +
+	"\tdep\tgithub.com/acme/platform/service\tv0.11.6\th1:abc=\n" +
+	"\tdep\tgithub.com/acme/platform/sdk\tv0.10.1\th1:def=\n" +
 	"\tdep\tgithub.com/sourcegraph/conc\tv0.3.1-0.20240121214520-5f936abd7ae8\th1:ghi=\n" +
 	"\tdep\tgithub.com/docker/cli\tv28.0.0+incompatible\th1:jkl=\n" +
 	"\t=>\tgithub.com/docker/cli\tv28.5.2+incompatible\th1:mno=\n" +
@@ -30,13 +30,13 @@ func TestParseBuildInfo(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, "go1.24.5", bi.GoVersion)
-	assert.Equal(t, "github.com/virtru-corp/data-security-platform/v2/cmd/server", bi.Path)
-	assert.Equal(t, "github.com/virtru-corp/data-security-platform/v2", bi.Main.Path)
+	assert.Equal(t, "github.com/beta-corp/app-server/v2/cmd/server", bi.Path)
+	assert.Equal(t, "github.com/beta-corp/app-server/v2", bi.Main.Path)
 	assert.Equal(t, "(devel)", bi.Main.Version)
 	assert.True(t, bi.Main.Main)
 
 	require.Len(t, bi.Deps, 4)
-	assert.Equal(t, "github.com/opentdf/platform/service", bi.Deps[0].Path)
+	assert.Equal(t, "github.com/acme/platform/service", bi.Deps[0].Path)
 	assert.Equal(t, "v0.11.6", bi.Deps[0].Version)
 	assert.Nil(t, bi.Deps[0].Replace)
 
@@ -66,7 +66,7 @@ func TestParseBuildInfoFeedsOriginMapping(t *testing.T) {
 	svc := bi.Deps[0]
 	o, err := ParseOrigin(svc.Path)
 	require.NoError(t, err)
-	assert.Equal(t, "opentdf/platform", o.Slug())
+	assert.Equal(t, "acme/platform", o.Slug())
 	assert.Equal(t, "service/v0.11.6", o.TagFor(svc.Version))
 
 	// A pseudo-versioned dep resolves by commit rather than by tag.
@@ -103,23 +103,23 @@ func TestParseBuildInfoMainWithNoDeps(t *testing.T) {
 func TestParseModuleList(t *testing.T) {
 	// `go list -m -json all` emits concatenated objects, not a JSON array.
 	const stream = `{
-	"Path": "github.com/virtru-corp/data-security-platform/v2",
+	"Path": "github.com/beta-corp/app-server/v2",
 	"Main": true,
 	"Dir": "/src/dsp",
 	"GoVersion": "1.24.5"
 }
 {
-	"Path": "github.com/opentdf/platform/service",
+	"Path": "github.com/acme/platform/service",
 	"Version": "v0.11.6",
 	"Dir": "/cache/service@v0.11.6"
 }
 {
-	"Path": "github.com/opentdf/platform/lib/flattening",
+	"Path": "github.com/acme/platform/lib/flattening",
 	"Version": "v0.1.3",
 	"Indirect": true
 }
 {
-	"Path": "github.com/virtru-corp/data-security-platform/sdk/v2",
+	"Path": "github.com/beta-corp/app-server/sdk/v2",
 	"Version": "v2.7.1-0.20260108153148-87305bdcc192",
 	"Replace": {
 		"Path": "./sdk",

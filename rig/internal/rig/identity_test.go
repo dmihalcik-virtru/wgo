@@ -14,8 +14,8 @@ func TestUnderDir(t *testing.T) {
 		path   string
 		want   bool
 	}{
-		{"direct child", "/home/u/rigs", "/home/u/rigs/dsp-2.7.1", true},
-		{"deep child", "/home/u/rigs", "/home/u/rigs/dsp-2.7.1/src/platform-service-v0.11.6", true},
+		{"direct child", "/home/u/rigs", "/home/u/rigs/app-2.7.1", true},
+		{"deep child", "/home/u/rigs", "/home/u/rigs/app-2.7.1/src/platform-service-v0.11.6", true},
 		{"the dir itself", "/home/u/rigs", "/home/u/rigs", true},
 		{"trailing slash on root", "/home/u/rigs/", "/home/u/rigs/dsp", true},
 		{"uncleaned path", "/home/u/rigs", "/home/u/rigs/dsp/../dsp/src", true},
@@ -49,8 +49,8 @@ func TestIsWorkspace(t *testing.T) {
 		{
 			name:   "both signals",
 			rigDir: "/home/u/rigs",
-			path:   "/home/u/rigs/dsp-2.7.1/src/platform-service-v0.11.6",
-			wsName: "rig-dsp-2.7.1-service",
+			path:   "/home/u/rigs/app-2.7.1/src/platform-service-v0.11.6",
+			wsName: "rig-app-2.7.1-service",
 			want:   true,
 		},
 		{
@@ -58,15 +58,15 @@ func TestIsWorkspace(t *testing.T) {
 			name:   "name only",
 			rigDir: "/home/u/rigs",
 			path:   "/tmp/scratch/platform-service-v0.11.6",
-			wsName: "rig-dsp-2.7.1-service",
+			wsName: "rig-app-2.7.1-service",
 			want:   true,
 		},
 		{
 			// Callers enumerating from the repo side may have no rig.dir at all.
 			name:   "name only, rig dir unset",
 			rigDir: "",
-			path:   "/home/u/rigs/dsp-2.7.1/src/x",
-			wsName: "rig-dsp-2.7.1-service",
+			path:   "/home/u/rigs/app-2.7.1/src/x",
+			wsName: "rig-app-2.7.1-service",
 			want:   true,
 		},
 		{
@@ -74,7 +74,7 @@ func TestIsWorkspace(t *testing.T) {
 			// swept by wgo clean: the rig owns that directory.
 			name:   "path only",
 			rigDir: "/home/u/rigs",
-			path:   "/home/u/rigs/dsp-2.7.1/src/manual",
+			path:   "/home/u/rigs/app-2.7.1/src/manual",
 			wsName: "WGO-136-something",
 			want:   true,
 		},
@@ -95,7 +95,7 @@ func TestIsWorkspace(t *testing.T) {
 		{
 			name:   "default workspace of a main clone",
 			rigDir: "/home/u/rigs",
-			path:   "/home/u/mains/opentdf/platform",
+			path:   "/home/u/mains/acme/platform",
 			wsName: "default",
 			want:   false,
 		},

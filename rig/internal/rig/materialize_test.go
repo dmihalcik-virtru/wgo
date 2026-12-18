@@ -113,29 +113,29 @@ func twoCheckoutManifest() *Manifest {
 		Name:      "dsp",
 		GoVersion: "1.24.5",
 		Sparse:    true,
-		Source:    Source{Kind: "repo", Ref: "opentdf/platform@v0.9.0"},
-		Primary:   "github.com/opentdf/platform/service",
+		Source:    Source{Kind: "repo", Ref: "acme/platform@v0.9.0"},
+		Primary:   "github.com/acme/platform/service",
 		Checkouts: []Checkout{
 			{
 				Dir: "platform-v0.9.0", Workspace: "rig-dsp-aaaaaaaa",
-				Repo: "opentdf/platform", MainClone: "/mains/opentdf/platform",
+				Repo: "acme/platform", MainClone: "/mains/acme/platform",
 				Revset: "tags/service/v0.9.0", Commit: "aaaaaaaa1111", Tag: "service/v0.9.0",
 				Sparse: []string{"lib/fixtures", "service"},
 			},
 			{
-				Dir: "otdfctl-v0.3.0", Workspace: "rig-dsp-bbbbbbbb",
-				Repo: "opentdf/otdfctl", MainClone: "/mains/opentdf/otdfctl",
+				Dir: "cli-tool-v0.3.0", Workspace: "rig-dsp-bbbbbbbb",
+				Repo: "acme/cli-tool", MainClone: "/mains/acme/cli-tool",
 				Revset: "tags/v0.3.0", Commit: "bbbbbbbb2222", Tag: "v0.3.0",
 				Full: true,
 			},
 		},
 		Members: []Member{
-			{Path: "github.com/opentdf/platform/service", Version: "v0.9.0",
+			{Path: "github.com/acme/platform/service", Version: "v0.9.0",
 				Checkout: "platform-v0.9.0", Subdir: "service"},
-			{Path: "github.com/opentdf/platform/lib/fixtures", Version: "v0.1.0",
+			{Path: "github.com/acme/platform/lib/fixtures", Version: "v0.1.0",
 				Checkout: "platform-v0.9.0", Subdir: "lib/fixtures", Indirect: true},
-			{Path: "github.com/opentdf/otdfctl", Version: "v0.3.0",
-				Checkout: "otdfctl-v0.3.0"},
+			{Path: "github.com/acme/cli-tool", Version: "v0.3.0",
+				Checkout: "cli-tool-v0.3.0"},
 		},
 	}
 }
@@ -145,11 +145,11 @@ func twoCheckoutManifest() *Manifest {
 func twoCheckoutContent() map[string]map[string]string {
 	return map[string]map[string]string{
 		"rig-dsp-aaaaaaaa": {
-			"service/go.mod":      "module github.com/opentdf/platform/service\n\ngo 1.24.5\n",
-			"lib/fixtures/go.mod": "module github.com/opentdf/platform/lib/fixtures\n\ngo 1.24.5\n",
+			"service/go.mod":      "module github.com/acme/platform/service\n\ngo 1.24.5\n",
+			"lib/fixtures/go.mod": "module github.com/acme/platform/lib/fixtures\n\ngo 1.24.5\n",
 		},
 		"rig-dsp-bbbbbbbb": {
-			"go.mod": "module github.com/opentdf/otdfctl\n\ngo 1.24.5\n",
+			"go.mod": "module github.com/acme/cli-tool\n\ngo 1.24.5\n",
 		},
 	}
 }
@@ -167,17 +167,17 @@ func TestMaterializeCreatesCheckoutsAndFiles(t *testing.T) {
 	// The sparse checkout starts empty so jj never materialises the whole
 	// monorepo, and is pinned by commit rather than by tag.
 	platform := ws.adds[0]
-	assert.Equal(t, "/mains/opentdf/platform", platform.repo)
+	assert.Equal(t, "/mains/acme/platform", platform.repo)
 	assert.Equal(t, filepath.Join(root, SrcDir, "platform-v0.9.0"), platform.dest)
 	assert.Equal(t, "rig-dsp-aaaaaaaa", platform.opts.Name)
 	assert.Equal(t, "aaaaaaaa1111", platform.opts.Revset)
 	assert.Equal(t, jj.SparseEmpty, platform.opts.SparsePatterns)
-	assert.Equal(t, "rig checkout: opentdf/platform @ service/v0.9.0", platform.opts.Message)
+	assert.Equal(t, "rig checkout: acme/platform @ service/v0.9.0", platform.opts.Message)
 
 	// The full checkout skips the narrowing round trip entirely.
-	otdfctl := ws.adds[1]
-	assert.Equal(t, jj.SparseFull, otdfctl.opts.SparsePatterns)
-	assert.Empty(t, ws.sparseFor("otdfctl-v0.3.0"))
+	cliTool := ws.adds[1]
+	assert.Equal(t, jj.SparseFull, cliTool.opts.SparsePatterns)
+	assert.Empty(t, ws.sparseFor("cli-tool-v0.3.0"))
 
 	sparse := ws.sparseFor("platform-v0.9.0")
 	require.Len(t, sparse, 1, "no replaces to cover, so no widening pass")
@@ -201,7 +201,7 @@ func TestMaterializeCreatesCheckoutsAndFiles(t *testing.T) {
 	work, err := os.ReadFile(filepath.Join(root, GoWorkName))
 	require.NoError(t, err)
 	assert.Contains(t, string(work), "./src/platform-v0.9.0/service")
-	assert.Contains(t, string(work), "./src/otdfctl-v0.3.0")
+	assert.Contains(t, string(work), "./src/cli-tool-v0.3.0")
 }
 
 func TestMaterializeWidensSparseForLocalReplace(t *testing.T) {
@@ -209,11 +209,11 @@ func TestMaterializeWidensSparseForLocalReplace(t *testing.T) {
 	// service replaces a sibling that the planner had no way to know about: it
 	// only appears in the go.mod, which does not exist until the checkout does.
 	content["rig-dsp-aaaaaaaa"]["service/go.mod"] = strings.Join([]string{
-		"module github.com/opentdf/platform/service",
+		"module github.com/acme/platform/service",
 		"",
 		"go 1.24.5",
 		"",
-		"replace github.com/opentdf/platform/protocol/go => ../protocol/go",
+		"replace github.com/acme/platform/protocol/go => ../protocol/go",
 		"",
 	}, "\n")
 
@@ -239,7 +239,7 @@ func TestMaterializeWidensSparseForLocalReplace(t *testing.T) {
 
 func TestMaterializeWidensToFullForRootReplace(t *testing.T) {
 	content := twoCheckoutContent()
-	content["rig-dsp-aaaaaaaa"]["service/go.mod"] = "module github.com/opentdf/platform/service\n\ngo 1.24.5\n\nreplace github.com/opentdf/platform => ..\n"
+	content["rig-dsp-aaaaaaaa"]["service/go.mod"] = "module github.com/acme/platform/service\n\ngo 1.24.5\n\nreplace github.com/acme/platform => ..\n"
 
 	ws := &fakeWorkspaces{content: content}
 	mz := &Materializer{JJ: ws}
@@ -260,7 +260,7 @@ func TestMaterializeWidensToFullForRootReplace(t *testing.T) {
 
 func TestMaterializeRecordsEscapedReplaceAsSkip(t *testing.T) {
 	content := twoCheckoutContent()
-	content["rig-dsp-aaaaaaaa"]["service/go.mod"] = "module github.com/opentdf/platform/service\n\ngo 1.24.5\n\nreplace example.com/other => ../../../elsewhere\n"
+	content["rig-dsp-aaaaaaaa"]["service/go.mod"] = "module github.com/acme/platform/service\n\ngo 1.24.5\n\nreplace example.com/other => ../../../elsewhere\n"
 
 	var logged []string
 	ws := &fakeWorkspaces{content: content}
@@ -274,7 +274,7 @@ func TestMaterializeRecordsEscapedReplaceAsSkip(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, loaded.Skipped, 1)
 	assert.Equal(t, SkipEscapedReplace, loaded.Skipped[0].Kind)
-	assert.Equal(t, "github.com/opentdf/platform/service", loaded.Skipped[0].Path)
+	assert.Equal(t, "github.com/acme/platform/service", loaded.Skipped[0].Path)
 	assert.Contains(t, strings.Join(logged, "\n"), "warning")
 }
 
@@ -289,7 +289,7 @@ func TestMaterializeMissingGoModIsFatal(t *testing.T) {
 
 	err := mz.Materialize(context.Background(), twoCheckoutManifest(), root)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "github.com/opentdf/platform/lib/fixtures")
+	assert.Contains(t, err.Error(), "github.com/acme/platform/lib/fixtures")
 	assert.Contains(t, err.Error(), "lib/fixtures")
 	assert.Contains(t, err.Error(), "does not map to this repository")
 
@@ -306,12 +306,12 @@ func TestMaterializeRollsBackInReverseOrder(t *testing.T) {
 
 	err := mz.Materialize(context.Background(), twoCheckoutManifest(), root)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "opentdf/otdfctl")
+	assert.Contains(t, err.Error(), "acme/cli-tool")
 
 	// Only the workspace that was actually registered is forgotten; the one
 	// whose add failed was never ours to forget.
 	require.Len(t, ws.forgets, 1)
-	assert.Equal(t, forgetCall{repo: "/mains/opentdf/platform", name: "rig-dsp-aaaaaaaa"}, ws.forgets[0])
+	assert.Equal(t, forgetCall{repo: "/mains/acme/platform", name: "rig-dsp-aaaaaaaa"}, ws.forgets[0])
 	assert.NoDirExists(t, root)
 }
 
@@ -430,8 +430,8 @@ func TestRemoveForgetsWorkspacesThenDeletesTree(t *testing.T) {
 	require.NoError(t, Remove(ws, m, root, nil))
 
 	assert.Equal(t, []forgetCall{
-		{repo: "/mains/opentdf/platform", name: "rig-dsp-aaaaaaaa"},
-		{repo: "/mains/opentdf/otdfctl", name: "rig-dsp-bbbbbbbb"},
+		{repo: "/mains/acme/platform", name: "rig-dsp-aaaaaaaa"},
+		{repo: "/mains/acme/cli-tool", name: "rig-dsp-bbbbbbbb"},
 	}, ws.forgets)
 	assert.NoDirExists(t, root)
 }
@@ -450,7 +450,7 @@ func TestRemoveReportsUnforgettableWorkspaces(t *testing.T) {
 	// The tree is gone either way; the error has to name the command that
 	// cleans up the stale registration, since nothing on disk names it now.
 	assert.NoDirExists(t, root)
-	assert.Contains(t, err.Error(), "jj -R /mains/opentdf/otdfctl workspace forget rig-dsp-bbbbbbbb")
+	assert.Contains(t, err.Error(), "jj -R /mains/acme/cli-tool workspace forget rig-dsp-bbbbbbbb")
 }
 
 func TestWriteFileIsAtomicAndSetsMode(t *testing.T) {
@@ -576,19 +576,19 @@ func orphanRig(t *testing.T, dirs ...string) string {
 }
 
 func TestFindOrphansTracesCheckoutsBackToTheirClones(t *testing.T) {
-	root := orphanRig(t, "platform-v0.9.0", "otdfctl-v0.3.0")
+	root := orphanRig(t, "platform-v0.9.0", "cli-tool-v0.3.0")
 	js := &fakeOrphans{
 		mainClone: map[string]string{
-			"platform-v0.9.0": "/mains/opentdf/platform",
-			"otdfctl-v0.3.0":  "/mains/opentdf/otdfctl",
+			"platform-v0.9.0": "/mains/acme/platform",
+			"cli-tool-v0.3.0": "/mains/acme/cli-tool",
 		},
 		registered: map[string][]jj.Workspace{
-			"/mains/opentdf/platform": {
-				{Name: "default", Path: "/mains/opentdf/platform"},
+			"/mains/acme/platform": {
+				{Name: "default", Path: "/mains/acme/platform"},
 				{Name: "rig-dsp-aaaaaaaa", Path: filepath.Join(root, SrcDir, "platform-v0.9.0")},
 			},
-			"/mains/opentdf/otdfctl": {
-				{Name: "rig-dsp-bbbbbbbb", Path: filepath.Join(root, SrcDir, "otdfctl-v0.3.0")},
+			"/mains/acme/cli-tool": {
+				{Name: "rig-dsp-bbbbbbbb", Path: filepath.Join(root, SrcDir, "cli-tool-v0.3.0")},
 			},
 		},
 	}
@@ -602,8 +602,8 @@ func TestFindOrphansTracesCheckoutsBackToTheirClones(t *testing.T) {
 		byDir[filepath.Base(o.Dir)] = o
 	}
 	assert.Equal(t, "rig-dsp-aaaaaaaa", byDir["platform-v0.9.0"].Workspace)
-	assert.Equal(t, "/mains/opentdf/platform", byDir["platform-v0.9.0"].MainClone)
-	assert.Equal(t, "rig-dsp-bbbbbbbb", byDir["otdfctl-v0.3.0"].Workspace)
+	assert.Equal(t, "/mains/acme/platform", byDir["platform-v0.9.0"].MainClone)
+	assert.Equal(t, "rig-dsp-bbbbbbbb", byDir["cli-tool-v0.3.0"].Workspace)
 }
 
 // The match is on path, not on the rig-<name>-<hash> convention, so a rig
@@ -611,9 +611,9 @@ func TestFindOrphansTracesCheckoutsBackToTheirClones(t *testing.T) {
 func TestFindOrphansMatchesOnPathNotWorkspaceName(t *testing.T) {
 	root := orphanRig(t, "platform-v0.9.0")
 	js := &fakeOrphans{
-		mainClone: map[string]string{"platform-v0.9.0": "/mains/opentdf/platform"},
+		mainClone: map[string]string{"platform-v0.9.0": "/mains/acme/platform"},
 		registered: map[string][]jj.Workspace{
-			"/mains/opentdf/platform": {
+			"/mains/acme/platform": {
 				{Name: "nothing-like-a-rig-name", Path: filepath.Join(root, SrcDir, "platform-v0.9.0")},
 			},
 		},
@@ -639,8 +639,8 @@ func TestFindOrphansReportsUntraceableCheckouts(t *testing.T) {
 func TestFindOrphansHandlesAnAlreadyForgottenWorkspace(t *testing.T) {
 	root := orphanRig(t, "platform-v0.9.0")
 	js := &fakeOrphans{
-		mainClone:  map[string]string{"platform-v0.9.0": "/mains/opentdf/platform"},
-		registered: map[string][]jj.Workspace{"/mains/opentdf/platform": {{Name: "default", Path: "/mains/opentdf/platform"}}},
+		mainClone:  map[string]string{"platform-v0.9.0": "/mains/acme/platform"},
+		registered: map[string][]jj.Workspace{"/mains/acme/platform": {{Name: "default", Path: "/mains/acme/platform"}}},
 	}
 
 	got, err := FindOrphans(js, root)
@@ -659,18 +659,18 @@ func TestFindOrphansOnARootWithNoSrc(t *testing.T) {
 }
 
 func TestRemoveOrphansForgetsThenDeletes(t *testing.T) {
-	root := orphanRig(t, "platform-v0.9.0", "otdfctl-v0.3.0")
+	root := orphanRig(t, "platform-v0.9.0", "cli-tool-v0.3.0")
 	js := &fakeOrphans{}
 	orphans := []Orphan{
-		{Dir: filepath.Join(root, SrcDir, "platform-v0.9.0"), MainClone: "/mains/opentdf/platform", Workspace: "rig-dsp-aaaaaaaa"},
-		{Dir: filepath.Join(root, SrcDir, "otdfctl-v0.3.0"), MainClone: "/mains/opentdf/otdfctl", Workspace: "rig-dsp-bbbbbbbb"},
+		{Dir: filepath.Join(root, SrcDir, "platform-v0.9.0"), MainClone: "/mains/acme/platform", Workspace: "rig-dsp-aaaaaaaa"},
+		{Dir: filepath.Join(root, SrcDir, "cli-tool-v0.3.0"), MainClone: "/mains/acme/cli-tool", Workspace: "rig-dsp-bbbbbbbb"},
 	}
 
 	require.NoError(t, RemoveOrphans(js, orphans, root, nil))
 
 	assert.Equal(t, []forgetCall{
-		{repo: "/mains/opentdf/platform", name: "rig-dsp-aaaaaaaa"},
-		{repo: "/mains/opentdf/otdfctl", name: "rig-dsp-bbbbbbbb"},
+		{repo: "/mains/acme/platform", name: "rig-dsp-aaaaaaaa"},
+		{repo: "/mains/acme/cli-tool", name: "rig-dsp-bbbbbbbb"},
 	}, js.forgets)
 	assert.NoDirExists(t, root)
 }
@@ -683,12 +683,12 @@ func TestRemoveOrphansReportsForgetFailuresButStillDeletes(t *testing.T) {
 		forgetErr: map[string]error{"rig-dsp-aaaaaaaa": errors.New("repo is locked")},
 	}}
 	orphans := []Orphan{
-		{Dir: filepath.Join(root, SrcDir, "platform-v0.9.0"), MainClone: "/mains/opentdf/platform", Workspace: "rig-dsp-aaaaaaaa"},
+		{Dir: filepath.Join(root, SrcDir, "platform-v0.9.0"), MainClone: "/mains/acme/platform", Workspace: "rig-dsp-aaaaaaaa"},
 	}
 
 	err := RemoveOrphans(js, orphans, root, nil)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "jj -R /mains/opentdf/platform workspace forget rig-dsp-aaaaaaaa")
+	assert.Contains(t, err.Error(), "jj -R /mains/acme/platform workspace forget rig-dsp-aaaaaaaa")
 	assert.NoDirExists(t, root, "the tree still goes; only the registration is left to the user")
 }
 
@@ -726,7 +726,7 @@ func TestMaterializeRollsBackAWorkspaceAlreadyCreated(t *testing.T) {
 	err = mz.Materialize(ctx, twoCheckoutManifest(), root)
 
 	require.ErrorIs(t, err, context.Canceled)
-	assert.Equal(t, []forgetCall{{repo: "/mains/opentdf/platform", name: "rig-dsp-aaaaaaaa"}}, ws.forgets,
+	assert.Equal(t, []forgetCall{{repo: "/mains/acme/platform", name: "rig-dsp-aaaaaaaa"}}, ws.forgets,
 		"the workspace registered before the cancellation is forgotten")
 	assert.NoDirExists(t, root, "and the tree this run created goes with it")
 }
@@ -746,5 +746,5 @@ func TestRollbackUsesTheCleanupClient(t *testing.T) {
 	require.Error(t, mz.Materialize(ctx, twoCheckoutManifest(), root))
 
 	assert.Empty(t, work.forgets, "the cancelled client is not used for cleanup")
-	assert.Equal(t, []forgetCall{{repo: "/mains/opentdf/platform", name: "rig-dsp-aaaaaaaa"}}, cleanup.forgets)
+	assert.Equal(t, []forgetCall{{repo: "/mains/acme/platform", name: "rig-dsp-aaaaaaaa"}}, cleanup.forgets)
 }

@@ -83,7 +83,7 @@ func TestInspectClassifiesAnIntactRig(t *testing.T) {
 // checkout still holds exactly the pinned source, so it is not drift.
 func TestInspectAcceptsTheWorkingCopyItself(t *testing.T) {
 	root, m, p := healthyRig(t)
-	dest := filepath.Join(root, SrcDir, "otdfctl-v0.3.0")
+	dest := filepath.Join(root, SrcDir, "cli-tool-v0.3.0")
 	p.log[dest] = []jj.LogEntry{{CommitID: "bbbbbbbb2222", CurrentWorkingCopy: true}}
 
 	got := Inspect(p, m, root)

@@ -21,12 +21,12 @@ func TestParsePackageModules(t *testing.T) {
 	"Standard": true
 }
 {
-	"ImportPath": "github.com/opentdf/platform/service/policy",
-	"Module": {"Path": "github.com/opentdf/platform/service", "Version": "v0.11.6"}
+	"ImportPath": "github.com/acme/platform/service/policy",
+	"Module": {"Path": "github.com/acme/platform/service", "Version": "v0.11.6"}
 }
 {
-	"ImportPath": "github.com/opentdf/platform/service/authorization",
-	"Module": {"Path": "github.com/opentdf/platform/service", "Version": "v0.11.6"}
+	"ImportPath": "github.com/acme/platform/service/authorization",
+	"Module": {"Path": "github.com/acme/platform/service", "Version": "v0.11.6"}
 }
 {
 	"ImportPath": "google.golang.org/grpc",
@@ -40,7 +40,7 @@ func TestParsePackageModules(t *testing.T) {
 	require.NoError(t, err)
 
 	require.Len(t, mods, 2, "std, the duplicate and the module-less package are all dropped")
-	assert.Equal(t, "github.com/opentdf/platform/service", mods[0].Path)
+	assert.Equal(t, "github.com/acme/platform/service", mods[0].Path)
 	assert.Equal(t, "v0.11.6", mods[0].Version)
 	assert.Equal(t, "google.golang.org/grpc", mods[1].Path)
 }

@@ -22,10 +22,10 @@ func resolvedPlan() *Manifest {
 	m.Created = "2026-08-26T00:00:00Z"
 	m.Checkouts[0].Dir = "platform-service-v0.9.0"
 	m.Checkouts[0].Workspace = "rig-dsp-aaaaaaaa"
-	m.Checkouts[1].Dir = "otdfctl-v0.3.0-bbbbbbbb"
+	m.Checkouts[1].Dir = "cli-tool-v0.3.0-bbbbbbbb"
 	m.Members[0].Checkout = "platform-service-v0.9.0"
 	m.Members[1].Checkout = "platform-service-v0.9.0"
-	m.Members[2].Checkout = "otdfctl-v0.3.0-bbbbbbbb"
+	m.Members[2].Checkout = "cli-tool-v0.3.0-bbbbbbbb"
 	return m
 }
 
@@ -41,7 +41,7 @@ func TestReconcileKeepsTheRecordedLocations(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, diff.Empty(), "same pins, so nothing to do: %s", diff.Summary())
 
-	assert.Equal(t, []string{"platform-v0.9.0", "otdfctl-v0.3.0"},
+	assert.Equal(t, []string{"platform-v0.9.0", "cli-tool-v0.3.0"},
 		[]string{merged.Checkouts[0].Dir, merged.Checkouts[1].Dir})
 
 	// Members are remapped onto the kept directories, or go.work would name
@@ -50,7 +50,7 @@ func TestReconcileKeepsTheRecordedLocations(t *testing.T) {
 		assert.NotNil(t, merged.CheckoutByDir(mem.Checkout), "member %s", mem.Path)
 	}
 	assert.Equal(t, "platform-v0.9.0", merged.Members[0].Checkout)
-	assert.Equal(t, "otdfctl-v0.3.0", merged.Members[2].Checkout)
+	assert.Equal(t, "cli-tool-v0.3.0", merged.Members[2].Checkout)
 }
 
 // The rig was created once. A sync re-resolves its pins; it does not make a new
@@ -92,13 +92,13 @@ func TestReconcileTakesTheContentFromThePlan(t *testing.T) {
 func TestReconcileClassifiesAddAndObsolete(t *testing.T) {
 	have := twoCheckoutManifest()
 	want := resolvedPlan()
-	// The re-resolved artifact dropped otdfctl and picked up policy.
+	// The re-resolved artifact dropped cli-tool and picked up policy.
 	want.Checkouts[1] = Checkout{
 		Dir: "policy-v1.0.0", Workspace: "rig-dsp-cccccccc",
-		Repo: "opentdf/policy", MainClone: "/mains/opentdf/policy",
+		Repo: "acme/policy", MainClone: "/mains/acme/policy",
 		Revset: "tags/v1.0.0", Commit: "cccccccc3333", Tag: "v1.0.0", Full: true,
 	}
-	want.Members[2] = Member{Path: "github.com/opentdf/policy", Version: "v1.0.0", Checkout: "policy-v1.0.0"}
+	want.Members[2] = Member{Path: "github.com/acme/policy", Version: "v1.0.0", Checkout: "policy-v1.0.0"}
 
 	merged, diff, err := Reconcile(have, want, nil)
 	require.NoError(t, err)
@@ -106,14 +106,14 @@ func TestReconcileClassifiesAddAndObsolete(t *testing.T) {
 	require.Len(t, diff.Add, 1)
 	assert.Equal(t, "policy-v1.0.0", diff.Add[0].Dir)
 	require.Len(t, diff.Remove, 1)
-	assert.Equal(t, "otdfctl-v0.3.0", diff.Remove[0].Dir)
+	assert.Equal(t, "cli-tool-v0.3.0", diff.Remove[0].Dir)
 	assert.Empty(t, diff.Restore)
 	assert.Equal(t, "1 to add, 1 obsolete", diff.Summary())
 
 	// The obsolete checkout stays in the manifest as a tombstone, because the
 	// manifest is the only record of the jj workspace it still has registered in
 	// the main clone. It serves no member, so nothing builds against it.
-	tomb := merged.CheckoutByDir("otdfctl-v0.3.0")
+	tomb := merged.CheckoutByDir("cli-tool-v0.3.0")
 	require.NotNil(t, tomb)
 	assert.True(t, tomb.Obsolete)
 	assert.Len(t, merged.Checkouts, 3)
@@ -125,13 +125,13 @@ func TestReconcileClassifiesAddAndObsolete(t *testing.T) {
 // because its workspace may still be registered in the main clone.
 func TestReconcileRestoresAMissingCheckout(t *testing.T) {
 	have := twoCheckoutManifest()
-	gone := func(dir string) bool { return dir != "otdfctl-v0.3.0" }
+	gone := func(dir string) bool { return dir != "cli-tool-v0.3.0" }
 
 	_, diff, err := Reconcile(have, resolvedPlan(), gone)
 	require.NoError(t, err)
 
 	require.Len(t, diff.Restore, 1)
-	assert.Equal(t, "otdfctl-v0.3.0", diff.Restore[0].Dir)
+	assert.Equal(t, "cli-tool-v0.3.0", diff.Restore[0].Dir)
 	assert.Equal(t, "rig-dsp-bbbbbbbb", diff.Restore[0].Workspace, "the workspace to forget before re-adding")
 	assert.Empty(t, diff.Add)
 	assert.Equal(t, "1 to restore", diff.Summary())
@@ -154,11 +154,11 @@ func TestReconcileDisambiguatesARepointedTag(t *testing.T) {
 	require.NoError(t, err)
 
 	require.Len(t, diff.Add, 1)
-	assert.Equal(t, "otdfctl-v0.3.0-99999999", diff.Add[0].Dir, "suffixed with the commit that makes it new")
-	assert.Equal(t, "otdfctl-v0.3.0-99999999", merged.Members[2].Checkout, "the member follows the checkout")
+	assert.Equal(t, "cli-tool-v0.3.0-99999999", diff.Add[0].Dir, "suffixed with the commit that makes it new")
+	assert.Equal(t, "cli-tool-v0.3.0-99999999", merged.Members[2].Checkout, "the member follows the checkout")
 
 	require.Len(t, diff.Remove, 1)
-	assert.Equal(t, "otdfctl-v0.3.0", diff.Remove[0].Dir, "the old commit still occupies the plain name")
+	assert.Equal(t, "cli-tool-v0.3.0", diff.Remove[0].Dir, "the old commit still occupies the plain name")
 	assert.NoError(t, merged.Validate())
 }
 
@@ -262,7 +262,7 @@ func TestDiffSummary(t *testing.T) {
 }
 
 func TestDedupeSkips(t *testing.T) {
-	dup := Skip{Path: "github.com/opentdf/platform/service", Kind: SkipEscapedReplace, Detail: "../../elsewhere"}
+	dup := Skip{Path: "github.com/acme/platform/service", Kind: SkipEscapedReplace, Detail: "../../elsewhere"}
 	out := dedupeSkips([]Skip{
 		dup,
 		{Path: "google.golang.org/grpc", Version: "v1.65.0", Kind: SkipOutOfOrg},
@@ -293,21 +293,21 @@ func onDiskUnder(root string) func(string) bool {
 	}
 }
 
-// policyPlan is a re-resolution that additionally pulls in opentdf/policy.
+// policyPlan is a re-resolution that additionally pulls in acme/policy.
 func policyPlan(have *Manifest) *Manifest {
 	want := *have
 	want.Checkouts = append(append([]Checkout(nil), have.Checkouts...), Checkout{
 		Dir: "policy-v1.0.0", Workspace: "rig-dsp-cccccccc",
-		Repo: "opentdf/policy", MainClone: "/mains/opentdf/policy",
+		Repo: "acme/policy", MainClone: "/mains/acme/policy",
 		Revset: "tags/v1.0.0", Commit: "cccccccc3333", Tag: "v1.0.0", Full: true,
 	})
 	want.Members = append(append([]Member(nil), have.Members...),
-		Member{Path: "github.com/opentdf/policy", Version: "v1.0.0", Checkout: "policy-v1.0.0"})
+		Member{Path: "github.com/acme/policy", Version: "v1.0.0", Checkout: "policy-v1.0.0"})
 	return &want
 }
 
 func policyContent() map[string]string {
-	return map[string]string{"go.mod": "module github.com/opentdf/policy\n\ngo 1.24.5\n"}
+	return map[string]string{"go.mod": "module github.com/acme/policy\n\ngo 1.24.5\n"}
 }
 
 func TestApplyDiffAddsOnlyTheNewCheckout(t *testing.T) {
@@ -348,7 +348,7 @@ func TestApplyDiffFoldsGoVersionsFromDisk(t *testing.T) {
 
 	content := twoCheckoutContent()
 	content["rig-dsp-cccccccc"] = map[string]string{
-		"go.mod": "module github.com/opentdf/policy\n\ngo 1.25.1\n",
+		"go.mod": "module github.com/acme/policy\n\ngo 1.25.1\n",
 	}
 	require.NoError(t, (&Materializer{JJ: &fakeWorkspaces{content: content}}).ApplyDiff(context.Background(), merged, diff, root, PruneOpts{}))
 
@@ -384,7 +384,7 @@ func TestApplyDiffRegeneratesFilesWithNothingToChange(t *testing.T) {
 // duplicate.
 func TestApplyDiffForgetsBeforeRestoring(t *testing.T) {
 	root, have := materializedRig(t, twoCheckoutContent())
-	require.NoError(t, os.RemoveAll(filepath.Join(root, SrcDir, "otdfctl-v0.3.0")))
+	require.NoError(t, os.RemoveAll(filepath.Join(root, SrcDir, "cli-tool-v0.3.0")))
 
 	merged, diff, err := Reconcile(have, have, onDiskUnder(root))
 	require.NoError(t, err)
@@ -394,17 +394,17 @@ func TestApplyDiffForgetsBeforeRestoring(t *testing.T) {
 	require.NoError(t, (&Materializer{JJ: ws}).ApplyDiff(context.Background(), merged, diff, root, PruneOpts{}))
 
 	require.Len(t, ws.forgets, 1)
-	assert.Equal(t, forgetCall{repo: "/mains/opentdf/otdfctl", name: "rig-dsp-bbbbbbbb"}, ws.forgets[0])
+	assert.Equal(t, forgetCall{repo: "/mains/acme/cli-tool", name: "rig-dsp-bbbbbbbb"}, ws.forgets[0])
 	require.Len(t, ws.adds, 1)
 	assert.Equal(t, "rig-dsp-bbbbbbbb", ws.adds[0].opts.Name)
-	assert.DirExists(t, filepath.Join(root, SrcDir, "otdfctl-v0.3.0"))
+	assert.DirExists(t, filepath.Join(root, SrcDir, "cli-tool-v0.3.0"))
 }
 
 // A stale registration is the expected case, so a forget that fails must not
 // stop the restore: the add that follows reports the problem far more precisely.
 func TestApplyDiffRestoresDespiteAFailedForget(t *testing.T) {
 	root, have := materializedRig(t, twoCheckoutContent())
-	require.NoError(t, os.RemoveAll(filepath.Join(root, SrcDir, "otdfctl-v0.3.0")))
+	require.NoError(t, os.RemoveAll(filepath.Join(root, SrcDir, "cli-tool-v0.3.0")))
 
 	merged, diff, err := Reconcile(have, have, onDiskUnder(root))
 	require.NoError(t, err)
@@ -465,7 +465,7 @@ func TestApplyDiffPrunesOnlyWhenAsked(t *testing.T) {
 		require.NoError(t, (&Materializer{JJ: ws}).ApplyDiff(context.Background(), merged, diff, root, PruneOpts{}))
 
 		assert.Empty(t, ws.forgets)
-		assert.DirExists(t, filepath.Join(root, SrcDir, "otdfctl-v0.3.0"))
+		assert.DirExists(t, filepath.Join(root, SrcDir, "cli-tool-v0.3.0"))
 		// Still in the manifest, because the workspace it left registered in the
 		// main clone is still there and this entry is the only record of it. Out
 		// of go.work all the same, so nothing builds against it.
@@ -476,7 +476,7 @@ func TestApplyDiffPrunesOnlyWhenAsked(t *testing.T) {
 		assert.Len(t, loaded.LiveCheckouts(), 1)
 		work, err := os.ReadFile(filepath.Join(root, GoWorkName))
 		require.NoError(t, err)
-		assert.NotContains(t, string(work), "otdfctl")
+		assert.NotContains(t, string(work), "cli-tool")
 	})
 
 	t.Run("removed with --prune", func(t *testing.T) {
@@ -489,7 +489,7 @@ func TestApplyDiffPrunesOnlyWhenAsked(t *testing.T) {
 
 		require.Len(t, ws.forgets, 1)
 		assert.Equal(t, "rig-dsp-bbbbbbbb", ws.forgets[0].name)
-		assert.NoDirExists(t, filepath.Join(root, SrcDir, "otdfctl-v0.3.0"))
+		assert.NoDirExists(t, filepath.Join(root, SrcDir, "cli-tool-v0.3.0"))
 		// Gone from disk, so the tombstone has nothing left to point at.
 		loaded, err := Load(root)
 		require.NoError(t, err)
@@ -516,7 +516,7 @@ func TestApplyDiffKeepsADirtyCheckout(t *testing.T) {
 			var logged []string
 			ws := &dirtyWorkspaces{
 				fakeWorkspaces: fakeWorkspaces{content: twoCheckoutContent()},
-				dirty:          map[string][]string{filepath.Join(root, SrcDir, "otdfctl-v0.3.0"): {"M main.go"}},
+				dirty:          map[string][]string{filepath.Join(root, SrcDir, "cli-tool-v0.3.0"): {"M main.go"}},
 			}
 			mz := &Materializer{JJ: ws, Logf: func(f string, a ...any) { logged = append(logged, fmt.Sprintf(f, a...)) }}
 			require.NoError(t, mz.ApplyDiff(context.Background(), merged, diff, root, PruneOpts{Prune: true, Force: tc.force}))
@@ -524,12 +524,12 @@ func TestApplyDiffKeepsADirtyCheckout(t *testing.T) {
 			loaded, err := Load(root)
 			require.NoError(t, err)
 			if tc.force {
-				assert.NoDirExists(t, filepath.Join(root, SrcDir, "otdfctl-v0.3.0"))
+				assert.NoDirExists(t, filepath.Join(root, SrcDir, "cli-tool-v0.3.0"))
 				assert.Len(t, loaded.Checkouts, 1)
 				return
 			}
 			assert.Empty(t, ws.forgets, "the workspace outlives the sync, so it stays registered")
-			assert.DirExists(t, filepath.Join(root, SrcDir, "otdfctl-v0.3.0"))
+			assert.DirExists(t, filepath.Join(root, SrcDir, "cli-tool-v0.3.0"))
 			require.Len(t, loaded.Checkouts, 2, "the tombstone is what --prune --force will act on")
 			assert.True(t, loaded.Checkouts[1].Obsolete)
 
@@ -568,7 +568,7 @@ func TestApplyDiffSurvivesAFailedPrune(t *testing.T) {
 	// and the directory is still there. Dropping the entry now would strand both.
 	require.Len(t, loaded.Checkouts, 2)
 	assert.True(t, loaded.Checkouts[1].Obsolete)
-	assert.DirExists(t, filepath.Join(root, SrcDir, "otdfctl-v0.3.0"))
+	assert.DirExists(t, filepath.Join(root, SrcDir, "cli-tool-v0.3.0"))
 }
 
 // Every sync re-runs the widening pass, so a manifest that already records an
@@ -576,7 +576,7 @@ func TestApplyDiffSurvivesAFailedPrune(t *testing.T) {
 func TestApplyDiffDoesNotAccumulateSkips(t *testing.T) {
 	content := twoCheckoutContent()
 	content["rig-dsp-aaaaaaaa"]["service/go.mod"] =
-		"module github.com/opentdf/platform/service\n\ngo 1.24.5\n\nreplace example.com/other => ../../../elsewhere\n"
+		"module github.com/acme/platform/service\n\ngo 1.24.5\n\nreplace example.com/other => ../../../elsewhere\n"
 
 	root, have := materializedRig(t, content)
 	require.Len(t, have.Skipped, 1)
@@ -648,8 +648,8 @@ func TestApplyDiffRejectsARelativeRoot(t *testing.T) {
 func addPlanner() *Planner {
 	return &Planner{
 		Locator: &fakeLocator{clones: map[string]string{
-			"opentdf/platform": platformClone,
-			"opentdf/otdfctl":  otdfctlClone,
+			"acme/platform": platformClone,
+			"acme/cli-tool": cliToolClone,
 		}},
 		Resolver: &fakeResolver{commits: map[string]string{
 			`present(tags(exact:"lib/flattening/v0.1.3"))`: "dddddddd4444",
@@ -663,10 +663,10 @@ func addPlanner() *Planner {
 
 func TestAddModulesCreatesACheckout(t *testing.T) {
 	m := twoCheckoutManifest()
-	m.Source.Modules = []string{"github.com/opentdf/platform/sdk@v0.9.0"}
+	m.Source.Modules = []string{"github.com/acme/platform/sdk@v0.9.0"}
 
 	updated, diff, err := addPlanner().AddModules(context.Background(), m, []gomod.Module{
-		{Path: "github.com/opentdf/platform/lib/flattening", Version: "v0.1.3"},
+		{Path: "github.com/acme/platform/lib/flattening", Version: "v0.1.3"},
 	}, nil)
 	require.NoError(t, err)
 
@@ -682,7 +682,7 @@ func TestAddModulesCreatesACheckout(t *testing.T) {
 	assert.Empty(t, diff.Widen)
 
 	mem := updated.Members[len(updated.Members)-1]
-	assert.Equal(t, "github.com/opentdf/platform/lib/flattening", mem.Path)
+	assert.Equal(t, "github.com/acme/platform/lib/flattening", mem.Path)
 	assert.Equal(t, "lib/flattening", mem.Subdir)
 
 	// A `-m path@version` pin carries no `go` directive — there is no go.mod to
@@ -694,8 +694,8 @@ func TestAddModulesCreatesACheckout(t *testing.T) {
 	// Recorded on the source, or the next sync would plan a rig without it and
 	// report the checkout it brought as obsolete.
 	assert.Equal(t, []string{
-		"github.com/opentdf/platform/sdk@v0.9.0",
-		"github.com/opentdf/platform/lib/flattening@v0.1.3",
+		"github.com/acme/platform/sdk@v0.9.0",
+		"github.com/acme/platform/lib/flattening@v0.1.3",
 	}, updated.Source.Modules)
 	assert.Len(t, m.Source.Modules, 1, "the manifest passed in is not mutated")
 }
@@ -704,7 +704,7 @@ func TestAddModulesCreatesACheckout(t *testing.T) {
 // than getting byte-identical copies of it.
 func TestAddModulesJoinsAnExistingCheckout(t *testing.T) {
 	updated, diff, err := addPlanner().AddModules(context.Background(), twoCheckoutManifest(), []gomod.Module{
-		{Path: "github.com/opentdf/platform/sdk", Version: "v0.9.0"},
+		{Path: "github.com/acme/platform/sdk", Version: "v0.9.0"},
 	}, nil)
 	require.NoError(t, err)
 
@@ -726,7 +726,7 @@ func TestAddModulesJoinsAnExistingCheckout(t *testing.T) {
 		"./src/platform-v0.9.0/lib/fixtures",
 		"./src/platform-v0.9.0/sdk",
 		"./src/platform-v0.9.0/service",
-		"./src/otdfctl-v0.3.0",
+		"./src/cli-tool-v0.3.0",
 	}, uses)
 }
 
@@ -734,7 +734,7 @@ func TestAddModulesJoinsAnExistingCheckout(t *testing.T) {
 // that acquires one has to go full.
 func TestAddModulesAtTheRepoRootGoesFull(t *testing.T) {
 	updated, diff, err := addPlanner().AddModules(context.Background(), twoCheckoutManifest(), []gomod.Module{
-		{Path: "github.com/opentdf/platform", Version: "v0.9.0"},
+		{Path: "github.com/acme/platform", Version: "v0.9.0"},
 	}, nil)
 	require.NoError(t, err)
 
@@ -749,7 +749,7 @@ func TestAddModulesAtTheRepoRootGoesFull(t *testing.T) {
 // different checkout, and a build list that no longer matches the artifact.
 func TestAddModulesRefusesToMoveAPin(t *testing.T) {
 	_, _, err := addPlanner().AddModules(context.Background(), twoCheckoutManifest(), []gomod.Module{
-		{Path: "github.com/opentdf/otdfctl", Version: "v0.4.0"},
+		{Path: "github.com/acme/cli-tool", Version: "v0.4.0"},
 	}, nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "already in dsp at v0.3.0")
@@ -759,7 +759,7 @@ func TestAddModulesRefusesToMoveAPin(t *testing.T) {
 func TestAddModulesIsANoOpForAPinAlreadyHeld(t *testing.T) {
 	m := twoCheckoutManifest()
 	updated, diff, err := addPlanner().AddModules(context.Background(), m, []gomod.Module{
-		{Path: "github.com/opentdf/otdfctl", Version: "v0.3.0"},
+		{Path: "github.com/acme/cli-tool", Version: "v0.3.0"},
 	}, nil)
 	require.NoError(t, err)
 	assert.True(t, diff.Empty())
@@ -770,16 +770,16 @@ func TestAddModulesIsANoOpForAPinAlreadyHeld(t *testing.T) {
 // so silently taking either one gives the user a rig they did not ask for.
 func TestAddModulesRefusesAContradictoryPin(t *testing.T) {
 	_, _, err := addPlanner().AddModules(context.Background(), twoCheckoutManifest(), []gomod.Module{
-		{Path: "github.com/opentdf/platform/lib/flattening", Version: "v0.1.3"},
-		{Path: "github.com/opentdf/platform/lib/flattening", Version: "v0.1.4"},
+		{Path: "github.com/acme/platform/lib/flattening", Version: "v0.1.3"},
+		{Path: "github.com/acme/platform/lib/flattening", Version: "v0.1.4"},
 	}, nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "named twice, at v0.1.3 and at v0.1.4")
 
 	// The same pin twice is just a repeat.
 	_, _, err = addPlanner().AddModules(context.Background(), twoCheckoutManifest(), []gomod.Module{
-		{Path: "github.com/opentdf/platform/lib/flattening", Version: "v0.1.3"},
-		{Path: "github.com/opentdf/platform/lib/flattening", Version: "v0.1.3"},
+		{Path: "github.com/acme/platform/lib/flattening", Version: "v0.1.3"},
+		{Path: "github.com/acme/platform/lib/flattening", Version: "v0.1.3"},
 	}, nil)
 	require.NoError(t, err)
 }
@@ -790,23 +790,23 @@ func TestAddModulesRefusesAContradictoryPin(t *testing.T) {
 // the checkout the user just asked for as obsolete.
 func TestAddModulesRecordsAnOutOfOrgPin(t *testing.T) {
 	m := twoCheckoutManifest()
-	m.Source.OrgPrefixes = []string{"github.com/virtru"}
+	m.Source.OrgPrefixes = []string{"github.com/beta"}
 
 	updated, _, err := addPlanner().AddModules(context.Background(), m, []gomod.Module{
-		{Path: "github.com/opentdf/platform/lib/flattening", Version: "v0.1.3"},
+		{Path: "github.com/acme/platform/lib/flattening", Version: "v0.1.3"},
 	}, nil)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"github.com/opentdf/platform/lib/flattening"}, updated.Source.Unfiltered)
+	assert.Equal(t, []string{"github.com/acme/platform/lib/flattening"}, updated.Source.Unfiltered)
 	assert.Empty(t, m.Source.Unfiltered, "the manifest passed in is not mutated")
 
 	// And a plan given that exemption keeps the module rather than skipping it.
 	req := Request{
 		Name: "dsp", OrgPrefixes: m.Source.OrgPrefixes,
 		Unfiltered: updated.Source.Unfiltered,
-		Primary:    gomod.Module{Path: "github.com/virtru/app", Version: "v1.0.0"},
+		Primary:    gomod.Module{Path: "github.com/beta/app", Version: "v1.0.0"},
 		BuildList: []gomod.Module{
-			{Path: "github.com/opentdf/platform/lib/flattening", Version: "v0.1.3"},
-			{Path: "github.com/opentdf/platform/sdk", Version: "v0.9.0"},
+			{Path: "github.com/acme/platform/lib/flattening", Version: "v0.1.3"},
+			{Path: "github.com/acme/platform/sdk", Version: "v0.9.0"},
 		},
 	}
 	kept, skipped := addPlanner().selectModules(req)
@@ -814,9 +814,9 @@ func TestAddModulesRecordsAnOutOfOrgPin(t *testing.T) {
 	for _, mod := range kept {
 		keptPaths = append(keptPaths, mod.Path)
 	}
-	assert.Equal(t, []string{"github.com/opentdf/platform/lib/flattening", "github.com/virtru/app"}, keptPaths)
+	assert.Equal(t, []string{"github.com/acme/platform/lib/flattening", "github.com/beta/app"}, keptPaths)
 	require.Len(t, skipped, 1)
-	assert.Equal(t, "github.com/opentdf/platform/sdk", skipped[0].Path)
+	assert.Equal(t, "github.com/acme/platform/sdk", skipped[0].Path)
 	assert.Equal(t, SkipOutOfOrg, skipped[0].Kind)
 }
 
@@ -829,7 +829,7 @@ func TestAddModulesRestoresADeletedCheckout(t *testing.T) {
 	gone := func(dir string) bool { return dir != "platform-v0.9.0" }
 
 	updated, diff, err := addPlanner().AddModules(context.Background(), twoCheckoutManifest(), []gomod.Module{
-		{Path: "github.com/opentdf/platform/sdk", Version: "v0.9.0"},
+		{Path: "github.com/acme/platform/sdk", Version: "v0.9.0"},
 	}, gone)
 	require.NoError(t, err)
 
@@ -851,7 +851,7 @@ func TestAddModulesRevivesATombstone(t *testing.T) {
 	m.Members = m.Members[:2]
 
 	updated, diff, err := addPlanner().AddModules(context.Background(), m, []gomod.Module{
-		{Path: "github.com/opentdf/otdfctl", Version: "v0.3.0"},
+		{Path: "github.com/acme/cli-tool", Version: "v0.3.0"},
 	}, nil)
 	require.NoError(t, err)
 
@@ -866,7 +866,7 @@ func TestAddModulesRevivesATombstone(t *testing.T) {
 func TestAddModulesRejectsAnUnpinnableVersion(t *testing.T) {
 	for _, version := range []string{gomod.DevelVersion, ""} {
 		_, _, err := addPlanner().AddModules(context.Background(), twoCheckoutManifest(), []gomod.Module{
-			{Path: "github.com/opentdf/platform/lib/flattening", Version: version},
+			{Path: "github.com/acme/platform/lib/flattening", Version: version},
 		}, nil)
 		require.Error(t, err, "version %q", version)
 		assert.Contains(t, err.Error(), "names no release")
@@ -884,14 +884,14 @@ func TestAddModulesNeedsAModulePath(t *testing.T) {
 func TestAddModulesFailsOnAModuleItCannotCheckOut(t *testing.T) {
 	p := addPlanner()
 	p.Locator = &fakeLocator{clones: map[string]string{}, err: map[string]error{
-		"opentdf/policy": errors.New("no clone and no remote"),
+		"acme/policy": errors.New("no clone and no remote"),
 	}}
 
 	_, _, err := p.AddModules(context.Background(), twoCheckoutManifest(), []gomod.Module{
-		{Path: "github.com/opentdf/policy", Version: "v1.0.0"},
+		{Path: "github.com/acme/policy", Version: "v1.0.0"},
 	}, nil)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "cannot check out github.com/opentdf/policy@v1.0.0")
+	assert.Contains(t, err.Error(), "cannot check out github.com/acme/policy@v1.0.0")
 	assert.Contains(t, err.Error(), "unreachable")
 }
 
@@ -906,12 +906,12 @@ func TestAddModulesAppliesEndToEnd(t *testing.T) {
 	root, have := materializedRig(t, twoCheckoutContent())
 
 	updated, diff, err := addPlanner().AddModules(context.Background(), have, []gomod.Module{
-		{Path: "github.com/opentdf/platform/sdk", Version: "v0.9.0"},
+		{Path: "github.com/acme/platform/sdk", Version: "v0.9.0"},
 	}, nil)
 	require.NoError(t, err)
 
 	content := twoCheckoutContent()
-	content["rig-dsp-aaaaaaaa"]["sdk/go.mod"] = "module github.com/opentdf/platform/sdk\n\ngo 1.24.5\n"
+	content["rig-dsp-aaaaaaaa"]["sdk/go.mod"] = "module github.com/acme/platform/sdk\n\ngo 1.24.5\n"
 	// The widening pass reads the go.mod through the checkout that is already on
 	// disk, so the new module's file has to be put there too.
 	require.NoError(t, os.MkdirAll(filepath.Join(root, SrcDir, "platform-v0.9.0", "sdk"), 0o755))

@@ -40,7 +40,7 @@ changes in the graph, not a different version of code that shipped.
 --freeze pins every moved module back to its baseline with a go.work replace
 and then rebuilds, because forcing a version down can be exactly what breaks
 the workspace:
-  wgo rig verify dsp-2.7.1 --freeze
+  wgo rig verify app-2.7.1 --freeze
 
 With no name, verifies the rig containing the current directory.`,
 	Args:         cobra.MaximumNArgs(1),

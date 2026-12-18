@@ -64,7 +64,7 @@ var rigAddCmd = &cobra.Command{
 	Long: `Check out one more module at a pinned version and add it to the rig's
 go.work:
 
-  wgo rig add dsp-2.7.1 -m github.com/opentdf/platform/lib/fixtures@v0.3.0
+  wgo rig add app-2.7.1 -m github.com/acme/platform/lib/fixtures@v0.3.0
 
 The pin is recorded on the rig's source, so a later ` + "`wgo rig sync`" + ` keeps it
 rather than reporting its checkout as obsolete.

@@ -54,14 +54,14 @@ func TestFindOrCloneRepoNoInitLeavesNothingBehind(t *testing.T) {
 }
 
 func TestParseRigFrom(t *testing.T) {
-	owner, repo, ref, err := parseRigFrom("virtru-corp/data-security-platform@v2.7.1")
+	owner, repo, ref, err := parseRigFrom("beta-corp/app-server@v2.7.1")
 	require.NoError(t, err)
-	assert.Equal(t, "virtru-corp", owner)
-	assert.Equal(t, "data-security-platform", repo)
+	assert.Equal(t, "beta-corp", owner)
+	assert.Equal(t, "app-server", repo)
 	assert.Equal(t, "v2.7.1", ref)
 
 	// A subdirectory module's tag carries slashes, and so may a ref.
-	_, _, ref, err = parseRigFrom("opentdf/platform@service/v0.11.6")
+	_, _, ref, err = parseRigFrom("acme/platform@service/v0.11.6")
 	require.NoError(t, err)
 	assert.Equal(t, "service/v0.11.6", ref)
 
@@ -72,29 +72,29 @@ func TestParseRigFrom(t *testing.T) {
 }
 
 func TestParseRigFromErrorShowsTheShape(t *testing.T) {
-	_, _, _, err := parseRigFrom("data-security-platform")
+	_, _, _, err := parseRigFrom("app-server")
 	require.Error(t, err)
 	// The mistake is easy to make and impossible to guess a fix for from
 	// "invalid argument".
 	assert.Contains(t, err.Error(), "<owner/repo>@<ref>")
-	assert.Contains(t, err.Error(), "--from virtru-corp/data-security-platform@v2.7.1")
+	assert.Contains(t, err.Error(), "--from beta-corp/app-server@v2.7.1")
 }
 
 func TestParseModulePins(t *testing.T) {
 	mods, err := parseModulePins([]string{
-		"github.com/opentdf/platform/sdk@v0.10.1",
-		"  github.com/opentdf/otdfctl@v0.26.2  ",
+		"github.com/acme/platform/sdk@v0.10.1",
+		"  github.com/acme/cli-tool@v0.26.2  ",
 	})
 	require.NoError(t, err)
 	require.Len(t, mods, 2)
-	assert.Equal(t, gomod.Module{Path: "github.com/opentdf/platform/sdk", Version: "v0.10.1"}, mods[0])
-	assert.Equal(t, "github.com/opentdf/otdfctl", mods[1].Path)
+	assert.Equal(t, gomod.Module{Path: "github.com/acme/platform/sdk", Version: "v0.10.1"}, mods[0])
+	assert.Equal(t, "github.com/acme/cli-tool", mods[1].Path)
 
 	none, err := parseModulePins(nil)
 	require.NoError(t, err)
 	assert.Empty(t, none)
 
-	for _, bad := range []string{"github.com/opentdf/platform/sdk", "@v1.0.0", "path@", ""} {
+	for _, bad := range []string{"github.com/acme/platform/sdk", "@v1.0.0", "path@", ""} {
 		_, err := parseModulePins([]string{bad})
 		assert.Error(t, err, "should reject %q", bad)
 	}
@@ -102,12 +102,12 @@ func TestParseModulePins(t *testing.T) {
 
 func TestBaselineOfSkipsVersionlessModules(t *testing.T) {
 	base := baselineOf([]gomod.Module{
-		{Path: "github.com/opentdf/platform/sdk", Version: "v0.10.1"},
+		{Path: "github.com/acme/platform/sdk", Version: "v0.10.1"},
 		// The main module has no version in `go list` output.
-		{Path: "github.com/virtru-corp/dsp/v2", Main: true},
+		{Path: "github.com/beta-corp/dsp/v2", Main: true},
 		{Path: "", Version: "v1.0.0"},
 	})
-	assert.Equal(t, map[string]string{"github.com/opentdf/platform/sdk": "v0.10.1"}, base)
+	assert.Equal(t, map[string]string{"github.com/acme/platform/sdk": "v0.10.1"}, base)
 }
 
 // `rig verify` measures the build's *effective* versions, so the baseline has
@@ -116,27 +116,27 @@ func TestBaselineOfSkipsVersionlessModules(t *testing.T) {
 // as drift on the very first verify.
 //
 // A fork replace records the module the version belongs to alongside it: a
-// bare "v0.10.2" under the key "github.com/opentdf/platform/sdk" would claim
+// bare "v0.10.2" under the key "github.com/acme/platform/sdk" would claim
 // upstream shipped a version it never tagged, and freezing would then pin the
 // artifact away from the fork it was actually built from.
 func TestBaselineOfRecordsEffectiveVersions(t *testing.T) {
 	base := baselineOf([]gomod.Module{
 		// A fork replace: what shipped is v0.10.2 from the fork, not v0.10.1.
 		{
-			Path: "github.com/opentdf/platform/sdk", Version: "v0.10.1",
-			Replace: &gomod.Module{Path: "github.com/virtru-corp/platform/sdk", Version: "v0.10.2"},
+			Path: "github.com/acme/platform/sdk", Version: "v0.10.1",
+			Replace: &gomod.Module{Path: "github.com/beta-corp/platform/sdk", Version: "v0.10.2"},
 		},
 		// A directory replace has no version at all. The stale pseudo-version
 		// on the left is not what was built.
 		{
-			Path: "github.com/virtru-corp/dsp/sdk/v2", Version: "v2.7.1-0.20260801120000-abcdefabcdef",
+			Path: "github.com/beta-corp/dsp/sdk/v2", Version: "v2.7.1-0.20260801120000-abcdefabcdef",
 			Replace: &gomod.Module{Path: "./sdk"},
 		},
-		{Path: "github.com/opentdf/otdfctl", Version: "v0.3.0"},
+		{Path: "github.com/acme/cli-tool", Version: "v0.3.0"},
 	})
 	assert.Equal(t, map[string]string{
-		"github.com/opentdf/platform/sdk": "github.com/virtru-corp/platform/sdk@v0.10.2",
-		"github.com/opentdf/otdfctl":      "v0.3.0",
+		"github.com/acme/platform/sdk": "github.com/beta-corp/platform/sdk@v0.10.2",
+		"github.com/acme/cli-tool":     "v0.3.0",
 	}, base)
 }
 
@@ -180,26 +180,26 @@ func testManifest() *rig.Manifest {
 	return &rig.Manifest{
 		Name:      "dsp",
 		GoVersion: "1.24.5",
-		Source:    rig.Source{Kind: "repo", Ref: "opentdf/platform@v0.9.0"},
-		Primary:   "github.com/opentdf/platform/service",
+		Source:    rig.Source{Kind: "repo", Ref: "acme/platform@v0.9.0"},
+		Primary:   "github.com/acme/platform/service",
 		Created:   "2026-08-26T00:00:00Z",
 		Checkouts: []rig.Checkout{
 			{
 				Dir: "platform-v0.9.0", Workspace: "rig-dsp-aaaaaaaa",
-				Repo: "opentdf/platform", MainClone: "/mains/opentdf/platform",
+				Repo: "acme/platform", MainClone: "/mains/acme/platform",
 				Commit: "aaaaaaaa11112222", Tag: "service/v0.9.0",
 				Sparse: []string{"service"},
 			},
 			{
-				Dir: "otdfctl-v0.3.0", Workspace: "rig-dsp-bbbbbbbb",
-				Repo: "opentdf/otdfctl", MainClone: "/mains/opentdf/otdfctl",
+				Dir: "cli-tool-v0.3.0", Workspace: "rig-dsp-bbbbbbbb",
+				Repo: "acme/cli-tool", MainClone: "/mains/acme/cli-tool",
 				Commit: "bbbbbbbb33334444", Tag: "v0.3.0", Full: true,
 			},
 		},
 		Members: []rig.Member{
-			{Path: "github.com/opentdf/platform/service", Version: "v0.9.0",
+			{Path: "github.com/acme/platform/service", Version: "v0.9.0",
 				Checkout: "platform-v0.9.0", Subdir: "service"},
-			{Path: "github.com/opentdf/otdfctl", Version: "v0.3.0", Checkout: "otdfctl-v0.3.0"},
+			{Path: "github.com/acme/cli-tool", Version: "v0.3.0", Checkout: "cli-tool-v0.3.0"},
 		},
 	}
 }
@@ -298,7 +298,7 @@ func TestCheckRigCheckoutsCleanReportsEveryDirtyCheckout(t *testing.T) {
 
 	c := &fakeCleanClient{dirty: map[string][]string{
 		"platform-v0.9.0": {"service/main.go"},
-		"otdfctl-v0.3.0":  {"cmd/root.go", "go.mod"},
+		"cli-tool-v0.3.0": {"cmd/root.go", "go.mod"},
 	}}
 	err := checkRigCheckoutsClean(c, m, root)
 	require.Error(t, err)
@@ -306,7 +306,7 @@ func TestCheckRigCheckoutsCleanReportsEveryDirtyCheckout(t *testing.T) {
 	// Both, in one message: fixing them one at a time means re-running rm
 	// once per checkout.
 	assert.Contains(t, err.Error(), "platform-v0.9.0")
-	assert.Contains(t, err.Error(), "otdfctl-v0.3.0")
+	assert.Contains(t, err.Error(), "cli-tool-v0.3.0")
 	assert.Contains(t, err.Error(), "--force")
 	// Rig checkouts carry no bookmark, so the edits are not recoverable from
 	// anywhere else — the message has to say so.
@@ -350,18 +350,18 @@ func TestReadWorkUse(t *testing.T) {
 }
 
 func TestReadWorkUseFindsARepoRootWorkFileFromASubdirModule(t *testing.T) {
-	// What a monorepo primary looks like: the artifact is ./otdfctl, but the
+	// What a monorepo primary looks like: the artifact is ./cli-tool, but the
 	// go.work covering it sits at the repo root and names its siblings
 	// relative to *that*. Rebasing is what keeps them lining up with
 	// Member.Subdir, which is checkout-relative.
 	dir := t.TempDir()
-	require.NoError(t, os.MkdirAll(filepath.Join(dir, "otdfctl"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "cli-tool"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, rig.GoWorkName),
-		[]byte("go 1.24.5\n\nuse (\n\t./otdfctl\n\t./sdk\n)\n"), 0o644))
+		[]byte("go 1.24.5\n\nuse (\n\t./cli-tool\n\t./sdk\n)\n"), 0o644))
 
-	use, err := readWorkUse(dir, filepath.Join(dir, "otdfctl"))
+	use, err := readWorkUse(dir, filepath.Join(dir, "cli-tool"))
 	require.NoError(t, err)
-	assert.Equal(t, []string{"otdfctl", "sdk"}, use)
+	assert.Equal(t, []string{"cli-tool", "sdk"}, use)
 }
 
 func TestReadWorkUseDropsAUseOutsideTheCheckout(t *testing.T) {
@@ -504,11 +504,11 @@ func TestBuildInfoModulesDoesNotMutateTheBuildInfo(t *testing.T) {
 }
 
 func TestRigSourceLabel(t *testing.T) {
-	assert.Equal(t, "opentdf/platform@v0.9.0",
-		rigSourceLabel(rig.Source{Kind: "repo", Ref: "opentdf/platform@v0.9.0"}))
+	assert.Equal(t, "acme/platform@v0.9.0",
+		rigSourceLabel(rig.Source{Kind: "repo", Ref: "acme/platform@v0.9.0"}))
 	// A binary rig has no ref; an empty column would read as missing data.
-	assert.Equal(t, "otdfctl",
-		rigSourceLabel(rig.Source{Kind: "binary", Binary: "/opt/dist/otdfctl"}))
+	assert.Equal(t, "cli-tool",
+		rigSourceLabel(rig.Source{Kind: "binary", Binary: "/opt/dist/cli-tool"}))
 	assert.Empty(t, rigSourceLabel(rig.Source{Kind: "manual"}))
 }
 
@@ -532,17 +532,17 @@ func TestReadPrimaryModuleReadsASubdirModule(t *testing.T) {
 	// module need not be the repo root. Reading the root would report the
 	// checkout as holding no Go module at all.
 	dest := t.TempDir()
-	require.NoError(t, os.MkdirAll(filepath.Join(dest, "otdfctl"), 0o755))
-	require.NoError(t, os.WriteFile(filepath.Join(dest, "otdfctl", "go.mod"),
-		[]byte("module github.com/opentdf/platform/otdfctl\n\ngo 1.25.5\n"), 0o644))
+	require.NoError(t, os.MkdirAll(filepath.Join(dest, "cli-tool"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dest, "cli-tool", "go.mod"),
+		[]byte("module github.com/acme/platform/cli-tool\n\ngo 1.25.5\n"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(dest, rig.GoWorkName),
-		[]byte("go 1.25.5\n\nuse (\n\t./otdfctl\n\t./sdk\n)\n"), 0o644))
+		[]byte("go 1.25.5\n\nuse (\n\t./cli-tool\n\t./sdk\n)\n"), 0o644))
 
-	mod, use, err := readPrimaryModule(dest, "otdfctl", "github.com/opentdf/platform/otdfctl")
+	mod, use, err := readPrimaryModule(dest, "cli-tool", "github.com/acme/platform/cli-tool")
 	require.NoError(t, err)
-	assert.Equal(t, "github.com/opentdf/platform/otdfctl", mod.Path)
+	assert.Equal(t, "github.com/acme/platform/cli-tool", mod.Path)
 	assert.Equal(t, "1.25.5", mod.GoVersion)
-	assert.Equal(t, []string{"otdfctl", "sdk"}, use)
+	assert.Equal(t, []string{"cli-tool", "sdk"}, use)
 }
 
 func TestReadPrimaryModuleToleratesAMovedModulePath(t *testing.T) {
@@ -745,9 +745,9 @@ func TestRemoveOrphanRigDeletesAnEmptyRootWithoutForce(t *testing.T) {
 func TestRemoveOrphanRigRefusesWithoutForceAndNamesWhatItFound(t *testing.T) {
 	rigDir, rigRoot := orphanRigDir(t, "platform-v0.9.0")
 	js := &fakeOrphanJJ{
-		mainClone: map[string]string{"platform-v0.9.0": "/mains/opentdf/platform"},
+		mainClone: map[string]string{"platform-v0.9.0": "/mains/acme/platform"},
 		registered: map[string][]jj.Workspace{
-			"/mains/opentdf/platform": {{Name: "rig-dsp-aaaaaaaa", Path: filepath.Join(rigRoot, "src", "platform-v0.9.0")}},
+			"/mains/acme/platform": {{Name: "rig-dsp-aaaaaaaa", Path: filepath.Join(rigRoot, "src", "platform-v0.9.0")}},
 		},
 	}
 	rigRmForce = false
@@ -757,7 +757,7 @@ func TestRemoveOrphanRigRefusesWithoutForceAndNamesWhatItFound(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "has no manifest")
 	assert.Contains(t, err.Error(), "rig-dsp-aaaaaaaa")
-	assert.Contains(t, err.Error(), "/mains/opentdf/platform")
+	assert.Contains(t, err.Error(), "/mains/acme/platform")
 	assert.Contains(t, err.Error(), "wgo rig rm dsp --force")
 	assert.DirExists(t, rigRoot, "nothing is removed until the user asks again")
 	assert.Empty(t, js.forgets)
@@ -766,15 +766,15 @@ func TestRemoveOrphanRigRefusesWithoutForceAndNamesWhatItFound(t *testing.T) {
 // The whole point: --force clears the dead end that neither `rig new` nor the
 // old `rig rm` could.
 func TestRemoveOrphanRigWithForceForgetsAndDeletes(t *testing.T) {
-	rigDir, rigRoot := orphanRigDir(t, "platform-v0.9.0", "otdfctl-v0.3.0")
+	rigDir, rigRoot := orphanRigDir(t, "platform-v0.9.0", "cli-tool-v0.3.0")
 	js := &fakeOrphanJJ{
 		mainClone: map[string]string{
-			"platform-v0.9.0": "/mains/opentdf/platform",
-			"otdfctl-v0.3.0":  "/mains/opentdf/otdfctl",
+			"platform-v0.9.0": "/mains/acme/platform",
+			"cli-tool-v0.3.0": "/mains/acme/cli-tool",
 		},
 		registered: map[string][]jj.Workspace{
-			"/mains/opentdf/platform": {{Name: "rig-dsp-aaaaaaaa", Path: filepath.Join(rigRoot, "src", "platform-v0.9.0")}},
-			"/mains/opentdf/otdfctl":  {{Name: "rig-dsp-bbbbbbbb", Path: filepath.Join(rigRoot, "src", "otdfctl-v0.3.0")}},
+			"/mains/acme/platform": {{Name: "rig-dsp-aaaaaaaa", Path: filepath.Join(rigRoot, "src", "platform-v0.9.0")}},
+			"/mains/acme/cli-tool": {{Name: "rig-dsp-bbbbbbbb", Path: filepath.Join(rigRoot, "src", "cli-tool-v0.3.0")}},
 		},
 	}
 	rigRmForce = true
@@ -783,8 +783,8 @@ func TestRemoveOrphanRigWithForceForgetsAndDeletes(t *testing.T) {
 	require.NoError(t, removeOrphanRig(js, rigDir, rigRoot, "dsp"))
 
 	assert.ElementsMatch(t, []string{
-		"/mains/opentdf/platform:rig-dsp-aaaaaaaa",
-		"/mains/opentdf/otdfctl:rig-dsp-bbbbbbbb",
+		"/mains/acme/platform:rig-dsp-aaaaaaaa",
+		"/mains/acme/cli-tool:rig-dsp-bbbbbbbb",
 	}, js.forgets)
 	assert.NoDirExists(t, rigRoot)
 }
