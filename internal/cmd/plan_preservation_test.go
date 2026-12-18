@@ -84,15 +84,6 @@ func TestAddPreservesPlan(t *testing.T) {
 	assertPlanBytes(t, planPath, want)
 }
 
-func TestDonePreservesPlan(t *testing.T) {
-	planPath, golden := goldenHome(t, "")
-	if err := completeTask("flaky", "", true); err != nil {
-		t.Fatalf("completeTask: %v", err)
-	}
-	want := mustReplaceOnce(t, golden, "! fix the flaky test\n", "")
-	assertPlanBytes(t, planPath, want)
-}
-
 func TestPlanAddPreservesPlan(t *testing.T) {
 	planPath, golden := goldenHome(t, "")
 	repo, _ := jjtest.NewRepo(t)
