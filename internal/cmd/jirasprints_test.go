@@ -111,7 +111,7 @@ func TestTWGErrorLine(t *testing.T) {
 // found, the bad identity is named with its config key, and later sprints
 // leave it out.
 func TestFetchSprintsSurvivesARejectedIdentity(t *testing.T) {
-	jiraHome(t, "[pair]\nteammate = \"bob\"\nteammate_jira = \"acct-gone\"\n")
+	jiraHome(t, "[[dash.people]]\ngithub = \"bob\"\njira = \"acct-gone\"\n")
 	t.Setenv("PATH", t.TempDir())
 	oldList, oldSearch := listSprints, searchIssuesJSON
 	t.Cleanup(func() { listSprints, searchIssuesJSON = oldList, oldSearch })
@@ -143,7 +143,7 @@ func TestFetchSprintsSurvivesARejectedIdentity(t *testing.T) {
 	}, jqls, "the rejected identity is left out of later sprints")
 	require.Len(t, got.Notes, 1)
 	assert.Contains(t, got.Notes[0], `"acct-gone"`)
-	assert.Contains(t, got.Notes[0], "[pair] teammate_jira")
+	assert.Contains(t, got.Notes[0], `jira of [[dash.people]] entry 1, github = "bob"`)
 	assert.Contains(t, got.Notes[0], "does not exist")
 }
 
