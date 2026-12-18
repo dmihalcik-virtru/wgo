@@ -242,10 +242,10 @@ func TestResolve(t *testing.T) {
 }
 
 func TestIsBot(t *testing.T) {
-	for _, l := range []string{"gemini-code-assist", "dependabot[bot]", "opentdf-automation", "copilot-swe-agent"} {
+	for _, l := range []string{"gemini-code-assist", "dependabot[bot]", "acme-automation", "copilot-swe-agent"} {
 		assert.True(t, IsBot(l), l)
 	}
-	for _, l := range []string{"alice", "c-r33d", "strantalis", "virtru-internal"} {
+	for _, l := range []string{"alice", "bob", "carol", "acme-internal"} {
 		assert.False(t, IsBot(l), l)
 	}
 }

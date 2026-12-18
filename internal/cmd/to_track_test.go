@@ -43,7 +43,7 @@ func protectedCfg() *config.Config {
 func TestShouldTrack(t *testing.T) {
 	cfg := protectedCfg()
 	cases := map[string]bool{
-		"DSPX-3302-03-multi-instance": true,
+		"TEAM-3302-03-multi-instance": true,
 		"feature/foo":                 true,
 		"main":                        false,
 		"master":                      false,

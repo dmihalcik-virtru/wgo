@@ -17,29 +17,29 @@ func TestPlanDescriptionForBranch(t *testing.T) {
 	}{
 		{
 			name:   "finds description from an add.go-formatted reason in another repo",
-			branch: "DSPX-2674-remove-volume-directive",
-			ticket: "DSPX-2674",
+			branch: "TEAM-2674-remove-volume-directive",
+			ticket: "TEAM-2674",
 			setup: func(p *plan.Plan) {
-				p.AddBranch("platform", "DSPX-2674-remove-volume-directive", "DSPX-2674: remove volume directive")
+				p.AddBranch("platform", "TEAM-2674-remove-volume-directive", "TEAM-2674: remove volume directive")
 			},
 			want: "remove volume directive",
 		},
 		{
 			name:   "ignores entries for a different branch",
-			branch: "DSPX-2674-remove-volume-directive",
-			ticket: "DSPX-2674",
+			branch: "TEAM-2674-remove-volume-directive",
+			ticket: "TEAM-2674",
 			setup: func(p *plan.Plan) {
-				p.AddBranch("platform", "other-branch", "DSPX-2674: remove volume directive")
+				p.AddBranch("platform", "other-branch", "TEAM-2674: remove volume directive")
 			},
 			want: "",
 		},
 		{
 			name:   "ignores entries whose reason doesn't follow the ticket-prefixed convention",
-			branch: "DSPX-2674-remove-volume-directive",
-			ticket: "DSPX-2674",
+			branch: "TEAM-2674-remove-volume-directive",
+			ticket: "TEAM-2674",
 			setup: func(p *plan.Plan) {
 				// The state-annotation fallback: no "TICKET: " prefix, just the raw branch slug.
-				p.AddBranch("platform", "DSPX-2674-remove-volume-directive", "DSPX-2674-remove-volume-directive")
+				p.AddBranch("platform", "TEAM-2674-remove-volume-directive", "TEAM-2674-remove-volume-directive")
 			},
 			want: "",
 		},
@@ -55,7 +55,7 @@ func TestPlanDescriptionForBranch(t *testing.T) {
 		{
 			name:   "no matching entry at all",
 			branch: "some-branch",
-			ticket: "DSPX-1",
+			ticket: "TEAM-1",
 			setup:  func(p *plan.Plan) {},
 			want:   "",
 		},

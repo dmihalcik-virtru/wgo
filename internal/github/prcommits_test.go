@@ -17,7 +17,7 @@ func TestListPRCommits_Pages(t *testing.T) {
 	var pages []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assertCommonHeaders(t, r)
-		assert.Equal(t, "/repos/virtru/wgo/pulls/42/commits", r.URL.Path)
+		assert.Equal(t, "/repos/acme/wgo/pulls/42/commits", r.URL.Path)
 		assert.Equal(t, "100", r.URL.Query().Get("per_page"))
 		page := r.URL.Query().Get("page")
 		pages = append(pages, page)
@@ -32,7 +32,7 @@ func TestListPRCommits_Pages(t *testing.T) {
 		_, _ = w.Write([]byte("[" + strings.Join(items, ",") + "]"))
 	}))
 	defer srv.Close()
-	c := newTestClient(t, srv, "virtru/wgo")
+	c := newTestClient(t, srv, "acme/wgo")
 
 	commits, err := c.ListPRCommits("/tmp/repo", 42)
 	require.NoError(t, err)

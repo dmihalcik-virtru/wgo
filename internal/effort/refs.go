@@ -31,7 +31,7 @@ import (
 type MainCloneInfo struct {
 	Path  string // Absolute path to main clone
 	Name  string // Directory name (e.g., "wgo")
-	Owner string // Owner name if discoverable (e.g., "dmihalcik-virtru")
+	Owner string // Owner name if discoverable (e.g., "acme")
 	Repo  string // Repo name if discoverable (e.g., "wgo")
 }
 

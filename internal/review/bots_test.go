@@ -12,7 +12,7 @@ func TestBotMatcherDefaults(t *testing.T) {
 		"dependabot[bot]",
 		"foo-bot",
 		"ci-automation",
-		"opentdf-automation",
+		"acme-automation",
 		"copilot-swe-agent",
 		"coderabbitai",
 		"github-actions",
@@ -29,11 +29,11 @@ func TestBotMatcherDefaults(t *testing.T) {
 		"talbot",
 		"abbot",
 		"automationist",
-		"c-r33d",
-		"strantalis",
+		"bob",
+		"carol",
 		// Org-specific accounts must not be hardcoded in vendor-neutral defaults.
-		"virtru-internal",
-		"virtru-contents-and-pr-rw",
+		"acme-internal",
+		"acme-pr-rw",
 	} {
 		assert.False(t, IsBot(login), "expected human (non-default-bot): %s", login)
 	}

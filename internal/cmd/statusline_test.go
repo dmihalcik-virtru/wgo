@@ -40,7 +40,7 @@ func TestStatuslineRichHasColorAndLinks(t *testing.T) {
 	out := buf.String()
 	assert.Contains(t, out, "\033[", "expected ANSI color codes")
 	assert.Contains(t, out, "\033]8;;", "expected OSC8 hyperlinks")
-	assert.Contains(t, out, "https://github.com/virtru/wgo/pull/42", "PR should be linked")
+	assert.Contains(t, out, "https://github.com/acme/wgo/pull/42", "PR should be linked")
 }
 
 // TestStatuslineGracefulDegradation drops the PR segment when there are no PRs

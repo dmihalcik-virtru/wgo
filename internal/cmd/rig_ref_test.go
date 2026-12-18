@@ -24,7 +24,7 @@ commit = "aaaaaaaa1111222233334444"
 tag = "service/v0.9.0"
 
 [[checkout]]
-dir = "otdfctl-v0.3.0"
+dir = "cli-v0.3.0"
 commit = "bbbbbbbb1111222233334444"
 tag = "v0.3.0"
 `
@@ -45,7 +45,7 @@ func TestRigRefIn(t *testing.T) {
 	assert.Equal(t, "service/v0.9.0", got.Pin)
 
 	assert.Equal(t, got, rigRefIn(rigDir, filepath.Join(checkout, "service")))
-	assert.Equal(t, "v0.3.0", rigRefIn(rigDir, filepath.Join(root, rigref.SrcDir, "otdfctl-v0.3.0")).Pin)
+	assert.Equal(t, "v0.3.0", rigRefIn(rigDir, filepath.Join(root, rigref.SrcDir, "cli-v0.3.0")).Pin)
 }
 
 func TestRigRefInAtTheRigRoot(t *testing.T) {

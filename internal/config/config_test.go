@@ -60,8 +60,8 @@ func TestGHStackModeDefault(t *testing.T) {
 
 func TestResolveProject(t *testing.T) {
 	rules := []JiraProjectRule{
-		{Repo: "virtru/*", Project: "DSPX", Type: "Story"},
-		{Repo: "virtru/monorepo", Path: "packages/billing", Project: "BILL"},
+		{Repo: "acme/*", Project: "TEAM", Type: "Story"},
+		{Repo: "acme/monorepo", Path: "packages/billing", Project: "BILL"},
 		{Path: "packages/auth", Project: "AUTH"},
 	}
 	cfg := &JiraConfig{
@@ -78,17 +78,17 @@ func TestResolveProject(t *testing.T) {
 		wantType  string
 	}{
 		{
-			name:      "repo glob matches virtru/wgo",
-			ownerRepo: "virtru/wgo",
+			name:      "repo glob matches acme/wgo",
+			ownerRepo: "acme/wgo",
 			cwd:       "/home/user/work",
-			wantProj:  "DSPX",
+			wantProj:  "TEAM",
 			wantType:  "Story",
 		},
 		{
-			name:      "repo glob matches virtru/platform",
-			ownerRepo: "virtru/platform",
+			name:      "repo glob matches acme/platform",
+			ownerRepo: "acme/platform",
 			cwd:       "/home/user/work",
-			wantProj:  "DSPX",
+			wantProj:  "TEAM",
 			wantType:  "Story",
 		},
 		{
@@ -114,16 +114,16 @@ func TestResolveProject(t *testing.T) {
 		},
 		{
 			name:      "union: second rule fires on repo even when path does not match",
-			ownerRepo: "virtru/monorepo",
+			ownerRepo: "acme/monorepo",
 			cwd:       "/home/user/work/packages/unrelated",
-			wantProj:  "DSPX", // first rule matches repo glob "virtru/*" first
+			wantProj:  "TEAM", // first rule matches repo glob "acme/*" first
 			wantType:  "Story",
 		},
 		{
 			name:      "first rule wins over later matches",
-			ownerRepo: "virtru/monorepo",
+			ownerRepo: "acme/monorepo",
 			cwd:       "/home/user/work/packages/billing",
-			wantProj:  "DSPX", // virtru/* matches before the billing rule
+			wantProj:  "TEAM", // acme/* matches before the billing rule
 			wantType:  "Story",
 		},
 		{

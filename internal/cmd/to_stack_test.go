@@ -79,7 +79,7 @@ func TestPROriginFetchRefs(t *testing.T) {
 	// Same-repo stack: stack heads come back in sameRepo, and only the bottom
 	// base ("main") lands in aux (interior bases "a" and "b" are already in
 	// sameRepo).
-	same, aux := prOriginFetchRefs("opentdf/tests", stackMembers(), "")
+	same, aux := prOriginFetchRefs("acme/tests", stackMembers(), "")
 	assert.Equal(t, []string{"a", "b", "c"}, same)
 	assert.Equal(t, []string{"main"}, aux)
 
@@ -89,7 +89,7 @@ func TestPROriginFetchRefs(t *testing.T) {
 	forkOnly := []stack.StackMember{{
 		Branch: "fix", PRNumber: 42, Base: "main", HeadSlug: "contrib/tests",
 	}}
-	same, aux = prOriginFetchRefs("opentdf/tests", forkOnly, "release/1.2")
+	same, aux = prOriginFetchRefs("acme/tests", forkOnly, "release/1.2")
 	assert.Empty(t, same)
 	assert.Equal(t, []string{"main", "release/1.2"}, aux)
 }

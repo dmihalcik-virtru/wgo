@@ -13,7 +13,7 @@ func TestParseBasic(t *testing.T) {
 
 ## Active Branches
 
-- **virtru/wgo:feat/plan-parser** — Add initial plan file parsing
+- **acme/wgo:feat/plan-parser** — Add initial plan file parsing
 
 ## Notes
 
@@ -23,7 +23,7 @@ This is a note
 	plan, err := Parse(content)
 	require.NoError(t, err, "Parse failed")
 
-	entry := plan.GetBranch("virtru/wgo", "feat/plan-parser")
+	entry := plan.GetBranch("acme/wgo", "feat/plan-parser")
 	require.NotNil(t, entry, "expected to find branch entry")
 	assert.Equal(t, "Add initial plan file parsing", entry.Reason)
 
@@ -35,8 +35,8 @@ func TestRoundTrip(t *testing.T) {
 
 ## Active Branches
 
-- **virtru/wgo:feat/plan-parser** — Add initial plan file parsing
-- **virtru/api:fix/auth** — Fix auth bug
+- **acme/wgo:feat/plan-parser** — Add initial plan file parsing
+- **acme/api:fix/auth** — Fix auth bug
 
 ## Notes
 
@@ -52,11 +52,11 @@ Some manual notes here.
 	plan2, err := Parse(rendered)
 	require.NoError(t, err, "Parse of rendered content failed")
 
-	entry1 := plan2.GetBranch("virtru/wgo", "feat/plan-parser")
+	entry1 := plan2.GetBranch("acme/wgo", "feat/plan-parser")
 	require.NotNil(t, entry1, "expected to find first branch after round-trip")
 	assert.Equal(t, "Add initial plan file parsing", entry1.Reason, "expected reason preserved after round-trip")
 
-	entry2 := plan2.GetBranch("virtru/api", "fix/auth")
+	entry2 := plan2.GetBranch("acme/api", "fix/auth")
 	assert.NotNil(t, entry2, "expected to find second branch after round-trip")
 
 	assert.Contains(t, plan2.Notes, "Some manual notes")
@@ -149,8 +149,8 @@ func TestBackwardCompatOldPlanFormat(t *testing.T) {
 
 ## Active Branches
 
-- **virtru/wgo:feat/plan-parser** — Add initial plan file parsing
-- **virtru/api:fix/auth** — Fix auth bug
+- **acme/wgo:feat/plan-parser** — Add initial plan file parsing
+- **acme/api:fix/auth** — Fix auth bug
 
 ## Notes
 
@@ -164,7 +164,7 @@ Some notes.
 	plan2, err := Parse(rendered)
 	require.NoError(t, err, "Parse of rendered content failed")
 
-	entry1 := plan2.GetBranch("virtru/wgo", "feat/plan-parser")
+	entry1 := plan2.GetBranch("acme/wgo", "feat/plan-parser")
 	require.NotNil(t, entry1)
 	assert.Empty(t, entry1.SpecPath, "old format should not create SpecPath")
 }
@@ -174,7 +174,7 @@ func TestSpecPathRoundTrip(t *testing.T) {
 
 ## Active Branches
 
-- **virtru/wgo:feat/spec** — Add spec feature 📄 spec/WGO-101.md
+- **acme/wgo:feat/spec** — Add spec feature 📄 spec/WGO-101.md
 
 ## Notes
 `
@@ -182,7 +182,7 @@ func TestSpecPathRoundTrip(t *testing.T) {
 	plan, err := Parse(content)
 	require.NoError(t, err, "Parse failed")
 
-	entry := plan.GetBranch("virtru/wgo", "feat/spec")
+	entry := plan.GetBranch("acme/wgo", "feat/spec")
 	require.NotNil(t, entry, "expected to find branch")
 	assert.Equal(t, "spec/WGO-101.md", entry.SpecPath)
 
@@ -192,7 +192,7 @@ func TestSpecPathRoundTrip(t *testing.T) {
 	plan2, err := Parse(rendered)
 	require.NoError(t, err, "Parse of rendered content failed")
 
-	entry2 := plan2.GetBranch("virtru/wgo", "feat/spec")
+	entry2 := plan2.GetBranch("acme/wgo", "feat/spec")
 	require.NotNil(t, entry2)
 	assert.Equal(t, "spec/WGO-101.md", entry2.SpecPath, "spec path not preserved in round-trip")
 }
