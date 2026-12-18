@@ -734,7 +734,7 @@ gh_stack = "auto"
 # project         = "WGO"    # informational project key
 # default_project = "WGO"    # fallback project used by: wgo add --jira
 # default_type    = "Task"   # fallback issue type used by: wgo add --jira
-# board           = 305      # default board id used by: wgo dash
+# board           = 42       # default board id used by: wgo dash
 # site            = "your-org.atlassian.net"  # optional; auto-detected from twg when omitted
 #
 # This site's custom field IDs, for the ticket facts in "wgo dash". Each is

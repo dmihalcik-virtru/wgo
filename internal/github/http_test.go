@@ -44,8 +44,8 @@ func TestGetPRStatus_HappyPath(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assertCommonHeaders(t, r)
 		assert.Equal(t, http.MethodGet, r.Method)
-		assert.Equal(t, "/repos/virtru/wgo/pulls", r.URL.Path)
-		assert.Equal(t, "virtru:feature", r.URL.Query().Get("head"))
+		assert.Equal(t, "/repos/acme/wgo/pulls", r.URL.Path)
+		assert.Equal(t, "acme:feature", r.URL.Query().Get("head"))
 		assert.Equal(t, "open", r.URL.Query().Get("state"))
 		w.Header().Set("ETag", `"abc123"`)
 		_, _ = w.Write([]byte(`[{
@@ -53,14 +53,14 @@ func TestGetPRStatus_HappyPath(t *testing.T) {
 			"state": "open",
 			"title": "feat: add stuff",
 			"body": "PR body",
-			"html_url": "https://github.com/virtru/wgo/pull/7",
+			"html_url": "https://github.com/acme/wgo/pull/7",
 			"merged_at": null,
-			"head": {"ref": "feature", "sha": "deadbeef", "repo": {"full_name": "virtru/wgo"}},
+			"head": {"ref": "feature", "sha": "deadbeef", "repo": {"full_name": "acme/wgo"}},
 			"user": {"login": "alice"}
 		}]`))
 	}))
 	defer srv.Close()
-	c := newTestClient(t, srv, "virtru/wgo")
+	c := newTestClient(t, srv, "acme/wgo")
 
 	pr, err := c.GetPRStatus("/tmp/repo", "feature")
 	require.NoError(t, err)
@@ -69,7 +69,7 @@ func TestGetPRStatus_HappyPath(t *testing.T) {
 	assert.Equal(t, "open", pr.State)
 	assert.Equal(t, "feature", pr.Branch)
 	assert.Equal(t, "deadbeef", pr.HeadSHA)
-	assert.Equal(t, "https://github.com/virtru/wgo/pull/7", pr.URL)
+	assert.Equal(t, "https://github.com/acme/wgo/pull/7", pr.URL)
 	assert.Equal(t, "alice", pr.Author)
 	assert.False(t, pr.IsMerged())
 	assert.False(t, pr.IsClosed())
@@ -80,7 +80,7 @@ func TestGetPRStatus_NoPR(t *testing.T) {
 		_, _ = w.Write([]byte(`[]`))
 	}))
 	defer srv.Close()
-	c := newTestClient(t, srv, "virtru/wgo")
+	c := newTestClient(t, srv, "acme/wgo")
 
 	pr, err := c.GetPRStatus("/tmp/repo", "feature")
 	require.NoError(t, err)
@@ -95,13 +95,13 @@ func TestGetPRStatus_MergedSetsState(t *testing.T) {
 			"state":     "closed",
 			"title":     "merged PR",
 			"merged_at": merged.Format(time.RFC3339),
-			"head":      map[string]any{"ref": "branch", "sha": "abc", "repo": map[string]any{"full_name": "virtru/wgo"}},
+			"head":      map[string]any{"ref": "branch", "sha": "abc", "repo": map[string]any{"full_name": "acme/wgo"}},
 			"user":      map[string]any{"login": "bob"},
 		}
 		_ = json.NewEncoder(w).Encode([]map[string]any{body})
 	}))
 	defer srv.Close()
-	c := newTestClient(t, srv, "virtru/wgo")
+	c := newTestClient(t, srv, "acme/wgo")
 
 	pr, err := c.GetPRStatus("/tmp/repo", "branch")
 	require.NoError(t, err)
@@ -121,7 +121,7 @@ func TestGetPRStatus_NoTokenReturnsNil(t *testing.T) {
 	c := NewClient(
 		WithBaseURL(srv.URL),
 		// no token, no gh on PATH guarantee — make resolver fail explicitly
-		WithSlugResolver(func(string) (string, error) { return "virtru/wgo", nil }),
+		WithSlugResolver(func(string) (string, error) { return "acme/wgo", nil }),
 	)
 	// Force token failure.
 	c.tokens.SetToken("")
@@ -418,46 +418,46 @@ func TestCurrentUser_EmptyLoginIsError(t *testing.T) {
 
 func TestPRBranch_PackageLevel(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "/repos/virtru/wgo/pulls/3", r.URL.Path)
-		_, _ = w.Write([]byte(`{"number":3,"head":{"ref":"my-branch","sha":"s","repo":{"full_name":"virtru/wgo"}}}`))
+		assert.Equal(t, "/repos/acme/wgo/pulls/3", r.URL.Path)
+		_, _ = w.Write([]byte(`{"number":3,"head":{"ref":"my-branch","sha":"s","repo":{"full_name":"acme/wgo"}}}`))
 	}))
 	defer srv.Close()
 	// Replace package-level client for this test.
 	prev := defaultClientInstance
-	defaultClientInstance = newTestClient(t, srv, "virtru/wgo")
+	defaultClientInstance = newTestClient(t, srv, "acme/wgo")
 	defer func() { defaultClientInstance = prev }()
 
-	branch, err := PRBranch("virtru", "wgo", 3)
+	branch, err := PRBranch("acme", "wgo", 3)
 	require.NoError(t, err)
 	assert.Equal(t, "my-branch", branch)
 }
 
 func TestIssueTitle_PackageLevel(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "/repos/virtru/wgo/issues/12", r.URL.Path)
+		assert.Equal(t, "/repos/acme/wgo/issues/12", r.URL.Path)
 		_, _ = w.Write([]byte(`{"title":"My Issue"}`))
 	}))
 	defer srv.Close()
 	prev := defaultClientInstance
-	defaultClientInstance = newTestClient(t, srv, "virtru/wgo")
+	defaultClientInstance = newTestClient(t, srv, "acme/wgo")
 	defer func() { defaultClientInstance = prev }()
 
-	title, err := IssueTitle("virtru", "wgo", 12)
+	title, err := IssueTitle("acme", "wgo", 12)
 	require.NoError(t, err)
 	assert.Equal(t, "My Issue", title)
 }
 
 func TestRepoDefaultBranch_PackageLevel(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "/repos/virtru/wgo", r.URL.Path)
+		assert.Equal(t, "/repos/acme/wgo", r.URL.Path)
 		_, _ = w.Write([]byte(`{"default_branch":"main"}`))
 	}))
 	defer srv.Close()
 	prev := defaultClientInstance
-	defaultClientInstance = newTestClient(t, srv, "virtru/wgo")
+	defaultClientInstance = newTestClient(t, srv, "acme/wgo")
 	defer func() { defaultClientInstance = prev }()
 
-	branch, err := RepoDefaultBranch("virtru", "wgo")
+	branch, err := RepoDefaultBranch("acme", "wgo")
 	require.NoError(t, err)
 	assert.Equal(t, "main", branch)
 }
@@ -619,11 +619,11 @@ func TestSlugFromRemoteURL(t *testing.T) {
 }
 
 func TestParseGitHubSlugFromRemoteList(t *testing.T) {
-	out := `origin git@github.com:virtru/wgo.git (fetch)
-origin git@github.com:virtru/wgo.git (push)
+	out := `origin git@github.com:acme/wgo.git (fetch)
+origin git@github.com:acme/wgo.git (push)
 upstream https://github.com/upstream-org/wgo.git`
 	got := parseGitHubSlugFromRemoteList(out)
-	assert.Equal(t, "virtru/wgo", got, "origin wins over upstream")
+	assert.Equal(t, "acme/wgo", got, "origin wins over upstream")
 
 	// no origin -> any URL counts
 	out2 := `upstream https://github.com/upstream-org/wgo.git`
@@ -640,13 +640,13 @@ func TestSlugFromGitConfig(t *testing.T) {
 	cfg := `[core]
 	repositoryformatversion = 0
 [remote "origin"]
-	url = git@github.com:virtru/wgo.git
+	url = git@github.com:acme/wgo.git
 	fetch = +refs/heads/*:refs/remotes/origin/*
 [remote "fork"]
 	url = https://github.com/fork-org/wgo.git
 `
 	got := slugFromGitConfigContent(cfg)
-	assert.Equal(t, "virtru/wgo", got, "origin wins")
+	assert.Equal(t, "acme/wgo", got, "origin wins")
 
 	cfg2 := `[remote "fork"]
 	url = https://github.com/fork-org/wgo.git

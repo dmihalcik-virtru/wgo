@@ -24,8 +24,8 @@ func writeReviewRun(t *testing.T, runsDir, label string, mod time.Time) string {
 		t.Fatal(err)
 	}
 	ledger := strings.Join([]string{
-		`{"kind":"pr_authored","url":"https://github.com/virtru/wgo/pull/75","repo":"virtru/wgo","number":75,"title":"feat(dash): snapshot API","state":"merged","created":"2026-02-03T00:00:00Z","tickets":["WGO-12"]}`,
-		`{"kind":"pr_authored","url":"https://github.com/virtru/wgo/pull/9","repo":"virtru/wgo","number":9,"title":"feat(dash): live explorer","state":"merged","created":"2026-03-03T00:00:00Z","tickets":[]}`,
+		`{"kind":"pr_authored","url":"https://github.com/acme/wgo/pull/75","repo":"acme/wgo","number":75,"title":"feat(dash): snapshot API","state":"merged","created":"2026-02-03T00:00:00Z","tickets":["WGO-12"]}`,
+		`{"kind":"pr_authored","url":"https://github.com/acme/wgo/pull/9","repo":"acme/wgo","number":9,"title":"feat(dash): live explorer","state":"merged","created":"2026-03-03T00:00:00Z","tickets":[]}`,
 		`{"kind":"jira","key":"WGO-12","summary":"Retry manifest fetches","url":"https://example.atlassian.net/browse/WGO-12","status":"Done","created":"2026-01-15T00:00:00Z"}`,
 		`{"kind":"jira","key":"WGO-99","summary":"gh-70 dash","url":"https://example.atlassian.net/browse/WGO-99","status":"Done","created":"2026-01-15T00:00:00Z"}`,
 		``,
@@ -385,9 +385,9 @@ func TestComputeLinksMatchesExactIdentityOnly(t *testing.T) {
 	s := liveFixture(time.Now())
 	links := computeLinks(s, ix.state.Load().runs)
 
-	pr75, pr76 := prNodeID("virtru/wgo", 75), prNodeID("virtru/wgo", 76)
+	pr75, pr76 := prNodeID("acme/wgo", 75), prNodeID("acme/wgo", 76)
 	got, ok := links.Entities[pr75]
-	if !ok || got.Run != "newer" || got.URL != "/review/newer/#focus="+url.PathEscape("pr:https://github.com/virtru/wgo/pull/75") {
+	if !ok || got.Run != "newer" || got.URL != "/review/newer/#focus="+url.PathEscape("pr:https://github.com/acme/wgo/pull/75") {
 		t.Errorf("pr #75 link = %+v", got)
 	}
 	// #76 has the same title as the review run's #9, and the effort's label
@@ -467,11 +467,11 @@ func TestResolveEntityNeverMatchesGitHubKeyAlone(t *testing.T) {
 func TestLookupFocusesActiveEffortOrSaysNotActive(t *testing.T) {
 	c := newReviewServer(t, fixtureDash(t), NewReviewIndex(t.TempDir()))
 	for entity, focus := range map[string]string{
-		"pr:https://github.com/virtru/wgo/pull/75": prNodeID("virtru/wgo", 75),
-		"ticket:WGO-12": jiraTicketID("WGO-12"),
-		"ticket:https://github.com/virtru/wgo/issues/70": githubTicketID("virtru/wgo", 70),
-		"effort:gh-70-dash": "effort:gh-70-dash",
-		"agent:claude-3":    "agent:claude-3",
+		"pr:https://github.com/acme/wgo/pull/75":       prNodeID("acme/wgo", 75),
+		"ticket:WGO-12":                                jiraTicketID("WGO-12"),
+		"ticket:https://github.com/acme/wgo/issues/70": githubTicketID("acme/wgo", 70),
+		"effort:gh-70-dash":                            "effort:gh-70-dash",
+		"agent:claude-3":                               "agent:claude-3",
 	} {
 		resp, body := fetch(t, c, "/lookup?entity="+url.QueryEscape(entity))
 		if resp.StatusCode != 200 {
@@ -488,7 +488,7 @@ func TestLookupFocusesActiveEffortOrSaysNotActive(t *testing.T) {
 		checkCSP(t, resp.Header.Get("Content-Security-Policy"), body)
 	}
 
-	for _, entity := range []string{"pr:https://github.com/virtru/wgo/pull/999", "ticket:WGO-404", "person:alice", "feat(dash): live explorer", "pr:<script>alert(1)</script>"} {
+	for _, entity := range []string{"pr:https://github.com/acme/wgo/pull/999", "ticket:WGO-404", "person:alice", "feat(dash): live explorer", "pr:<script>alert(1)</script>"} {
 		resp, body := fetch(t, c, "/lookup?entity="+url.QueryEscape(entity))
 		if resp.StatusCode != http.StatusNotFound || !strings.Contains(body, "<title>wgo dash — not active</title>") ||
 			!strings.Contains(body, "<h1>wgo dash</h1>") || !strings.Contains(body, "is not active") || strings.Contains(body, "<script") {

@@ -21,21 +21,21 @@ func fixtureContext() *models.Context {
 	return &models.Context{
 		SchemaVersion: models.ContextSchemaVersion,
 		Repo:          "wgo",
-		RepoURL:       "https://github.com/virtru/wgo",
+		RepoURL:       "https://github.com/acme/wgo",
 		Branch:        "WGO-130-statusline-context-api",
 		Status:        "modified",
 		Changes:       models.GitStatus{Modified: 2, Added: 1},
 		Dirty:         true,
 		Ahead:         1,
 		Behind:        0,
-		Remote:        "https://github.com/virtru/wgo.git",
-		BranchURL:     "https://github.com/virtru/wgo/tree/WGO-130-statusline-context-api",
+		Remote:        "https://github.com/acme/wgo.git",
+		BranchURL:     "https://github.com/acme/wgo/tree/WGO-130-statusline-context-api",
 		Commit: models.CommitInfo{
 			Hash:    "abc1234",
 			Message: "do a thing",
 			Author:  "dev@example.com",
 			Date:    time.Time{},
-			URL:     "https://github.com/virtru/wgo/commit/abc1234",
+			URL:     "https://github.com/acme/wgo/commit/abc1234",
 		},
 		Ticket:       "WGO-130",
 		JiraStatus:   "In Review",
@@ -46,11 +46,11 @@ func fixtureContext() *models.Context {
 			Number:         42,
 			Title:          "Add context",
 			State:          "open",
-			URL:            "https://github.com/virtru/wgo/pull/42",
+			URL:            "https://github.com/acme/wgo/pull/42",
 			ReviewDecision: "APPROVED",
 			Checks: models.CIStatus{
 				State: "success", Passed: 3, Total: 3,
-				URL: "https://github.com/virtru/wgo/pull/42/checks",
+				URL: "https://github.com/acme/wgo/pull/42/checks",
 			},
 		}},
 		Siblings: []models.SiblingRef{{Name: "wgo-2", Branch: "main", Status: "clean"}},
@@ -100,9 +100,9 @@ func TestJSONFieldParity(t *testing.T) {
 		`"tasks"`, `"bullet": "○"`, `"text": "implement context"`,
 		`"prs"`, `"number": 42`,
 		`"review_decision": "APPROVED"`, `"checks"`, `"state": "success"`,
-		`"url": "https://github.com/virtru/wgo/pull/42/checks"`,
+		`"url": "https://github.com/acme/wgo/pull/42/checks"`,
 		`"siblings"`, `"name": "wgo-2"`,
-		`"url": "https://github.com/virtru/wgo/commit/abc1234"`,
+		`"url": "https://github.com/acme/wgo/commit/abc1234"`,
 	} {
 		assert.Contains(t, out, want, "JSON output missing %q", want)
 	}
@@ -370,7 +370,7 @@ func TestRenderTextPRLookupStates(t *testing.T) {
 			name: "stale refs after a failed refresh keep the PR line and date it",
 			prs: []models.PRRef{{
 				Number: 42, Title: "Add context", State: "open",
-				URL: "https://github.com/virtru/wgo/pull/42",
+				URL: "https://github.com/acme/wgo/pull/42",
 			}},
 			lookup: &models.PRLookupRef{
 				FetchedAt: &twoHoursAgo,

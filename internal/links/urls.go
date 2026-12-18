@@ -83,8 +83,8 @@ func IssueURL(remoteURL string, number int) string {
 	return fmt.Sprintf("%s/issues/%d", base, number)
 }
 
-// JiraIssueURL returns the browse URL for a Jira issue key (e.g. "DSPX-3397").
-// site is the Jira host, e.g. "virtru.atlassian.net". Returns "" if either is empty.
+// JiraIssueURL returns the browse URL for a Jira issue key (e.g. "TEAM-3397").
+// site is the Jira host, e.g. "acme.atlassian.net". Returns "" if either is empty.
 func JiraIssueURL(site, key string) string {
 	if site == "" || key == "" {
 		return ""

@@ -133,8 +133,8 @@ var addCmd = &cobra.Command{
 If the first argument is a Jira ticket ID or GitHub issue, also creates
 jj workspaces for one or more repos, branching from the default branch:
 
-  wgo add DSPX-2674 remove volume directive
-  wgo add DSPX-2674 remove volume directive -r virtru/platform -r virtru/cli
+  wgo add TEAM-2674 remove volume directive
+  wgo add TEAM-2674 remove volume directive -r acme/platform -r acme/cli
   wgo add 42 improve test coverage
   wgo add '#42' improve test coverage
   wgo add owner/repo#42 improve test coverage
@@ -152,7 +152,7 @@ Each repo gets a new bookmark and workspace at:
 
 The branches are pushed to origin. The shared root is printed to stdout
 so you can cd into it:
-  cd $(wgo add DSPX-2674 my task)
+  cd $(wgo add TEAM-2674 my task)
 
 With 2+ repos, shared CLAUDE.md and AGENTS.md files are written at the shared
 root to orient coding agents (Claude Code, Antigravity, Codex) across them.
@@ -173,7 +173,7 @@ Scratch workspace (no ticket, explicit -r): creates the same shared root and
 workspaces, with a branch named from the description alone. Meant for
 experiments and cross-repo repros that are not headed for a PR, so no spec is
 scaffolded, Jira is never contacted, and nothing is pushed:
-  wgo add repro token refresh race -r virtru/platform -r virtru/cli
+  wgo add repro token refresh race -r acme/platform -r acme/cli
 
 Push a scratch branch later with jj git push --bookmark <branch> if it grows
 into real work.`,

@@ -19,68 +19,68 @@ func TestParseGitHubURL(t *testing.T) {
 	}{
 		{
 			name:      "PR URL",
-			url:       "https://github.com/virtru/wgo/pull/42",
-			wantOwner: "virtru",
+			url:       "https://github.com/acme/wgo/pull/42",
+			wantOwner: "acme",
 			wantRepo:  "wgo",
 			wantType:  URLTypePR,
 			wantIdent: "42",
 		},
 		{
 			name:      "branch URL",
-			url:       "https://github.com/virtru/wgo/tree/main",
-			wantOwner: "virtru",
+			url:       "https://github.com/acme/wgo/tree/main",
+			wantOwner: "acme",
 			wantRepo:  "wgo",
 			wantType:  URLTypeBranch,
 			wantIdent: "main",
 		},
 		{
 			name:      "branch with slashes",
-			url:       "https://github.com/virtru/wgo/tree/feature/auth/oauth",
-			wantOwner: "virtru",
+			url:       "https://github.com/acme/wgo/tree/feature/auth/oauth",
+			wantOwner: "acme",
 			wantRepo:  "wgo",
 			wantType:  URLTypeBranch,
 			wantIdent: "feature/auth/oauth",
 		},
 		{
 			name:      "issue URL",
-			url:       "https://github.com/virtru/wgo/issues/123",
-			wantOwner: "virtru",
+			url:       "https://github.com/acme/wgo/issues/123",
+			wantOwner: "acme",
 			wantRepo:  "wgo",
 			wantType:  URLTypeIssue,
 			wantIdent: "123",
 		},
 		{
 			name:      "repo-only URL",
-			url:       "https://github.com/virtru/wgo",
-			wantOwner: "virtru",
+			url:       "https://github.com/acme/wgo",
+			wantOwner: "acme",
 			wantRepo:  "wgo",
 			wantType:  URLTypeBranch,
 			wantIdent: "",
 		},
 		{
 			name:      "repo URL with .git suffix",
-			url:       "https://github.com/virtru/wgo.git",
-			wantOwner: "virtru",
+			url:       "https://github.com/acme/wgo.git",
+			wantOwner: "acme",
 			wantRepo:  "wgo",
 			wantType:  URLTypeBranch,
 			wantIdent: "",
 		},
 		{
 			name:      "www.github.com",
-			url:       "https://www.github.com/virtru/wgo/pull/1",
-			wantOwner: "virtru",
+			url:       "https://www.github.com/acme/wgo/pull/1",
+			wantOwner: "acme",
 			wantRepo:  "wgo",
 			wantType:  URLTypePR,
 			wantIdent: "1",
 		},
-		{name: "not GitHub", url: "https://gitlab.com/virtru/wgo", wantErr: true},
-		{name: "missing repo", url: "https://github.com/virtru", wantErr: true},
-		{name: "invalid PR number", url: "https://github.com/virtru/wgo/pull/abc", wantErr: true},
-		{name: "invalid issue number", url: "https://github.com/virtru/wgo/issues/abc", wantErr: true},
-		{name: "unsupported URL type", url: "https://github.com/virtru/wgo/actions", wantErr: true},
-		{name: "PR URL missing number", url: "https://github.com/virtru/wgo/pull", wantErr: true},
-		{name: "tree URL missing branch", url: "https://github.com/virtru/wgo/tree", wantErr: true},
-		{name: "issues URL missing number", url: "https://github.com/virtru/wgo/issues", wantErr: true},
+		{name: "not GitHub", url: "https://gitlab.com/acme/wgo", wantErr: true},
+		{name: "missing repo", url: "https://github.com/acme", wantErr: true},
+		{name: "invalid PR number", url: "https://github.com/acme/wgo/pull/abc", wantErr: true},
+		{name: "invalid issue number", url: "https://github.com/acme/wgo/issues/abc", wantErr: true},
+		{name: "unsupported URL type", url: "https://github.com/acme/wgo/actions", wantErr: true},
+		{name: "PR URL missing number", url: "https://github.com/acme/wgo/pull", wantErr: true},
+		{name: "tree URL missing branch", url: "https://github.com/acme/wgo/tree", wantErr: true},
+		{name: "issues URL missing number", url: "https://github.com/acme/wgo/issues", wantErr: true},
 	}
 
 	for _, tt := range tests {
@@ -192,6 +192,6 @@ func TestIssueBranchName(t *testing.T) {
 }
 
 func TestRepoCloneURL(t *testing.T) {
-	got := RepoCloneURL("virtru", "wgo")
-	assert.Equal(t, "https://github.com/virtru/wgo.git", got)
+	got := RepoCloneURL("acme", "wgo")
+	assert.Equal(t, "https://github.com/acme/wgo.git", got)
 }
