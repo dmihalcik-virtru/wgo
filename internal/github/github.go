@@ -494,8 +494,7 @@ func (c *CLIClient) Available() bool {
 }
 
 // GetPRByNumber fetches PR details by number, resolving the repo slug
-// from repoPath's "origin" remote. Used by `wgo pr --open N` to translate
-// a PR number into a browser URL without shelling out to `gh`.
+// from repoPath's "origin" remote without shelling out to `gh`.
 func (c *CLIClient) GetPRByNumber(repoPath string, number int) (*PRInfo, error) {
 	slug, err := c.resolveSlug(repoPath)
 	if err != nil {
