@@ -330,7 +330,7 @@ func (c *Collector) assemble(ls *localState) (*Snapshot, []Job) {
 	if c.cfg.Identity != nil {
 		login, jira = c.cfg.Identity()
 	}
-	s.People = ResolvePeople(c.cfg.People, c.cfg.Pair, login, jira)
+	s.People = ResolvePeople(c.cfg.People, login, jira)
 	s.Sources[SourceGitHubPRs] = prTally.status()
 	s.Sources[SourceGitHubIssues] = issueTally.status()
 	s.Sources[SourceJira] = jiraTally.status()

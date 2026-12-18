@@ -24,7 +24,7 @@ func (c *Collector) sprintAssignees() []string {
 	}
 	var out []string
 	me := false
-	for _, p := range ResolvePeople(c.cfg.People, c.cfg.Pair, login, jira) {
+	for _, p := range ResolvePeople(c.cfg.People, login, jira) {
 		if p.Jira != "" {
 			out = append(out, p.Jira)
 		}

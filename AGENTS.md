@@ -17,7 +17,7 @@ wgo is a Go CLI for tracking local software development connected to GitHub repo
 Use Go 1.26 or newer. Install `jj` 0.42 or newer for runtime use and integration tests.
 
 ### Spec-Driven Development (Required for This Project)
-When working on a branch in `virtru/wgo` whose name contains a ticket ID, **you MUST read the corresponding spec file first** before writing any code. The spec is the authoritative source of requirements, acceptance criteria, and what is explicitly out of scope.
+When working on a branch in `dmihalcik-virtru/wgo` whose name contains a ticket ID, **you MUST read the corresponding spec file first** before writing any code. The spec is the authoritative source of requirements, acceptance criteria, and what is explicitly out of scope.
 
 - **Jira tickets:** `[A-Z]+-\d+` prefix (e.g., `WGO-112-wgo-join` → `spec/WGO-112.md`)
 - **GitHub Issues:** `gh-\d+` prefix (e.g., `gh-9-stacked-prs` → `spec/gh-9.md`)

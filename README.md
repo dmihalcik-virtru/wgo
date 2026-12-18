@@ -50,7 +50,7 @@ Developers with many branches, worktrees, and repos across multiple checkouts lo
 
 ### Debug What Actually Shipped
 
-- **`wgo rig new <name> --from-binary ./dsp`** — Check out every in-org module a released artifact
+- **`wgo rig new <name> --from-binary ./server`** — Check out every in-org module a released artifact
   depends on, each pinned to the commit it shipped from, wired together by a generated `go.work`
 - **`wgo rig verify`** — Prove the rig still resolves the versions the artifact recorded
 - See [Debugging a Shipped Artifact](#debugging-a-shipped-artifact-with-wgo-rig)
@@ -88,6 +88,7 @@ against the wgo source you have checked out.
 - Go 1.26 or later
 - [`jj`](https://jj-vcs.github.io/jj/latest/install-and-setup/) (Jujutsu) 0.42 or later — required at runtime
 - A `GITHUB_TOKEN` environment variable, **or** [GitHub CLI](https://cli.github.com/) (`gh`) installed for `gh auth token` to bootstrap credentials
+- *(Optional, for Jira integration)* [`twg`](https://teamworkgraph.com/) — Atlassian's Teamwork Graph CLI. All Jira features (`wgo dash` ticket/sprint views, `wgo add` Jira enrichment, and Jira collection in `wgo review`) are optional and degrade gracefully when `twg` is not installed.
 
 `wgo` no longer shells out to the `git` CLI for any operation — workspace,
 branch (bookmark), and remote management all go through `jj`. The GitHub
@@ -251,8 +252,8 @@ wgo plan
 
 ## Active Branches
 
-- **virtru/wgo:feat/plan-parser** — Add initial plan file parsing
-- **virtru/api:fix/auth** — Fixing auth token refresh bug
+- **acme/wgo:feat/plan-parser** — Add initial plan file parsing
+- **acme/api:fix/auth** — Fixing auth token refresh bug
 
 ## Notes
 
@@ -286,7 +287,7 @@ repositories. Efforts live in the `## Efforts` section of the plan and in
 Move the platform and SDK to the new key format.
 
 - platform:gh-71-rotate
-- opentdf/sdk:rotate-keys
+- acme/sdk:rotate-keys
 ```
 
 ```bash
@@ -323,7 +324,7 @@ REPO                 BRANCH               WHY                              STATU
 wgo                  main                 Testing phase 2 implementation   2M 7U
 gwq                  main                 —                                clean
 workset              main                 —                                clean
-virtru/platform      main                 —                                1M
+acme/platform        main                 —                                1M
 ```
 
 Status codes:
@@ -342,24 +343,24 @@ wgo to https://github.com/owner/repo/pull/42
 Given a GitHub URL, `wgo to` resolves it to a local worktree and prints the path to stdout. It handles PRs, branches, and issues:
 
 ```bash
-# PR — looks up the head branch via gh, creates a worktree
-wgo to https://github.com/virtru/platform/pull/123
+# PR — looks up the head branch via GitHub, creates a worktree
+wgo to https://github.com/acme/platform/pull/123
 
 # Branch — creates a worktree for the branch
-wgo to https://github.com/virtru/platform/tree/feature/auth
+wgo to https://github.com/acme/platform/tree/feature/auth
 
 # Issue — creates a new branch named "42-issue-title-slug"
-wgo to https://github.com/virtru/platform/issues/42
+wgo to https://github.com/acme/platform/issues/42
 ```
 
 **The trunk lives in `mains_dir`, everything else in `worktrees_dir`.** A bare repo URL or an explicit trunk URL resolves to the clone itself — that clone already *is* the trunk checkout, so there is no second copy of it:
 
 ```bash
-wgo to https://github.com/virtru/platform.git
-wgo to https://github.com/virtru/platform/tree/main
-# → ~/Documents/GitHub/mains/virtru/platform
+wgo to https://github.com/acme/platform.git
+wgo to https://github.com/acme/platform/tree/main
+# → ~/Documents/GitHub/mains/acme/platform
 
-wgo to https://github.com/virtru/platform/tree/feature/auth
+wgo to https://github.com/acme/platform/tree/feature/auth
 # → ~/Documents/GitHub/worktrees/feature-auth/platform
 ```
 
@@ -370,7 +371,7 @@ If the main clone has in-progress work on it, `wgo to` still prints the clone's 
 Progress messages go to stderr, so you can wrap it with `cd`:
 
 ```bash
-cd $(wgo to https://github.com/virtru/platform/pull/123)
+cd $(wgo to https://github.com/acme/platform/pull/123)
 ```
 
 Requires the [GitHub CLI](https://cli.github.com/) (`gh`) for PR and issue lookups.
@@ -427,7 +428,7 @@ _wgo_to() {
 Then just:
 
 ```bash
-wto https://github.com/virtru/platform/pull/123
+wto https://github.com/acme/platform/pull/123
 # you're now in the worktree
 ```
 
@@ -436,10 +437,10 @@ wto https://github.com/virtru/platform/pull/123
 A clone under `mains_dir` is the trunk checkout; wgo expects its `@` to be a clean empty change on trunk. When you start editing there instead of in a worktree, `wgo park` moves that work where it belongs:
 
 ```bash
-cd ~/Documents/GitHub/mains/virtru/platform
+cd ~/Documents/GitHub/mains/acme/platform
 
 wgo park --dry-run
-# @ in ~/Documents/GitHub/mains/virtru/platform is not on main
+# @ in ~/Documents/GitHub/mains/acme/platform is not on main
 #   2 change(s), 3 uncommitted file(s), no bookmark
 #   qpvuntsm fix: handle expired refresh tokens
 #   zzzzzzzz (no description)
@@ -486,7 +487,7 @@ dir = "/Users/you/Documents/GitHub/rigs"
 # module cache. Required — an empty list admits no dependency at all, so
 # `wgo rig new` rejects it rather than building a rig holding only the primary
 # module. Override per-run with --org.
-org_prefixes = ["github.com/opentdf"]
+org_prefixes = ["github.com/acme"]
 
 # Check out only each module's own subdirectory
 sparse = true
@@ -540,13 +541,6 @@ wgo status
 wgo dash
 ```
 
-Check your contribution heatmap for a weekly cadence review:
-
-```bash
-wgo contrib           # activity across all repos
-wgo contrib --weeks 4 # zoom out to the past month
-```
-
 See what PRs need your attention, then review your task list:
 
 ```bash
@@ -564,17 +558,12 @@ wgo add "respond to PR #142 review comments"
 # Start a tracked workspace from a GitHub issue, using its title and body
 wgo add '#42'                 # also accepts 42, gh-42, or owner/repo#42
 wgo add --github "fix token refresh" --github-labels bug
-
-# ... work happens ...
-
-wgo done "write tests"     # mark matching task complete
-wgo done "PR #142"         # fuzzy-matches against task text
 ```
 
 Pulse check when switching into a repo:
 
 ```bash
-cd ~/code/virtru/platform
+cd ~/code/acme/platform
 wgo .
 # repo:   platform
 # branch: fix/auth-refresh
@@ -605,7 +594,7 @@ wgo dash --md --query 'kind:pr'    # Markdown extract of open PRs across all rep
 Jump to an issue to start work — `wto` handles cloning, branch creation, and worktree setup in one command:
 
 ```bash
-wto https://github.com/virtru/platform/issues/42
+wto https://github.com/acme/platform/issues/42
 # clones repo if needed, creates branch "42-fix-auth-token", opens worktree
 # you're now in the worktree
 ```
@@ -625,19 +614,17 @@ wgo add "fix the retry logic in auth.go"
 wgo add "update CHANGELOG"
 ```
 
-While working, keep an eye on status and close tasks as you go:
+While working, keep an eye on status:
 
 ```bash
 wgo .                          # in-context pulse check
 wgo status --watch             # monitor multiple repos while context-switching
-wgo done "reproduce"           # close completed tasks
-wgo done "regression test"
 ```
 
 After pushing, jump to your PR:
 
 ```bash
-wto https://github.com/virtru/platform/pull/123
+wto https://github.com/acme/platform/pull/123
 wgo .            # confirm branch, PR status, and CI checks
 ```
 
@@ -662,9 +649,9 @@ wgo dash --md --query 'kind:pr;move:you'
 One command to get the code locally in an isolated worktree — no manual `gh pr checkout`, no branch collision with your own work in progress:
 
 ```bash
-wto https://github.com/virtru/platform/pull/156
+wto https://github.com/acme/platform/pull/156
 # fetches PR branch into a new worktree
-# you're now in ~/code/virtru/platform-pr-156
+# you're now in ~/code/acme/platform-pr-156
 ```
 
 Confirm you're on the right branch and commit:
@@ -699,7 +686,6 @@ Find repos that haven't had recent activity:
 
 ```bash
 wgo status --filter stale          # repos with no commits recently
-wgo contrib --weeks 4              # see which repos you haven't touched
 ```
 
 Check for trunk checkouts that have drifted — stranded work, or a leftover
@@ -707,8 +693,8 @@ Check for trunk checkouts that have drifted — stranded work, or a leftover
 
 ```bash
 wgo doctor
-#   ~/Documents/GitHub/mains/virtru/platform
-#     work stranded on @ (2 change(s)); run `wgo park ~/Documents/GitHub/mains/virtru/platform`
+#   ~/Documents/GitHub/mains/acme/platform
+#     work stranded on @ (2 change(s)); run `wgo park ~/Documents/GitHub/mains/acme/platform`
 #     to move it to ~/Documents/GitHub/worktrees/fix-auth/platform
 ```
 
@@ -718,9 +704,9 @@ Always preview before removing anything:
 
 ```bash
 wgo clean --dry-run
-# Would remove worktree: ~/code/virtru/platform-pr-156 (PR #156 merged)
+# Would remove worktree: ~/code/acme/platform-pr-156 (PR #156 merged)
 # Would remove branch:   fix/old-auth (merged to main 3 weeks ago)
-# Would remove worktree: ~/code/virtru/api-pr-98 (PR #98 closed)
+# Would remove worktree: ~/code/acme/api-pr-98 (PR #98 closed)
 # 3 items total. Run without --dry-run to remove.
 ```
 
@@ -851,10 +837,10 @@ under `rig.dir`, not `worktrees_dir`; `wgo ls`, `wgo status`, `wgo clean` and
 # From the shipped binary — best fidelity: build info records the versions that
 # were actually linked, rather than re-deriving them and risking a different
 # resolution.
-cd $(wgo rig new dsp-2.7.1 --from-binary ./dsp)
+cd $(wgo rig new server-2.7.1 --from-binary ./server)
 
 # Or from the artifact's tagged source, whose dependency set is read with `go list`
-cd $(wgo rig new dsp-2.7.1 --from virtru-corp/data-security-platform@v2.7.1)
+cd $(wgo rig new server-2.7.1 --from acme/server@v2.7.1)
 ```
 
 `wgo rig new` prints **only the rig path** to stdout, so it composes with `cd`.
@@ -864,21 +850,21 @@ Before running any `go` command in a rig, point `GOWORK` at the rig's `go.work` 
 the checkouts ship their own, and Go's upward search finds those first:
 
 ```bash
-source env.sh                            # written into the rig
-eval "$(wgo rig show dsp-2.7.1 --env)"   # or, from anywhere
+source env.sh                               # written into the rig
+eval "$(wgo rig show server-2.7.1 --env)"   # or, from anywhere
 ```
 
 ### What you get
 
 ```
-~/Documents/GitHub/rigs/dsp-2.7.1/
+~/Documents/GitHub/rigs/server-2.7.1/
 ├── rig.toml     # the manifest: pins, members, sparse sets, baseline versions
 ├── go.work      # binds every checkout together
 ├── env.sh       # exports GOWORK
 └── src/
-    ├── data-security-platform-v2.7.1/
+    ├── server-v2.7.1/
     ├── platform-service-v0.11.6/      # sparse: only ./service is materialised
-    └── otdfctl-v0.26.2/
+    └── cli-v0.26.2/
 ```
 
 Checkouts are **sparse by default** — a monorepo checked out in full, once per
@@ -898,7 +884,7 @@ quietly not what shipped. Two commands cover the two ways that happens.
 ```bash
 # Third-party drift: does MVS across the rig still resolve every dependency to
 # the version the artifact recorded?
-wgo rig verify dsp-2.7.1
+wgo rig verify server-2.7.1
 wgo rig verify --all                    # the whole module graph, not just the
                                         # modules contributing packages
 wgo rig verify --freeze                 # pin drifted versions back to baseline
@@ -912,10 +898,10 @@ wgo rig verify --format json            # for CI
 # moves anything itself, because restoring a pin discards whatever you moved it to.
 wgo rig doctor
 
-#   ~/Documents/GitHub/rigs/dsp-2.7.1 [platform-service-v0.11.6]
-#     moved off its pin: opentdf/platform is pinned to service/v0.11.6 but sits on cccccccc5555.
+#   ~/Documents/GitHub/rigs/server-2.7.1 [platform-service-v0.11.6]
+#     moved off its pin: acme/platform is pinned to service/v0.11.6 but sits on cccccccc5555.
 #     put it back with `jj -R .../src/platform-service-v0.11.6 edit 6a5827d70000`,
-#     or re-materialise it with `wgo rig sync dsp-2.7.1`
+#     or re-materialise it with `wgo rig sync server-2.7.1`
 ```
 
 `wgo .` and `wgo statusline` both lead with a `⚓ <rig>@<pin>` segment inside a
@@ -925,19 +911,19 @@ bookmark, nothing to be ahead or behind of, and no PR to find.
 ### Keeping a rig current
 
 ```bash
-wgo rig sync dsp-2.7.1              # re-resolve pins and bring checkouts back in line
+wgo rig sync server-2.7.1           # re-resolve pins and bring checkouts back in line
 wgo rig sync --prune                # also drop checkouts no member needs
 wgo rig sync --dry-run              # preview
 
-wgo rig add dsp-2.7.1 -m github.com/opentdf/platform/sdk@v0.4.2   # by hand
+wgo rig add server-2.7.1 -m github.com/acme/platform/sdk@v0.4.2   # by hand
 ```
 
 ### Managing rigs
 
 ```bash
 wgo rig ls                          # table on a TTY, one path per line when piped
-wgo rig show dsp-2.7.1              # modules, pins, sparse sets
-wgo rig rm dsp-2.7.1                # forget the jj workspaces, then delete the tree
+wgo rig show server-2.7.1           # modules, pins, sparse sets
+wgo rig rm server-2.7.1             # forget the jj workspaces, then delete the tree
 ```
 
 Use `wgo rig rm` rather than `rm -rf`: the rig registered a jj workspace in each
@@ -978,7 +964,8 @@ wgo review prompt --list                  # list embedded rubric & analysis stag
 
 Collection is read-only: GitHub talks directly to `api.github.com` using
 `GITHUB_TOKEN` (or `gh auth token`; add `read:org` scope for the team map),
-Jira uses `twg` when available (on `PATH` or `~/.local/bin/twg`), and local
+Jira uses Atlassian's [`twg`](https://teamworkgraph.com/) CLI when available
+(on `PATH` or `~/.local/bin/twg`), and local
 repos and commit heatmaps are read in-process. Closed calendar months are
 cached under `~/.wgo/cache/review/raw/` so subsequent runs only fetch the
 current month.
@@ -1433,11 +1420,10 @@ jira = "alice@example.com" # Jira account ID, email or currentUser() (optional)
 name = "Alice"             # display name (optional)
 ```
 
-Without entries it follows `[pair]`'s teammate. You (the authenticated
+You (the authenticated
 GitHub user) are always added once wgo knows your login; until then nobody
 is marked as you, and counts that need your own PRs, such as merges per
-day, stay unknown. A `[pair]` teammate that is not a bare GitHub login is
-not followed, with a warning. An entry without a GitHub
+day, stay unknown. An entry without a GitHub
 login, with something else in its place (`@alice`, an email, a team), or
 repeating another entry's login stops `wgo dash` with an error naming the
 entry.
@@ -1490,8 +1476,11 @@ asked again a day later.
 
 ### Jira sprints and ticket facts
 
-`wgo` finds `twg` on `PATH` or at `~/.local/bin/twg`. Authenticate with
-`twg login`; use `twg doctor` to diagnose an expired or missing profile.
+Jira integration uses [`twg`](https://teamworkgraph.com/), Atlassian's Teamwork
+Graph CLI. `wgo` finds `twg` on `PATH` or at `~/.local/bin/twg` (authenticate
+with `twg login`; use `twg doctor` to diagnose an expired or missing profile).
+All Jira features are optional and degrade gracefully when `twg` is not
+installed.
 
 Ticket nodes carry the facts Jira reports through `twg`: summary, status
 category, type, priority, sprints, story points, parent epic, team,
@@ -1517,33 +1506,11 @@ discovered stays unknown, and the dashboard says which key to set. It never
 shows a blank as "none". Find a site's IDs in any ticket's JSON:
 `twg jira workitem field update-metadata --id TEAM-123 -o json`.
 
-To fill blank **Team Assignment** values below a Jira parent, preview the
-changes first, then opt in to Jira writes with `--apply`:
-
-```sh
-wgo jira team sync --parent DSPX-5729
-wgo jira team sync --parent DSPX-5729 --apply
-wgo jira team sync --team Signet
-wgo jira team sync --team Signet --apply
-```
-
-`--epic KEY` is an alias for `--parent KEY`. A team scope selects every epic
-with that Team Assignment. The command follows direct Jira parents through
-child epics, tickets, and sub-tasks. It sets only blank values, leaves an
-explicit child team intact, and stops at that child's subtree. Preview makes
-no Jira updates; `wgo .`, `wgo dash`, and other read-only commands never run
-this sync. Apply re-reads values before each update and reports changed,
-unchanged, skipped, and failed items. Re-running it leaves already assigned
-work unchanged. Only the resolved `Team Assignment` custom field is written;
-`twg`'s separate `--team` update flag is not used. If discovery cannot identify
-one exact field, set `[jira.fields] team = "customfield_<id>"` for the site.
-
 The board's sprints are cached for 15 minutes in
 `~/.wgo/cache/jira/sprints/board-<id>.json`. Each active sprint's search
 is bounded to 200 tickets that are unassigned or assigned to the people the
-dashboard follows: the `jira` values of `[[dash.people]]` (or of `[pair]`
-when it is empty), and `currentUser()` unless your own Jira identity is
-configured. A sprint with more is marked truncated. A Jira identity that
+dashboard follows: the `jira` values of `[[dash.people]]`, and
+`currentUser()` unless your own Jira identity is configured. A sprint with more is marked truncated. A Jira identity that
 Jira says does not exist is reported with the config key it came from, and
 the others' tickets are still shown; any other failure fails the sprint's
 search. A sprint whose
@@ -1718,8 +1685,6 @@ never shown as false or zero.
 | `wgo add "task"` | Add a task to your plan |
 | `wgo add '#42'` | Start a jj workspace and spec from a GitHub issue |
 | `wgo add --github "task"` | Create a GitHub issue, workspace, and spec |
-| `wgo done "pattern"` | Mark a matching task as complete |
-| `wgo cancel "pattern"` | Cancel a matching task |
 | `wgo ls` | List all discovered repositories |
 | `wgo status` | Dashboard across all discovered repos |
 | `wgo status --watch` | Live-updating status dashboard |
@@ -1731,8 +1696,6 @@ never shown as false or zero.
 | `wgo dash --md --query EXPR` | The query's rows as Markdown with links and provenance ([details](#queries-and-markdown-extracts)) |
 | `wgo pr triage` | Sort your open PRs into buckets and write a dated Markdown worklist |
 | `wgo pr triage --resync` | Update the newest triage worklist with PRs that closed, merged, or opened since |
-| `wgo contrib` | Contribution heatmap across repos |
-| `wgo contrib --weeks N` | Heatmap for the past N weeks |
 | `wgo clean --dry-run` | Preview what would be removed |
 | `wgo clean --worktrees` | Remove worktrees for merged/closed PRs |
 | `wgo clean --branches` | Remove local branches for merged PRs |
@@ -1850,29 +1813,6 @@ go vet ./...
 GOWORK=off go mod tidy
 GOWORK=off go -C rig mod tidy
 ```
-
-### Local CI Hooks
-
-If you are on Git 2.54 or newer, you can opt into repo-local CI hooks backed by
-tracked scripts in this repo:
-
-```bash
-# Install into worktree-local git config (default)
-./scripts/setup-local-hooks.sh install
-
-# Or install into shared repo-local config
-./scripts/setup-local-hooks.sh install --local
-
-# Inspect configured hooks
-./scripts/setup-local-hooks.sh status
-
-# Remove them again
-./scripts/setup-local-hooks.sh uninstall
-```
-
-The scripts live in `scripts/hooks/` and are checked in. The Git hook
-configuration is stored in your local repository metadata, so it is not checked
-in or shared via commits.
 
 ### Project Structure Details
 

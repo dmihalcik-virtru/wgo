@@ -210,9 +210,6 @@ func jiraIdentitySource(id string) string {
 				return fmt.Sprintf("jira of [[dash.people]] entry %d, github = %q", i+1, p.GitHub)
 			}
 		}
-		if cfg.Pair.TeammateJira == id {
-			return "[pair] teammate_jira"
-		}
 	}
 	return "a configured Jira identity"
 }

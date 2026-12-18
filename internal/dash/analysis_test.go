@@ -88,7 +88,6 @@ func TestPRFactsOmittedWhenUnknown(t *testing.T) {
 func TestAssembleAnalysisWiring(t *testing.T) {
 	a := newAsm(t)
 	a.c.cfg.People = []Person{{Login: "bob", Name: "Bob"}}
-	a.c.cfg.Pair = Person{Login: "carol"}
 	a.c.cfg.Identity = func() (string, string) { return "alice", "" }
 	w := a.ws("/w/wt/feature", "feature")
 	if err := prcache.Write(asmOrigin, asmMain, "feature", []models.PRRef{{Number: 4, State: "OPEN"}}); err != nil {
@@ -121,9 +120,9 @@ func TestAssembleAnalysisWiring(t *testing.T) {
 		t.Errorf("people %+v, want %+v", s.People, want)
 	}
 
-	// Without a cached identity nobody is me, and with nobody configured
-	// either, the pair alone is followed.
-	a.c.cfg.People, a.c.cfg.Identity = nil, nil
+	// Without a cached identity nobody is me, and only explicitly configured
+	// people are followed.
+	a.c.cfg.People, a.c.cfg.Identity = []Person{{Login: "carol"}}, nil
 	s, _ = a.build()
 	if want := []Person{{Login: "carol"}}; !slices.Equal(s.People, want) {
 		t.Errorf("people %+v, want %+v", s.People, want)
