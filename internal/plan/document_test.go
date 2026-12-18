@@ -389,16 +389,6 @@ func TestPlanBuiltInCode(t *testing.T) {
 	}
 }
 
-func TestRenderWithPairInsertsAfterActiveBranches(t *testing.T) {
-	in := "# Plan\n\n## Active Branches\n\n- **r:b** — why\n\n## Custom\n\nkeep\n"
-	p := mustParse(t, in)
-	got := p.RenderWithPair("Pat", map[string]BranchEntry{"r:b": {Repo: "r", Branch: "b", Reason: "why"}})
-	want := "# Plan\n\n## Active Branches\n\n- **r:b** — why\n\n## Active With Pat\n\n- **r:b** — why\n\n## Custom\n\nkeep\n"
-	if got != want {
-		t.Errorf("got %q want %q", got, want)
-	}
-}
-
 func TestDiagnosticsSortedByLine(t *testing.T) {
 	for _, name := range []string{"full.md", "malformed_efforts.md"} {
 		p := mustParse(t, readGolden(t, name))

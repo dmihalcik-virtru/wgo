@@ -20,8 +20,7 @@ type Person struct {
 }
 
 // ResolvePeople returns the people the dash follows. configured is
-// [[dash.people]] in order; when it is empty, pair ([pair]'s teammate) stands
-// in, if it has a login. login and jira are the authenticated GitHub login
+// [[dash.people]] in order. login and jira are the authenticated GitHub login
 // and Jira identity, either empty when unknown. When login is known, the
 // authenticated user is always included and marked Me: the configured entry
 // with that login, or else a new entry placed first. When it is not, nobody
@@ -31,15 +30,11 @@ type Person struct {
 // entry repeating an earlier login or lacking one is dropped. It returns nil
 // when nobody is known. It is pure: callers pass the identity they have
 // cached, never one fetched on the way.
-func ResolvePeople(configured []Person, pair Person, login, jira string) []Person {
-	src := configured
-	if len(src) == 0 && pair.Login != "" {
-		src = []Person{pair}
-	}
+func ResolvePeople(configured []Person, login, jira string) []Person {
 	var out []Person
 	seen := map[string]bool{}
 	me := -1
-	for _, p := range src {
+	for _, p := range configured {
 		key := strings.ToLower(p.Login)
 		if key == "" || seen[key] {
 			continue
