@@ -1,6 +1,6 @@
 github.com/cpuguy83/go-md2man/v2 v2.0.6/go.mod h1:oOW0eioCTA6cOiMLiUPZOpcVxMig6NIQQ7OS05n1F4g=
-github.com/dmihalcik-virtru/wgo v0.0.0-20261218171101-7f111e373ef2 h1:iYHzHSvcegXzhIbcG+9p/s0jpOomldh6pbqhq5qfYvY=
-github.com/dmihalcik-virtru/wgo v0.0.0-20261218171101-7f111e373ef2/go.mod h1:MF3hpIR/H+UqxZDziTCHXU1VbI35QNEIqbmT/6tRgCo=
+github.com/dmihalcik-virtru/wgo v0.1.0 h1:3Oer8yRMXJIYZBEj4nsvXgTH4H323KJaUw3fa1fZnM8=
+github.com/dmihalcik-virtru/wgo v0.1.0/go.mod h1:MF3hpIR/H+UqxZDziTCHXU1VbI35QNEIqbmT/6tRgCo=
 github.com/frankban/quicktest v1.14.6 h1:7Xjx+VpznH+oBnejlPUj8oUpdxnVs4f8XU8WnHkI4W8=
 github.com/frankban/quicktest v1.14.6/go.mod h1:4ptaffx2x8+WTWXmUCuVU6aPUX1/Mz7zb5vbUoiM6w0=
 github.com/fsnotify/fsnotify v1.9.0 h1:2Ml+OJNzbYCTzsxtv8vKSFD9PbJjmhYF14k/jKC7S9k=
