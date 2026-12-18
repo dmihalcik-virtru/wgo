@@ -17,9 +17,11 @@
 # Dependency directories (remove the comment below to include it)
 # vendor/
 
-# Go workspace file
+# Ignore ad hoc Go workspaces; track the repository workspace.
 go.work
 go.work.sum
+!/go.work
+!/go.work.sum
 
 # env file
 .env

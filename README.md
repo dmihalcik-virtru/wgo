@@ -77,8 +77,11 @@ go build -o wgo ./cmd/wgo
 go install ./cmd/wgo
 
 # Optionally install the wgo-rig plugin (enables `wgo rig ...`)
-(cd rig && go install ./cmd/wgo-rig)
+go install ./rig/cmd/wgo-rig
 ```
+
+The root `go.work` uses both modules from the checkout, so the plugin builds
+against the wgo source you have checked out.
 
 ### Prerequisites
 
@@ -827,7 +830,7 @@ wgo stack rm <branch>                # refuses if it has unmerged children
 
 > **Plugin:** `wgo rig` lives in the `rig/` Go submodule (`github.com/dmihalcik-virtru/wgo/rig`)
 > and is invoked by `wgo` as a `PATH` plugin (`wgo-rig`). From a checkout, install it with
-> `(cd rig && go install ./cmd/wgo-rig)`.
+> `go install ./rig/cmd/wgo-rig` from the repository root.
 
 A **rig** is a directory of jj workspaces, each pinned to the commit a released
 artifact shipped with, wired together by a generated `go.work`.
@@ -1843,8 +1846,9 @@ golangci-lint run
 # Check for common issues
 go vet ./...
 
-# Tidy dependencies
-go mod tidy
+# Tidy each module's standalone dependencies
+GOWORK=off go mod tidy
+GOWORK=off go -C rig mod tidy
 ```
 
 ### Local CI Hooks
