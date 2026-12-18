@@ -13,7 +13,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -247,101 +246,7 @@ func splitParentSuffix(reason string) (string, []string) {
 // Render renders the plan back to a string. Content the caller did not change
 // is written back byte-for-byte; see the package documentation.
 func (p *Plan) Render() string {
-	return p.RenderWithPair("", nil)
-}
-
-// RenderWithPair renders the plan and, when pairDisplayName is set and
-// activeWith is non-empty, inserts a generated "## Active With" section after
-// Active Branches. The activeWith map should be pre-computed by the caller via
-// FindActiveWithBranches.
-func (p *Plan) RenderWithPair(pairDisplayName string, activeWith map[string]BranchEntry) string {
-	var extra []string
-	if len(activeWith) > 0 && pairDisplayName != "" {
-		extra = append(extra, "## Active With "+pairDisplayName, "")
-		for _, key := range sortedKeys(activeWith) {
-			if key == "" {
-				continue
-			}
-			entry := activeWith[key]
-			entry.Parents = nil
-			extra = append(extra, renderBranchLine(entry))
-		}
-		extra = append(extra, "")
-	}
-	return p.render(extra)
-}
-
-// FindActiveWithBranches returns branches from ActiveBranches whose spec frontmatter
-// lists both myAuthor and pairAuthor in the authors field. specRootFinder maps
-// repo display names to their local filesystem paths.
-func (p *Plan) FindActiveWithBranches(myAuthor, pairAuthor string, specRootFinder func(repo string) string) map[string]BranchEntry {
-	result := make(map[string]BranchEntry)
-	if myAuthor == "" || pairAuthor == "" {
-		return result
-	}
-	for key, entry := range p.ActiveBranches {
-		if entry.SpecPath == "" {
-			continue
-		}
-		repoRoot := specRootFinder(entry.Repo)
-		if repoRoot == "" {
-			continue
-		}
-		fullPath := repoRoot + "/" + entry.SpecPath
-		authors := readSpecAuthors(fullPath)
-		if containsAuthorPlan(authors, myAuthor) && containsAuthorPlan(authors, pairAuthor) {
-			result[key] = entry
-		}
-	}
-	return result
-}
-
-// readSpecAuthors reads the authors list from a spec file's YAML frontmatter.
-// Returns nil on any error (file missing, parse error, etc.).
-func readSpecAuthors(path string) []string {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	// Extract frontmatter between first pair of --- delimiters.
-	content := string(data)
-	if !strings.HasPrefix(content, "---") {
-		return nil
-	}
-	rest := content[3:]
-	end := strings.Index(rest, "\n---")
-	if end < 0 {
-		return nil
-	}
-	fm := rest[:end]
-	// Parse authors: line from YAML using a minimal approach to avoid the yaml dependency.
-	for _, line := range strings.Split(fm, "\n") {
-		line = strings.TrimSpace(line)
-		if !strings.HasPrefix(line, "authors:") {
-			continue
-		}
-		val := strings.TrimSpace(strings.TrimPrefix(line, "authors:"))
-		// Expect YAML flow sequence: [a, b, c]
-		val = strings.Trim(val, "[]")
-		var authors []string
-		for _, a := range strings.Split(val, ",") {
-			a = strings.TrimSpace(a)
-			if a != "" {
-				authors = append(authors, a)
-			}
-		}
-		return authors
-	}
-	return nil
-}
-
-func containsAuthorPlan(authors []string, author string) bool {
-	for _, a := range authors {
-		if strings.EqualFold(a, author) {
-			return true
-		}
-	}
-	return false
+	return p.render()
 }
 
 // AddBranch adds or updates a branch entry.

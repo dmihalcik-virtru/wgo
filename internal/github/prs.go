@@ -4,27 +4,9 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/dmihalcik-virtru/wgo/models"
 )
-
-// ExtendedPRInfo contains pull request summary fields returned by GitHub search.
-type ExtendedPRInfo struct {
-	Number    int
-	Title     string
-	State     string // "open", "closed", "merged"
-	IsDraft   bool
-	URL       string
-	UpdatedAt time.Time
-	RepoOwner string
-	RepoName  string
-}
-
-// RepoSlug returns "owner/repo".
-func (p *ExtendedPRInfo) RepoSlug() string {
-	return p.RepoOwner + "/" + p.RepoName
-}
 
 func splitOwnerRepo(slug string) (owner, repo string) {
 	parts := strings.SplitN(slug, "/", 2)
@@ -32,17 +14,6 @@ func splitOwnerRepo(slug string) (owner, repo string) {
 		return parts[0], parts[1]
 	}
 	return slug, ""
-}
-
-// splitOwnerRepoFromAPIURL parses GitHub's repository_url shape
-// ("https://api.github.com/repos/owner/repo") and returns (owner, repo).
-func splitOwnerRepoFromAPIURL(repoURL string) (owner, repo string) {
-	const marker = "/repos/"
-	idx := strings.Index(repoURL, marker)
-	if idx < 0 {
-		return "", ""
-	}
-	return splitOwnerRepo(repoURL[idx+len(marker):])
 }
 
 // CurrentUser returns the authenticated GitHub username.
@@ -55,36 +26,6 @@ func (c *CLIClient) CurrentUser() (string, error) {
 		return "", fmt.Errorf("github /user returned empty login")
 	}
 	return u.Login, nil
-}
-
-// searchPRPageSize is the REST search page size searchPRs asks for, the most
-// GitHub allows.
-const searchPRPageSize = 100
-
-// searchPRs runs the GitHub Search API for issues/PRs and returns the items
-// as ExtendedPRInfo. q is the search query body (without the type filter).
-// It follows the result pages to the end, so it returns every match up to the
-// SearchLimit GitHub serves for one query; a failed page fails the call.
-func (c *CLIClient) searchPRs(q string) ([]ExtendedPRInfo, error) {
-	full := q + " is:pr"
-	var out []ExtendedPRInfo
-	for page := 1; ; page++ {
-		endpoint := fmt.Sprintf("/search/issues?q=%s&per_page=%d&page=%d", url.QueryEscape(full), searchPRPageSize, page)
-		var resp apiSearchResults
-		if err := c.getJSON(endpoint, &resp); err != nil {
-			return nil, err
-		}
-		for i := range resp.Items {
-			out = append(out, resp.Items[i].toExtendedPRInfo())
-		}
-		if len(resp.Items) < searchPRPageSize || len(out) >= resp.TotalCount || len(out) >= SearchLimit {
-			break
-		}
-	}
-	if out == nil {
-		out = []ExtendedPRInfo{}
-	}
-	return out, nil
 }
 
 // fetchCIStatus fetches the check-runs and legacy commit statuses for a head
@@ -234,14 +175,6 @@ func (c *CLIClient) listReviewsForPR(slug string, number int) ([]apiReview, erro
 		return nil, err
 	}
 	return out, nil
-}
-
-// ListPRsByAuthor returns open PRs authored by the given GitHub handle.
-func (c *CLIClient) ListPRsByAuthor(author string) ([]ExtendedPRInfo, error) {
-	if !c.Available() {
-		return nil, nil
-	}
-	return c.searchPRs(fmt.Sprintf("author:%s state:open", author))
 }
 
 // GetSpecFrontmatterForBranch fetches a raw spec file from a remote branch
