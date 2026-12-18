@@ -3,9 +3,9 @@ package cmd
 import (
 	"testing"
 
+	"github.com/dmihalcik-virtru/wgo/internal/jiracache"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/internal/jiracache"
 )
 
 // TestRunRefreshJiraWarmsCache: the background warmer fetches once and writes

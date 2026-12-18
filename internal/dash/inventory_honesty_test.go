@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/inventory"
-	"github.com/virtru/wgo/internal/prcache"
-	"github.com/virtru/wgo/models"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/inventory"
+	"github.com/dmihalcik-virtru/wgo/internal/prcache"
+	"github.com/dmihalcik-virtru/wgo/models"
 )
 
 // These tests pin the inventory's "unknown is never complete" rules: a set

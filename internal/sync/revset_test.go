@@ -6,8 +6,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/virtru/wgo/internal/jjtest"
-	wgosync "github.com/virtru/wgo/internal/sync"
+	"github.com/dmihalcik-virtru/wgo/internal/jjtest"
+	wgosync "github.com/dmihalcik-virtru/wgo/internal/sync"
 )
 
 // TestDAGRevset_ParsesAgainstRealJJ is the revset-drift canary, the sibling of

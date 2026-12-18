@@ -7,7 +7,7 @@ import (
 	"os/exec"
 	"time"
 
-	"github.com/virtru/wgo/models"
+	"github.com/dmihalcik-virtru/wgo/models"
 )
 
 // Fetcher performs the live (network) PR lookup for a repo/branch. cmd supplies

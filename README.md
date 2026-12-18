@@ -67,7 +67,7 @@ Developers with many branches, worktrees, and repos across multiple checkouts lo
 
 ```bash
 # Clone the repository
-git clone https://github.com/virtru/wgo.git
+git clone https://github.com/dmihalcik-virtru/wgo.git
 cd wgo
 
 # Build the binary
@@ -77,8 +77,11 @@ go build -o wgo ./cmd/wgo
 go install ./cmd/wgo
 
 # Optionally install the wgo-rig plugin (enables `wgo rig ...`)
-(cd rig && go install ./cmd/wgo-rig)
+go install ./rig/cmd/wgo-rig
 ```
+
+The root `go.work` uses both modules from the checkout, so the plugin builds
+against the wgo source you have checked out.
 
 ### Prerequisites
 
@@ -825,9 +828,9 @@ wgo stack rm <branch>                # refuses if it has unmerged children
 
 ## Debugging a Shipped Artifact with `wgo rig`
 
-> **Plugin:** `wgo rig` lives in the `rig/` Go submodule (`github.com/virtru/wgo/rig`)
-> and is invoked by `wgo` as a `PATH` plugin (`wgo-rig`). Install it with
-> `go install github.com/virtru/wgo/rig/cmd/wgo-rig@latest` or `(cd rig && go install ./cmd/wgo-rig)`.
+> **Plugin:** `wgo rig` lives in the `rig/` Go submodule (`github.com/dmihalcik-virtru/wgo/rig`)
+> and is invoked by `wgo` as a `PATH` plugin (`wgo-rig`). From a checkout, install it with
+> `go install ./rig/cmd/wgo-rig` from the repository root.
 
 A **rig** is a directory of jj workspaces, each pinned to the commit a released
 artifact shipped with, wired together by a generated `go.work`.
@@ -1843,8 +1846,9 @@ golangci-lint run
 # Check for common issues
 go vet ./...
 
-# Tidy dependencies
-go mod tidy
+# Tidy each module's standalone dependencies
+GOWORK=off go mod tidy
+GOWORK=off go -C rig mod tidy
 ```
 
 ### Local CI Hooks

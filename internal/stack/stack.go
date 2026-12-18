@@ -9,7 +9,7 @@ package stack
 import (
 	"sort"
 
-	"github.com/virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
 )
 
 // PRRef seeds stack resolution. Number is preferred; when it is zero, Branch is

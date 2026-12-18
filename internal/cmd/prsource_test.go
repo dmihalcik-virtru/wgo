@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmihalcik-virtru/wgo/internal/prcache"
+	"github.com/dmihalcik-virtru/wgo/models"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/internal/prcache"
-	"github.com/virtru/wgo/models"
 )
 
 // TestPRLookupProvenance pins when a cache Result earns a provenance block on

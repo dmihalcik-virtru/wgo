@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/internal/jjtest"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/jjtest"
 )
 
 // TestSmokeTemplate is the schema-drift canary required by the spec. If jj

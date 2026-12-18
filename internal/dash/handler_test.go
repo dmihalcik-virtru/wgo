@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/discovery"
+	"github.com/dmihalcik-virtru/wgo/internal/discovery"
 )
 
 // largeDash publishes a snapshot with 100 workspaces and 300 PR, ticket and

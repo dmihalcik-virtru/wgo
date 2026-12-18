@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
 )
 
 // driftClient is the jj surface drift detection needs. Tests inject a fake.

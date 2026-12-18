@@ -18,8 +18,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/dash"
-	"github.com/virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/dash"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
 )
 
 // realDataPRs is how many open PRs the fake GitHub serves alice: each names

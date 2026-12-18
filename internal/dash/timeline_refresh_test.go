@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/inventory"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/inventory"
 )
 
 // fakeTimelineGraphQL is a GitHub GraphQL endpoint serving PR timelines: each

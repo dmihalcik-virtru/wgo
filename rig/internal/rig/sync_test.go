@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dmihalcik-virtru/wgo/rig/internal/gomod"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/rig/internal/gomod"
 )
 
 // resolvedPlan is what a re-resolution of twoCheckoutManifest's source would

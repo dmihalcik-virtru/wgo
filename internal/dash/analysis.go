@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/virtru/wgo/internal/inventory"
+	"github.com/dmihalcik-virtru/wgo/internal/inventory"
 )
 
 // This file holds the snapshot types the analysis epic (gh-96) adds: PR facts

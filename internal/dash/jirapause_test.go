@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/jira"
-	"github.com/virtru/wgo/internal/jiracache"
+	"github.com/dmihalcik-virtru/wgo/internal/jira"
+	"github.com/dmihalcik-virtru/wgo/internal/jiracache"
 )
 
 // Errors modeled on twg v2 envelopes after the client unwraps their codes.

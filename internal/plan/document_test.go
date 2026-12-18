@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/virtru/wgo/internal/bujo"
+	"github.com/dmihalcik-virtru/wgo/internal/bujo"
 )
 
 func containsSubstring(list []string, sub string) bool {

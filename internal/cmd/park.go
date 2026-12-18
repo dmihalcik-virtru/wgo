@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	gh "github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
 	"github.com/spf13/cobra"
-	"github.com/virtru/wgo/internal/config"
-	gh "github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/jj"
 )
 
 var (

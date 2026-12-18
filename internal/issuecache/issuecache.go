@@ -25,9 +25,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/virtru/wgo/internal/atomicfile"
-	"github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/store"
+	"github.com/dmihalcik-virtru/wgo/internal/atomicfile"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 )
 
 // State describes the freshness of a cache lookup.

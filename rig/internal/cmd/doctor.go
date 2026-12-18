@@ -5,10 +5,10 @@ import (
 	"os"
 	"strings"
 
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/rig/internal/rig"
 	"github.com/spf13/cobra"
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/rig/internal/rig"
 )
 
 type doctorFinding struct {

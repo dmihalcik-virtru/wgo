@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/dmihalcik-virtru/wgo/internal/jjtest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/internal/jjtest"
 )
 
 func TestCheckWorkingCopyStale_FreshDirtyAndStale(t *testing.T) {

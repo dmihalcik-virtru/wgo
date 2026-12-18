@@ -9,10 +9,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/discovery"
-	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/internal/store"
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/discovery"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 )
 
 // resolveMainRepo returns the cleaned filesystem root of the main jj workspace

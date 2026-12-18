@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/virtru/wgo/internal/atomicfile"
-	"github.com/virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/atomicfile"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
 )
 
 const (

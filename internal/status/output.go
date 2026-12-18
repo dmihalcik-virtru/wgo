@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/virtru/wgo/internal/links"
-	"github.com/virtru/wgo/models"
+	"github.com/dmihalcik-virtru/wgo/internal/links"
+	"github.com/dmihalcik-virtru/wgo/models"
 )
 
 // RenderTable writes activities as a formatted table.

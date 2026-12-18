@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/virtru/wgo/internal/atomicfile"
-	"github.com/virtru/wgo/internal/store"
+	"github.com/dmihalcik-virtru/wgo/internal/atomicfile"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 )
 
 // FieldsTTL is how long discovered field IDs are reused before discovery

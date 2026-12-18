@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dmihalcik-virtru/wgo/internal/jjtest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/internal/jjtest"
 )
 
 // The comparison helpers address files by fileset; a path with spaces and

@@ -7,11 +7,11 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/internal/links"
-	"github.com/virtru/wgo/internal/rigref"
-	"github.com/virtru/wgo/internal/spec"
-	"github.com/virtru/wgo/models"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/links"
+	"github.com/dmihalcik-virtru/wgo/internal/rigref"
+	"github.com/dmihalcik-virtru/wgo/internal/spec"
+	"github.com/dmihalcik-virtru/wgo/models"
 )
 
 // groupMemberCap bounds how many workspaces a group summary resolves. Each

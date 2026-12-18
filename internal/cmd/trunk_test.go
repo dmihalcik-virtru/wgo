@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
 )
 
 // fakeTrunkLister is a narrow stand-in for jj.Client covering only what the

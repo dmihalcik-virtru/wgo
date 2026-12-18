@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/discovery"
-	"github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/inventory"
+	"github.com/dmihalcik-virtru/wgo/internal/discovery"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/inventory"
 )
 
 type failingTransport struct{ calls atomic.Int32 }

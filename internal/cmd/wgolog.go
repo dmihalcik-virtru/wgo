@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/dmihalcik-virtru/wgo/internal/bujo"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 	"github.com/spf13/cobra"
-	"github.com/virtru/wgo/internal/bujo"
-	"github.com/virtru/wgo/internal/store"
 )
 
 // logCmd represents the `wgo log` command.

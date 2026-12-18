@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"sync"
 
-	"github.com/virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
 )
 
 // PRSource is the GitHub surface the classifier needs. *github.CLIClient

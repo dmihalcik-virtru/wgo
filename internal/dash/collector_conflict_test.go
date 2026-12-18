@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/store"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 )
 
 // TestCollectorEffortConflict: two state efforts claiming one workspace's

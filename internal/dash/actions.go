@@ -17,9 +17,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/virtru/wgo/internal/launch"
-	"github.com/virtru/wgo/internal/plan"
-	"github.com/virtru/wgo/internal/spec"
+	"github.com/dmihalcik-virtru/wgo/internal/launch"
+	"github.com/dmihalcik-virtru/wgo/internal/plan"
+	"github.com/dmihalcik-virtru/wgo/internal/spec"
 )
 
 // Browser action endpoints. Both accept only POST.

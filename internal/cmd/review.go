@@ -1,9 +1,9 @@
 package cmd
 
 import (
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/review"
 	"github.com/spf13/cobra"
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/review"
 )
 
 // reviewCmd groups the tools that work on year-in-review run directories.

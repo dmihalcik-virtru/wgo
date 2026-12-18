@@ -13,11 +13,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/proc"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
+	"github.com/dmihalcik-virtru/wgo/models"
 	"github.com/spf13/cobra"
-	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/internal/proc"
-	"github.com/virtru/wgo/internal/store"
-	"github.com/virtru/wgo/models"
 )
 
 const (

@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/virtru/wgo/internal/atomicfile"
-	"github.com/virtru/wgo/internal/store"
+	"github.com/dmihalcik-virtru/wgo/internal/atomicfile"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 )
 
 // SprintTTL is how long a board's cached sprints stay fresh.

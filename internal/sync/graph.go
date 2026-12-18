@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
 )
 
 // ErrCycle is returned when a graph operation encounters a cycle. With a jj

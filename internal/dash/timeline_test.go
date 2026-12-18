@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
 )
 
 // tlBase is hour 0 of the timeline tests.

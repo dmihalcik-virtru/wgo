@@ -19,10 +19,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/dash"
-	"github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/launch"
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/dash"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/launch"
 )
 
 func TestDashRejectsBadFlags(t *testing.T) {

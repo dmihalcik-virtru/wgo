@@ -10,9 +10,9 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/virtru/wgo/internal/claudemd"
-	"github.com/virtru/wgo/internal/discovery"
-	specpkg "github.com/virtru/wgo/internal/spec"
+	"github.com/dmihalcik-virtru/wgo/internal/claudemd"
+	"github.com/dmihalcik-virtru/wgo/internal/discovery"
+	specpkg "github.com/dmihalcik-virtru/wgo/internal/spec"
 )
 
 // sharedClaudeMD describes the CLAUDE.md to generate at a multi-repo

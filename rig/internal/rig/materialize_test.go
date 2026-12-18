@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/internal/jj"
 )
 
 type addCall struct {

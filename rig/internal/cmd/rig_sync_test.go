@@ -6,11 +6,11 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/rig/internal/gomod"
+	"github.com/dmihalcik-virtru/wgo/rig/internal/rig"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/rig/internal/gomod"
-	"github.com/virtru/wgo/rig/internal/rig"
 )
 
 func TestRigSyncFlagsAreRegistered(t *testing.T) {

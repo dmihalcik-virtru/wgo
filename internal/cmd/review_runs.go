@@ -6,9 +6,9 @@ import (
 	"io"
 	"strings"
 
+	"github.com/dmihalcik-virtru/wgo/internal/review"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 	"github.com/spf13/cobra"
-	"github.com/virtru/wgo/internal/review"
-	"github.com/virtru/wgo/internal/store"
 )
 
 var reviewRunsJSON bool

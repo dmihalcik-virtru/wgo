@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/dash"
+	"github.com/dmihalcik-virtru/wgo/internal/dash"
 )
 
 // vectorFixturePath writes the shared query vectors' snapshot to a file for

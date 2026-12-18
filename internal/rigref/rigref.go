@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/dmihalcik-virtru/wgo/models"
 	"github.com/pelletier/go-toml/v2"
-	"github.com/virtru/wgo/models"
 )
 
 // WorkspacePrefix is the prefix every jj workspace a rig creates is named with.

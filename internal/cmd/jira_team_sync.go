@@ -8,11 +8,11 @@ import (
 	"io"
 	"strings"
 
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/jira"
+	"github.com/dmihalcik-virtru/wgo/internal/jiracache"
+	"github.com/dmihalcik-virtru/wgo/internal/links"
 	"github.com/spf13/cobra"
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/jira"
-	"github.com/virtru/wgo/internal/jiracache"
-	"github.com/virtru/wgo/internal/links"
 )
 
 type jiraTeamSyncOptions struct {

@@ -5,11 +5,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/contrib"
-	"github.com/virtru/wgo/internal/discovery"
-	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/internal/links"
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/contrib"
+	"github.com/dmihalcik-virtru/wgo/internal/discovery"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/links"
 )
 
 // LocalContextData mirrors local.json written alongside a review run.

@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"math"
 
-	"github.com/virtru/wgo/internal/jira"
+	"github.com/dmihalcik-virtru/wgo/internal/jira"
 )
 
 // JiraAPI is the minimal read-only Jira interface needed by Collector.

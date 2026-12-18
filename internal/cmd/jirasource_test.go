@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmihalcik-virtru/wgo/internal/jiracache"
 	"github.com/stretchr/testify/assert"
-	"github.com/virtru/wgo/internal/jiracache"
 )
 
 // stubJiraFetcher is a jiracache.Fetcher that returns canned data and counts

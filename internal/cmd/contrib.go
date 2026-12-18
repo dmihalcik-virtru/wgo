@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/contrib"
+	"github.com/dmihalcik-virtru/wgo/internal/discovery"
+	"github.com/dmihalcik-virtru/wgo/internal/links"
 	"github.com/spf13/cobra"
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/contrib"
-	"github.com/virtru/wgo/internal/discovery"
-	"github.com/virtru/wgo/internal/links"
 )
 
 var (

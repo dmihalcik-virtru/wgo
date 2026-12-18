@@ -5,10 +5,10 @@ import (
 	"path/filepath"
 	"sort"
 
-	"github.com/virtru/wgo/internal/discovery"
-	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/internal/plan"
-	"github.com/virtru/wgo/internal/store"
+	"github.com/dmihalcik-virtru/wgo/internal/discovery"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/plan"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 )
 
 // Source is the read-only slice of wgo storage Collect needs. Taking this

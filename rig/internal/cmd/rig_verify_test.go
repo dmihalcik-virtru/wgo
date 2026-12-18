@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dmihalcik-virtru/wgo/rig/internal/rig"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/rig/internal/rig"
 )
 
 func TestRigVerifyFlagsAreRegistered(t *testing.T) {

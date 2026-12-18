@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/dmihalcik-virtru/wgo/rig/internal/gomod"
+	"github.com/dmihalcik-virtru/wgo/rig/internal/gotool"
+	"github.com/dmihalcik-virtru/wgo/rig/internal/rig"
 	"github.com/spf13/cobra"
-	"github.com/virtru/wgo/rig/internal/gomod"
-	"github.com/virtru/wgo/rig/internal/gotool"
-	"github.com/virtru/wgo/rig/internal/rig"
 )
 
 var (

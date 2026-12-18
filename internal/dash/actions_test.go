@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/launch"
+	"github.com/dmihalcik-virtru/wgo/internal/launch"
 )
 
 const testToken = "test-token-0123456789abcdefghijklmnopqrstuv"

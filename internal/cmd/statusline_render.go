@@ -6,8 +6,8 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/virtru/wgo/internal/links"
-	"github.com/virtru/wgo/models"
+	"github.com/dmihalcik-virtru/wgo/internal/links"
+	"github.com/dmihalcik-virtru/wgo/models"
 )
 
 // ANSI SGR color codes used by the default statusline. An empty code means

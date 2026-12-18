@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/jira"
-	"github.com/virtru/wgo/internal/jiracache"
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/jira"
+	"github.com/dmihalcik-virtru/wgo/internal/jiracache"
 )
 
 // Route jiracache's otherwise-swallowed cache faults through the WGO_DEBUG

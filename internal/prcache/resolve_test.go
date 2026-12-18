@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmihalcik-virtru/wgo/models"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/models"
 )
 
 // countingFetcher records how many times FetchPRs is called so tests can assert

@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/dmihalcik-virtru/wgo/internal/opencode"
 	"github.com/spf13/cobra"
-	"github.com/virtru/wgo/internal/opencode"
 )
 
 var (

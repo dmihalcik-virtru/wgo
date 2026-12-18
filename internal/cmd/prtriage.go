@@ -13,12 +13,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dmihalcik-virtru/wgo/internal/atomicfile"
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/dash"
+	"github.com/dmihalcik-virtru/wgo/internal/links"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
 	"github.com/spf13/cobra"
-	"github.com/virtru/wgo/internal/atomicfile"
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/dash"
-	"github.com/virtru/wgo/internal/links"
-	"github.com/virtru/wgo/internal/store"
 )
 
 var (

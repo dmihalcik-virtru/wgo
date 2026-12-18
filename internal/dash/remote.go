@@ -12,12 +12,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/inventory"
-	"github.com/virtru/wgo/internal/issuecache"
-	"github.com/virtru/wgo/internal/jira"
-	"github.com/virtru/wgo/internal/jiracache"
-	"github.com/virtru/wgo/internal/prcache"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/inventory"
+	"github.com/dmihalcik-virtru/wgo/internal/issuecache"
+	"github.com/dmihalcik-virtru/wgo/internal/jira"
+	"github.com/dmihalcik-virtru/wgo/internal/jiracache"
+	"github.com/dmihalcik-virtru/wgo/internal/prcache"
 )
 
 // JobKind names a remote refresh job.

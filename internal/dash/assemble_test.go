@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/effort"
-	"github.com/virtru/wgo/internal/issuecache"
-	"github.com/virtru/wgo/internal/jiracache"
-	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/internal/prcache"
-	"github.com/virtru/wgo/internal/store"
-	"github.com/virtru/wgo/models"
+	"github.com/dmihalcik-virtru/wgo/internal/effort"
+	"github.com/dmihalcik-virtru/wgo/internal/issuecache"
+	"github.com/dmihalcik-virtru/wgo/internal/jiracache"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/prcache"
+	"github.com/dmihalcik-virtru/wgo/internal/store"
+	"github.com/dmihalcik-virtru/wgo/models"
 )
 
 // These tests build a localState by hand, so they exercise assemble without

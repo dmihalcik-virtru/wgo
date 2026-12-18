@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/virtru/wgo/internal/jira"
-	"github.com/virtru/wgo/internal/jiracache"
+	"github.com/dmihalcik-virtru/wgo/internal/jira"
+	"github.com/dmihalcik-virtru/wgo/internal/jiracache"
 )
 
 // These seams keep the Jira adapter testable without a live site.

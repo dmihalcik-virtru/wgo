@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/review"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/review"
 )
 
 type stubReviewGitHub struct{}

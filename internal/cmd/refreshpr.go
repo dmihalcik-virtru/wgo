@@ -1,10 +1,10 @@
 package cmd
 
 import (
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/prcache"
 	"github.com/spf13/cobra"
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/jj"
-	"github.com/virtru/wgo/internal/prcache"
 )
 
 // refreshPRCmd is the hidden background warmer for the on-disk PR cache. It

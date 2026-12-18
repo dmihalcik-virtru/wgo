@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/config"
 )
 
 // Issue represents a Jira work item. Fields preserves the existing add

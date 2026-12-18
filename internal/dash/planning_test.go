@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/jiracache"
+	"github.com/dmihalcik-virtru/wgo/internal/jiracache"
 )
 
 type planningSprintsStub struct{ data jiracache.BoardSprints }

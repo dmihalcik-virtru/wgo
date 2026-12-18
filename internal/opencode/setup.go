@@ -13,8 +13,8 @@ import (
 	"sort"
 	"strings"
 
-	assets "github.com/virtru/wgo/contrib/opencode"
-	"github.com/virtru/wgo/internal/atomicfile"
+	assets "github.com/dmihalcik-virtru/wgo/contrib/opencode"
+	"github.com/dmihalcik-virtru/wgo/internal/atomicfile"
 )
 
 type Installer struct {

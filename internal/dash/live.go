@@ -15,7 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/virtru/wgo/internal/atomicfile"
+	"github.com/dmihalcik-virtru/wgo/internal/atomicfile"
 )
 
 // File names under the dash cache directory (~/.wgo/cache/dash).

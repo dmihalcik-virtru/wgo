@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/virtru/wgo/internal/jjtest"
+	"github.com/dmihalcik-virtru/wgo/internal/jjtest"
 )
 
 // The golden plan has a preamble, a custom section holding a fenced "## "

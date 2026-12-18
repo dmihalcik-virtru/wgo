@@ -10,10 +10,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/virtru/wgo/internal/config"
-	"github.com/virtru/wgo/internal/dash"
-	"github.com/virtru/wgo/internal/jira"
-	"github.com/virtru/wgo/internal/jiracache"
+	"github.com/dmihalcik-virtru/wgo/internal/config"
+	"github.com/dmihalcik-virtru/wgo/internal/dash"
+	"github.com/dmihalcik-virtru/wgo/internal/jira"
+	"github.com/dmihalcik-virtru/wgo/internal/jiracache"
 )
 
 // searchIssuesJSON and listSprints are the twg seams of the sprint

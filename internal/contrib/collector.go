@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/virtru/wgo/internal/jj"
+	"github.com/dmihalcik-virtru/wgo/internal/jj"
 )
 
 // DayCount maps a date string (YYYY-MM-DD) to a commit count.

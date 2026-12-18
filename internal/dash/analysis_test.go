@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virtru/wgo/internal/github"
-	"github.com/virtru/wgo/internal/inventory"
-	"github.com/virtru/wgo/internal/prcache"
-	"github.com/virtru/wgo/models"
+	"github.com/dmihalcik-virtru/wgo/internal/github"
+	"github.com/dmihalcik-virtru/wgo/internal/inventory"
+	"github.com/dmihalcik-virtru/wgo/internal/prcache"
+	"github.com/dmihalcik-virtru/wgo/models"
 )
 
 func TestCompareEffortsOrdersGroups(t *testing.T) {
