@@ -122,7 +122,7 @@ launch does changes jj, the plan or agent state.
 [dash] in ~/.wgo/config.toml sets port, days, refresh_seconds, terminal,
 terminal_command, resume and editor; --port and --days win over it.
 [[dash.people]] lists the people whose PRs and tickets the dash follows
-(default: [pair]'s teammate; you are added once your GitHub login is known).
+(default: just you once your GitHub login is known).
 [dash] inventory_ttl_seconds (60 to 86400, default 300) is how long their
 open PRs stay fresh; their merged and closed PRs stay fresh six times as
 long. [dash] ticket_prefixes lists the Jira project keys whose ticket IDs
