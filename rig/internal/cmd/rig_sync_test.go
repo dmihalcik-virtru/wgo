@@ -30,15 +30,15 @@ func TestRigSyncFlagsAreRegistered(t *testing.T) {
 
 func TestRecordedSourceFromARepo(t *testing.T) {
 	m := testManifest()
-	m.Source.OrgPrefixes = []string{"github.com/opentdf"}
-	m.Source.Modules = []string{"github.com/opentdf/platform/sdk@v0.10.1"}
+	m.Source.OrgPrefixes = []string{"github.com/acme"}
+	m.Source.Modules = []string{"github.com/acme/platform/sdk@v0.10.1"}
 
 	src, err := recordedSource(m)
 	require.NoError(t, err)
-	assert.Equal(t, "opentdf/platform@v0.9.0", src.from)
+	assert.Equal(t, "acme/platform@v0.9.0", src.from)
 	assert.Empty(t, src.binary)
-	assert.Equal(t, []string{"github.com/opentdf"}, src.orgs)
-	assert.Equal(t, []string{"github.com/opentdf/platform/sdk@v0.10.1"}, src.modules)
+	assert.Equal(t, []string{"github.com/acme"}, src.orgs)
+	assert.Equal(t, []string{"github.com/acme/platform/sdk@v0.10.1"}, src.modules)
 }
 
 func TestRecordedSourceFromABinary(t *testing.T) {
@@ -46,7 +46,7 @@ func TestRecordedSourceFromABinary(t *testing.T) {
 	require.NoError(t, os.WriteFile(bin, []byte("ELF"), 0o755))
 
 	m := testManifest()
-	m.Source = rig.Source{Kind: "binary", Binary: bin, OrgPrefixes: []string{"github.com/opentdf"}}
+	m.Source = rig.Source{Kind: "binary", Binary: bin, OrgPrefixes: []string{"github.com/acme"}}
 
 	src, err := recordedSource(m)
 	require.NoError(t, err)
@@ -67,32 +67,32 @@ func TestRecordedSourceReportsWhatCannotBeReResolved(t *testing.T) {
 	}{
 		{
 			name:   "no org prefixes",
-			source: rig.Source{Kind: "repo", Ref: "opentdf/platform@v0.9.0"},
+			source: rig.Source{Kind: "repo", Ref: "acme/platform@v0.9.0"},
 			want:   "records no org prefixes",
 		},
 		{
 			name:   "repo with no ref",
-			source: rig.Source{Kind: "repo", OrgPrefixes: []string{"github.com/opentdf"}},
+			source: rig.Source{Kind: "repo", OrgPrefixes: []string{"github.com/acme"}},
 			want:   "no ref",
 		},
 		{
 			name:   "binary with no path",
-			source: rig.Source{Kind: "binary", OrgPrefixes: []string{"github.com/opentdf"}},
+			source: rig.Source{Kind: "binary", OrgPrefixes: []string{"github.com/acme"}},
 			want:   "no path",
 		},
 		{
 			name:   "binary that is gone",
-			source: rig.Source{Kind: "binary", Binary: gone, OrgPrefixes: []string{"github.com/opentdf"}},
+			source: rig.Source{Kind: "binary", Binary: gone, OrgPrefixes: []string{"github.com/acme"}},
 			want:   "is gone",
 		},
 		{
 			name:   "assembled by hand",
-			source: rig.Source{Kind: "manual", OrgPrefixes: []string{"github.com/opentdf"}},
+			source: rig.Source{Kind: "manual", OrgPrefixes: []string{"github.com/acme"}},
 			want:   `assembled by hand (source kind "manual")`,
 		},
 		{
 			name:   "no kind at all",
-			source: rig.Source{OrgPrefixes: []string{"github.com/opentdf"}},
+			source: rig.Source{OrgPrefixes: []string{"github.com/acme"}},
 			want:   "assembled by hand",
 		},
 	}
@@ -117,7 +117,7 @@ func TestCheckoutOnDisk(t *testing.T) {
 
 	on := checkoutOnDisk(root)
 	assert.True(t, on("platform-v0.9.0"))
-	assert.False(t, on("otdfctl-v0.3.0"))
+	assert.False(t, on("cli-tool-v0.3.0"))
 	assert.False(t, on("notadir"))
 }
 
@@ -132,7 +132,7 @@ func TestReusePrimaryAdoptsTheRecordedCheckout(t *testing.T) {
 
 	c := &rig.Checkout{
 		Dir: "platform-service-v0.9.0", Workspace: "rig-dsp-aaaaaaaa",
-		Repo: "opentdf/platform", MainClone: "/mains/opentdf/platform",
+		Repo: "acme/platform", MainClone: "/mains/acme/platform",
 		Commit: "aaaaaaaa11112222", Tag: "service/v0.9.0", Sparse: []string{"service", "sdk"},
 	}
 	ws := &countingWorkspaces{}
@@ -169,7 +169,7 @@ func TestReusePrimaryReCreatesAMissingCheckout(t *testing.T) {
 	rigRoot := filepath.Join(t.TempDir(), "dsp")
 	c := &rig.Checkout{
 		Dir: "platform-service-v0.9.0", Workspace: "rig-dsp-aaaaaaaa",
-		Repo: "opentdf/platform", MainClone: "/mains/opentdf/platform",
+		Repo: "acme/platform", MainClone: "/mains/acme/platform",
 		Commit: "aaaaaaaa11112222", Full: true,
 	}
 
@@ -186,7 +186,7 @@ func TestReusePrimaryReCreatesAMissingCheckout(t *testing.T) {
 	assert.Equal(t, "rig-dsp-aaaaaaaa", c.Workspace)
 	// Deleting the directory did not unregister the workspace, and
 	// `jj workspace add --name` fails on a duplicate.
-	assert.Equal(t, []string{"/mains/opentdf/platform rig-dsp-aaaaaaaa"}, ws.forgets)
+	assert.Equal(t, []string{"/mains/acme/platform rig-dsp-aaaaaaaa"}, ws.forgets)
 }
 
 func TestReusePrimarySkipsADifferentCommit(t *testing.T) {
@@ -194,8 +194,8 @@ func TestReusePrimarySkipsADifferentCommit(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(rigRoot, rig.SrcDir, "platform-v0.9.0"), 0o755))
 
 	c := &rig.Checkout{
-		Dir: "platform-v0.10.0", Workspace: "rig-dsp-ffffffff", Repo: "opentdf/platform",
-		MainClone: "/mains/opentdf/platform", Commit: "ffffffff00000000", Full: true,
+		Dir: "platform-v0.10.0", Workspace: "rig-dsp-ffffffff", Repo: "acme/platform",
+		MainClone: "/mains/acme/platform", Commit: "ffffffff00000000", Full: true,
 	}
 	ws := &countingWorkspaces{}
 	_, err := reusePrimary(context.Background(), testManifest(), &rig.Materializer{JJ: ws}, rigRoot)(c)
@@ -209,19 +209,19 @@ func TestPrintRigDiff(t *testing.T) {
 
 	m := testManifest()
 	d := &rig.Diff{
-		Add: []rig.Checkout{{Dir: "policy-v1.0.0", Repo: "opentdf/policy", Tag: "v1.0.0"}},
+		Add: []rig.Checkout{{Dir: "policy-v1.0.0", Repo: "acme/policy", Tag: "v1.0.0"}},
 		Restore: []rig.Checkout{
-			{Dir: "otdfctl-v0.3.0", Repo: "opentdf/otdfctl", Tag: "v0.3.0"},
+			{Dir: "cli-tool-v0.3.0", Repo: "acme/cli-tool", Tag: "v0.3.0"},
 		},
 		Widen:  []rig.Widening{{Dir: "platform-v0.9.0", Added: []string{"lib/fixtures", "sdk"}}},
-		Remove: []rig.Checkout{{Dir: "old-v0.1.0", Repo: "opentdf/old", Commit: "cccccccc3333"}},
+		Remove: []rig.Checkout{{Dir: "old-v0.1.0", Repo: "acme/old", Commit: "cccccccc3333"}},
 	}
 
 	out := captureStdout(t, func() { printRigDiff(m, d, "/rigs/dsp") })
 
 	assert.Contains(t, out, "rig dsp (/rigs/dsp)")
 	assert.Contains(t, out, "+ policy-v1.0.0")
-	assert.Contains(t, out, "~ otdfctl-v0.3.0")
+	assert.Contains(t, out, "~ cli-tool-v0.3.0")
 	assert.Contains(t, out, "(missing, would be restored)")
 	assert.Contains(t, out, "> platform-v0.9.0")
 	assert.Contains(t, out, "widen to cover lib/fixtures, sdk")
@@ -244,7 +244,7 @@ func TestPrintRigDiffUnderPrune(t *testing.T) {
 	t.Cleanup(func() { rigSyncPrune = false })
 	rigSyncPrune = true
 
-	d := &rig.Diff{Remove: []rig.Checkout{{Dir: "old-v0.1.0", Repo: "opentdf/old", Commit: "cccccccc3333"}}}
+	d := &rig.Diff{Remove: []rig.Checkout{{Dir: "old-v0.1.0", Repo: "acme/old", Commit: "cccccccc3333"}}}
 	out := captureStdout(t, func() { printRigDiff(testManifest(), d, "/rigs/dsp") })
 	assert.Contains(t, out, "- old-v0.1.0")
 	assert.NotContains(t, out, "kept unless")
@@ -252,15 +252,15 @@ func TestPrintRigDiffUnderPrune(t *testing.T) {
 
 func TestReportObsoleteNamesTheCommandThatResolvesIt(t *testing.T) {
 	remove := []rig.Checkout{
-		{Dir: "otdfctl-v0.3.0", Repo: "opentdf/otdfctl", Tag: "v0.3.0"},
-		{Dir: "old-abc", Repo: "opentdf/old", Commit: "cccccccc33334444"},
+		{Dir: "cli-tool-v0.3.0", Repo: "acme/cli-tool", Tag: "v0.3.0"},
+		{Dir: "old-abc", Repo: "acme/old", Commit: "cccccccc33334444"},
 	}
 	err := captureStderr(t, func() { reportObsolete("dsp", remove) })
 
 	assert.Contains(t, err, "2 checkout(s)")
 	// Tagged pins read as their tag; an untagged one falls back to the commit.
-	assert.Contains(t, err, "otdfctl-v0.3.0 (opentdf/otdfctl @ v0.3.0)")
-	assert.Contains(t, err, "old-abc (opentdf/old @ cccccccc3333)")
+	assert.Contains(t, err, "cli-tool-v0.3.0 (acme/cli-tool @ v0.3.0)")
+	assert.Contains(t, err, "old-abc (acme/old @ cccccccc3333)")
 	assert.Contains(t, err, "wgo rig sync dsp --prune")
 	assert.Contains(t, err, "go.work")
 }
@@ -269,14 +269,14 @@ func TestReportObsoleteNamesTheCommandThatResolvesIt(t *testing.T) {
 // warning rather than being silently dropped by the rig's own filter.
 func TestWarnOutOfOrg(t *testing.T) {
 	m := testManifest()
-	m.Source.OrgPrefixes = []string{"github.com/opentdf"}
+	m.Source.OrgPrefixes = []string{"github.com/acme"}
 
 	out := captureStderr(t, func() {
 		warnOutOfOrg(m, []gomod.Module{
 			{Path: "google.golang.org/grpc", Version: "v1.65.0"},
-			{Path: "github.com/opentdf/platform/sdk", Version: "v0.10.1"},
+			{Path: "github.com/acme/platform/sdk", Version: "v0.10.1"},
 		})
 	})
 	assert.Contains(t, out, "google.golang.org/grpc is outside dsp's org prefixes")
-	assert.NotContains(t, out, "github.com/opentdf/platform/sdk")
+	assert.NotContains(t, out, "github.com/acme/platform/sdk")
 }

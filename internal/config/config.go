@@ -27,7 +27,6 @@ type Config struct {
 	UI        UIConfig        `mapstructure:"ui"`
 	Status    StatusConfig    `mapstructure:"status"`
 	Doctor    DoctorConfig    `mapstructure:"doctor"`
-	Pair      PairConfig      `mapstructure:"pair"`
 	Jira      JiraConfig      `mapstructure:"jira"`
 	Cache     CacheConfig     `mapstructure:"cache"`
 	Sync      SyncConfig      `mapstructure:"sync"`
@@ -108,9 +107,8 @@ type DashConfig struct {
 	// (dash.DefaultDays when zero).
 	Days int `mapstructure:"days"`
 	// People are the people whose PRs and tickets the dash follows, from
-	// [[dash.people]]. When empty, the dash follows [pair]'s teammate. The
-	// authenticated user is always added once their GitHub login is known
-	// (gh-97 caches it).
+	// [[dash.people]]. The authenticated user is always added once their GitHub
+	// login is known (gh-97 caches it).
 	People []DashPerson `mapstructure:"people"`
 	// InventoryTTLSeconds is how long the PR inventory's open sets
 	// (open-authored, review-requested) stay fresh, 60 to 86400 (300 when
@@ -351,28 +349,6 @@ func globMatch(pattern, s string) bool {
 		return false
 	}
 	return matched
-}
-
-// PairConfig holds configuration for a single pairing teammate.
-// teammate should be the teammate's GitHub handle; it is used both for
-// gh API calls and for matching spec frontmatter authors:.
-type PairConfig struct {
-	Teammate      string `mapstructure:"teammate"`
-	TeammateJira  string `mapstructure:"teammate_jira"`
-	DisplayName   string `mapstructure:"display_name"`
-	TeammateEmail string `mapstructure:"teammate_email"`
-}
-
-// HasPair reports whether a teammate is configured.
-func (c *Config) HasPair() bool { return c.Pair.Teammate != "" }
-
-// PairDisplayName returns the display name for the teammate, falling back to
-// the GitHub handle if display_name is not set.
-func (c *Config) PairDisplayName() string {
-	if c.Pair.DisplayName != "" {
-		return c.Pair.DisplayName
-	}
-	return c.Pair.Teammate
 }
 
 // DoctorConfig contains settings for the active `wgo doctor` check that
@@ -717,9 +693,8 @@ gh_stack = "auto"
 # inventory_ttl_seconds = 300   # the people's open PRs stay fresh this long (60 to 86400); merged/closed ones 6x as long
 # ticket_prefixes = ["TEAM"]    # Jira keys that count in PR titles and bodies (default: [jira] projects)
 #
-# People whose PRs and tickets the dash follows. Without any entries it
-# follows [pair]'s teammate. You (the authenticated GitHub user) are always
-# added once wgo knows your login.
+# People whose PRs and tickets the dash follows. You (the authenticated
+# GitHub user) are always added once wgo knows your login.
 # [[dash.people]]
 # github = "alice"              # GitHub login (required)
 # jira = "alice@example.com"    # Jira account ID, email or currentUser() (optional)
@@ -755,18 +730,11 @@ gh_stack = "auto"
 # extra_bot_logins = ['^myorg-automation$']
 # jira_projects = ["TEAM"]
 
-# [pair]
-# GitHub handle of your pairing teammate (enables pair features in team, plan, spec)
-# Use GitHub handles here — spec frontmatter authors: should match these values.
-# teammate = "sujankota"
-# display_name = "Sujan"
-# teammate_jira = "sujan.kotakar"       # optional, defaults to teammate
-
 # [jira]
 # project         = "WGO"    # informational project key
 # default_project = "WGO"    # fallback project used by: wgo add --jira
 # default_type    = "Task"   # fallback issue type used by: wgo add --jira
-# board           = 305      # default board id used by: wgo dash
+# board           = 42       # default board id used by: wgo dash
 # site            = "your-org.atlassian.net"  # optional; auto-detected from twg when omitted
 #
 # This site's custom field IDs, for the ticket facts in "wgo dash". Each is

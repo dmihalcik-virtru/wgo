@@ -71,30 +71,30 @@ func TestClaudeMDWarnsAboutTheThingsThatDestroyARig(t *testing.T) {
 	assert.Contains(t, md, "walking *up*")
 
 	// Every member appears in the layout table with the path it is used from.
-	assert.Contains(t, md, "| `github.com/opentdf/platform/service` | `./src/platform-v0.9.0/service` | `service/v0.9.0` |")
-	assert.Contains(t, md, "| `github.com/opentdf/otdfctl` | `./src/otdfctl-v0.3.0` | `v0.3.0` |")
+	assert.Contains(t, md, "| `github.com/acme/platform/service` | `./src/platform-v0.9.0/service` | `service/v0.9.0` |")
+	assert.Contains(t, md, "| `github.com/acme/cli-tool` | `./src/cli-tool-v0.3.0` | `v0.3.0` |")
 }
 
 func TestReadmeDescribesCheckoutsAndSkips(t *testing.T) {
 	m := twoCheckoutManifest()
 	m.Created = "2026-08-26"
 	m.Skipped = []Skip{{
-		Path: "github.com/virtru/gone", Version: "v1.0.0",
+		Path: "github.com/beta/gone", Version: "v1.0.0",
 		Kind: SkipUnreachable, Detail: "no such repository",
 	}}
 
 	readme := filesByName(t, m, "/rigs/dsp")[ReadmeName].Content
 
 	assert.Contains(t, readme, "# rig: dsp")
-	assert.Contains(t, readme, "opentdf/platform@v0.9.0")
+	assert.Contains(t, readme, "acme/platform@v0.9.0")
 	assert.Contains(t, readme, "**Checkouts:** 2, serving 3 modules")
 	assert.Contains(t, readme, "**Created:** 2026-08-26")
 	assert.Contains(t, readme, ". /rigs/dsp/env.sh")
 
-	assert.Contains(t, readme, "| `platform-v0.9.0` | `opentdf/platform` | `service/v0.9.0` | sparse: `lib/fixtures`, `service` |")
-	assert.Contains(t, readme, "| `otdfctl-v0.3.0` | `opentdf/otdfctl` | `v0.3.0` | full |")
+	assert.Contains(t, readme, "| `platform-v0.9.0` | `acme/platform` | `service/v0.9.0` | sparse: `lib/fixtures`, `service` |")
+	assert.Contains(t, readme, "| `cli-tool-v0.3.0` | `acme/cli-tool` | `v0.3.0` | full |")
 
-	assert.Contains(t, readme, "| `github.com/virtru/gone` | unreachable: no such repository |")
+	assert.Contains(t, readme, "| `github.com/beta/gone` | unreachable: no such repository |")
 	// Deleting the tree by hand strands jj workspaces in the main clones, so
 	// the README has to name the command that does not.
 	assert.Contains(t, readme, "wgo rig rm dsp")

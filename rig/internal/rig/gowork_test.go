@@ -38,7 +38,7 @@ func TestRenderGoWorkDSP(t *testing.T) {
 	m, err := p.Plan(context.Background(), req)
 	require.NoError(t, err)
 
-	assertGolden(t, "dsp-2.7.1.go.work", RenderGoWork(m))
+	assertGolden(t, "app-2.7.1.go.work", RenderGoWork(m))
 }
 
 // A frozen module renders a replace pinning it back to its baseline version.
@@ -53,7 +53,7 @@ func TestRenderGoWorkFrozen(t *testing.T) {
 	require.NoError(t, err)
 	m.Frozen = []string{"golang.org/x/net", "google.golang.org/grpc"}
 
-	assertGolden(t, "dsp-2.7.1-frozen.go.work", RenderGoWork(m))
+	assertGolden(t, "app-2.7.1-frozen.go.work", RenderGoWork(m))
 }
 
 // A module the artifact built from a fork is pinned back to the fork. Replacing
@@ -63,14 +63,14 @@ func TestRenderGoWorkFrozen(t *testing.T) {
 func TestRenderGoWorkFrozenToAFork(t *testing.T) {
 	req, p := dspRequest()
 	req.Baseline = map[string]string{
-		"google.golang.org/grpc": "github.com/virtru-corp/grpc-go@v1.65.1",
+		"google.golang.org/grpc": "github.com/beta-corp/grpc-go@v1.65.1",
 	}
 	m, err := p.Plan(context.Background(), req)
 	require.NoError(t, err)
 	m.Frozen = []string{"google.golang.org/grpc"}
 
 	assert.Contains(t, RenderGoWork(m),
-		"google.golang.org/grpc => github.com/virtru-corp/grpc-go v1.65.1")
+		"google.golang.org/grpc => github.com/beta-corp/grpc-go v1.65.1")
 }
 
 // A frozen module with no baseline version cannot be pinned; rendering an empty
@@ -95,8 +95,8 @@ func TestRenderGoWorkWithoutPrimaryUse(t *testing.T) {
 	require.NoError(t, err)
 
 	out := RenderGoWork(m)
-	assert.Contains(t, out, "\t./src/data-security-platform-v2.7.1\n")
-	assert.NotContains(t, out, "./src/data-security-platform-v2.7.1/sdk")
+	assert.Contains(t, out, "\t./src/app-server-v2.7.1\n")
+	assert.NotContains(t, out, "./src/app-server-v2.7.1/sdk")
 }
 
 // Every use path must be relative to the rig root, and stay inside it.
@@ -147,7 +147,7 @@ func TestRenderGoWorkWarnsAgainstTidy(t *testing.T) {
 func TestRenderGoWorkIsToolchainFormatted(t *testing.T) {
 	gotooltest.RequireGo(t)
 
-	for _, name := range []string{"dsp-2.7.1.go.work", "dsp-2.7.1-frozen.go.work"} {
+	for _, name := range []string{"app-2.7.1.go.work", "app-2.7.1-frozen.go.work"} {
 		t.Run(name, func(t *testing.T) {
 			want, err := os.ReadFile(filepath.Join("testdata", name))
 			require.NoError(t, err)
@@ -183,7 +183,7 @@ func TestSourceSummary(t *testing.T) {
 		src  Source
 		want string
 	}{
-		{"repo", Source{Kind: "repo", Ref: "virtru-corp/dsp@v2.7.1"}, "virtru-corp/dsp@v2.7.1"},
+		{"repo", Source{Kind: "repo", Ref: "beta-corp/dsp@v2.7.1"}, "beta-corp/dsp@v2.7.1"},
 		{"binary", Source{Kind: "binary", Binary: "/dist/dsp-server"}, "/dist/dsp-server"},
 		{"manual", Source{Kind: "manual", Modules: []string{"a@v1", "b@v2"}}, "a@v1, b@v2"},
 		{"manual without modules", Source{Kind: "manual"}, "explicit modules"},

@@ -627,41 +627,6 @@ func (noResolver) Resolve(string) (dash.Target, error) {
 	return dash.Target{}, dash.ErrUnknownWorkspace
 }
 
-// TestDashPair covers [pair]'s teammate standing in for [[dash.people]]: a
-// bare login is followed, anything else is left out with a warning that
-// suggests the fix, and with [[dash.people]] set the teammate is not checked.
-func TestDashPair(t *testing.T) {
-	for _, tc := range []struct {
-		name     string
-		teammate string
-		people   []config.DashPerson
-		want     string
-		warn     string
-	}{
-		{name: "none"},
-		{name: "bare login", teammate: "carol", want: "carol"},
-		{name: "at sign", teammate: "@carol", warn: `teammate = "carol"`},
-		{name: "email", teammate: "carol@example.com", warn: `teammate = "carol"`},
-		{name: "people configured", teammate: "@carol", people: []config.DashPerson{{GitHub: "bob"}}, want: "@carol"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			cfg := &config.Config{Pair: config.PairConfig{Teammate: tc.teammate, DisplayName: "Carol"}}
-			cfg.Dash.People = tc.people
-			var errOut bytes.Buffer
-			got := dashPair(cfg, &errOut)
-			if got.Login != tc.want {
-				t.Errorf("login %q, want %q", got.Login, tc.want)
-			}
-			if tc.warn == "" && errOut.Len() > 0 {
-				t.Errorf("unexpected warning: %s", errOut.String())
-			}
-			if tc.warn != "" && (!strings.Contains(errOut.String(), tc.warn) || !strings.Contains(errOut.String(), "[pair] teammate")) {
-				t.Errorf("warning %q does not name [pair] teammate and suggest %s", errOut.String(), tc.warn)
-			}
-		})
-	}
-}
-
 // TestDashRefreshTimeoutFlag: --refresh-timeout takes seconds or a
 // duration, only with --refresh, and 0 or 1s to 1h.
 func TestDashRefreshTimeoutFlag(t *testing.T) {

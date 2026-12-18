@@ -15,19 +15,19 @@ func TestRenderTemplate(t *testing.T) {
 		{
 			name: "with spec path",
 			data: TemplateData{
-				Ticket:      "DSPX-2674",
+				Ticket:      "TEAM-2674",
 				Description: "remove volume directive",
-				SpecPath:    "platform/spec/DSPX-2674.md",
+				SpecPath:    "platform/spec/TEAM-2674.md",
 				Repos: []RepoEntry{
-					{Dir: "platform", Label: "virtru/platform"},
-					{Dir: "cli", Label: "virtru/cli"},
+					{Dir: "platform", Label: "acme/platform"},
+					{Dir: "cli", Label: "acme/cli"},
 				},
 			},
 			wantAll: []string{
-				"# DSPX-2674 — multi-repo workspace",
-				"- `platform/` — virtru/platform",
-				"- `cli/` — virtru/cli",
-				"[platform/spec/DSPX-2674.md](./platform/spec/DSPX-2674.md)",
+				"# TEAM-2674 — multi-repo workspace",
+				"- `platform/` — acme/platform",
+				"- `cli/` — acme/cli",
+				"[platform/spec/TEAM-2674.md](./platform/spec/TEAM-2674.md)",
 				"definition of done across every repo listed above",
 			},
 			// SpecPath must suppress Description, not merely outrank it.
@@ -36,14 +36,14 @@ func TestRenderTemplate(t *testing.T) {
 		{
 			name: "no spec path falls back to description",
 			data: TemplateData{
-				Ticket:      "DSPX-2674",
+				Ticket:      "TEAM-2674",
 				Description: "remove volume directive",
 				Repos: []RepoEntry{
-					{Dir: "platform", Label: "virtru/platform"},
+					{Dir: "platform", Label: "acme/platform"},
 				},
 			},
 			wantAll: []string{
-				"# DSPX-2674 — multi-repo workspace",
+				"# TEAM-2674 — multi-repo workspace",
 				"remove volume directive",
 			},
 			wantNotAny: []string{"definition of done", "No goal recorded yet"},
@@ -51,9 +51,9 @@ func TestRenderTemplate(t *testing.T) {
 		{
 			name: "neither spec nor description renders a visible placeholder",
 			data: TemplateData{
-				Ticket: "DSPX-2674",
+				Ticket: "TEAM-2674",
 				Repos: []RepoEntry{
-					{Dir: "platform", Label: "virtru/platform"},
+					{Dir: "platform", Label: "acme/platform"},
 				},
 			},
 			wantAll: []string{
@@ -68,7 +68,7 @@ func TestRenderTemplate(t *testing.T) {
 			data: TemplateData{
 				Description: "ad hoc join",
 				Repos: []RepoEntry{
-					{Dir: "platform", Label: "virtru/platform"},
+					{Dir: "platform", Label: "acme/platform"},
 				},
 			},
 			wantAll: []string{"# Workspace — multi-repo workspace"},
@@ -144,11 +144,11 @@ func TestRenderTemplatePreservesRepoOrder(t *testing.T) {
 
 func TestRenderAgentsTemplate(t *testing.T) {
 	got, err := RenderAgentsTemplate(TemplateData{
-		Ticket:   "DSPX-2674",
-		SpecPath: "platform/spec/DSPX-2674.md",
+		Ticket:   "TEAM-2674",
+		SpecPath: "platform/spec/TEAM-2674.md",
 		Repos: []RepoEntry{
-			{Dir: "platform", Label: "virtru/platform"},
-			{Dir: "cli", Label: "virtru/cli"},
+			{Dir: "platform", Label: "acme/platform"},
+			{Dir: "cli", Label: "acme/cli"},
 		},
 	})
 	if err != nil {
@@ -159,8 +159,8 @@ func TestRenderAgentsTemplate(t *testing.T) {
 		t.Errorf("output does not start with AgentsMarker\n--- output ---\n%s", out)
 	}
 	for _, want := range []string{
-		"# DSPX-2674 — multi-repo workspace",
-		"[platform/spec/DSPX-2674.md](./platform/spec/DSPX-2674.md)",
+		"# TEAM-2674 — multi-repo workspace",
+		"[platform/spec/TEAM-2674.md](./platform/spec/TEAM-2674.md)",
 		"repo's own AGENTS.md",
 		"--no-agents-md",
 	} {

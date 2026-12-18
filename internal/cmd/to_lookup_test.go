@@ -94,10 +94,10 @@ func TestLookupExistingCheckoutIsSublinearAcrossWorkspaces(t *testing.T) {
 	worktreesDir := filepath.Join(base, "worktrees")
 	rigsDir := filepath.Join(base, "rigs")
 
-	targetClone := initBareBackedClone(t, base, mainsDir, "opentdf", "tests")
+	targetClone := initBareBackedClone(t, base, mainsDir, "acme", "tests")
 	otherClone := initBareBackedClone(t, base, mainsDir, "other-org", "other")
 
-	// Twelve secondary workspaces of opentdf/tests and three of other-org/other,
+	// Twelve secondary workspaces of acme/tests and three of other-org/other,
 	// all at depth 3 under base so discovery sees every one of them.
 	var targetWS6 string
 	for i := 1; i <= 12; i++ {
@@ -139,13 +139,13 @@ func TestLookupExistingCheckoutIsSublinearAcrossWorkspaces(t *testing.T) {
 	c := newCountingJJ()
 
 	// Miss: bookmark does not exist yet. Must collapse all 13 checkouts of
-	// opentdf/tests to 1 main clone and all 4 checkouts of other-org/other to 1,
-	// run 1 revset log on opentdf/tests, and return targetClone for reuse.
-	prParsed := &gh.ParsedURL{Owner: "opentdf", Repo: "tests", Type: gh.URLTypePR, Identifier: "699"}
+	// acme/tests to 1 main clone and all 4 checkouts of other-org/other to 1,
+	// run 1 revset log on acme/tests, and return targetClone for reuse.
+	prParsed := &gh.ParsedURL{Owner: "acme", Repo: "tests", Type: gh.URLTypePR, Identifier: "699"}
 	wantBMs := workspaceBookmarkNames(prParsed, "brand-new-pr")
 	canonical := canonicalWorktreePath(cfg, prParsed, "brand-new-pr")
 
-	existing, clones := lookupExistingCheckout(c, cfg, "opentdf", "tests", wantBMs, canonical)
+	existing, clones := lookupExistingCheckout(c, cfg, "acme", "tests", wantBMs, canonical)
 	assert.Empty(t, existing)
 	assert.Equal(t, []string{targetClone}, clones)
 	assert.Equal(t, int64(2), c.remoteURLs.Load(), "one RemoteURLs per unique main clone, never per secondary workspace")
@@ -156,8 +156,8 @@ func TestLookupExistingCheckoutIsSublinearAcrossWorkspaces(t *testing.T) {
 	// Hit at a non-canonical workspace path: finds targetWS6 directly from the
 	// mains clone without walking discovery or probing other repos.
 	c.reset()
-	branchParsed := &gh.ParsedURL{Owner: "opentdf", Repo: "tests", Type: gh.URLTypeBranch, Identifier: "feat-06"}
-	existing, clones = lookupExistingCheckout(c, cfg, "opentdf", "tests",
+	branchParsed := &gh.ParsedURL{Owner: "acme", Repo: "tests", Type: gh.URLTypeBranch, Identifier: "feat-06"}
+	existing, clones = lookupExistingCheckout(c, cfg, "acme", "tests",
 		[]string{"feat-06"}, canonicalWorktreePath(cfg, branchParsed, "feat-06"))
 	assert.Equal(t, absResolved(targetWS6), absResolved(existing))
 	assert.Equal(t, []string{targetClone}, clones)
@@ -181,9 +181,9 @@ func TestLookupExistingCheckoutFindsPRWorkspaceBelowScanDepth(t *testing.T) {
 	base := t.TempDir()
 	mainsDir := filepath.Join(base, "mains")
 	worktreesDir := filepath.Join(base, "worktrees")
-	clone := initBareBackedClone(t, base, mainsDir, "opentdf", "tests")
+	clone := initBareBackedClone(t, base, mainsDir, "acme", "tests")
 
-	const branch = "DSPX-5544-cross-sdk-partial-decrypt"
+	const branch = "TEAM-5544-cross-sdk-partial-decrypt"
 	pin := prPinBookmark(699, branch)
 	mustJJ(t, clone, "new", "main", "-m", "pr 699 head")
 	jjtest.Bookmark(t, clone, pin, "@")
@@ -195,7 +195,7 @@ func TestLookupExistingCheckoutFindsPRWorkspaceBelowScanDepth(t *testing.T) {
 		Worktree:  config.WorktreeConfig{MainsDir: mainsDir, WorktreesDir: worktreesDir},
 	}
 
-	prParsed := &gh.ParsedURL{Owner: "opentdf", Repo: "tests", Type: gh.URLTypePR, Identifier: "699"}
+	prParsed := &gh.ParsedURL{Owner: "acme", Repo: "tests", Type: gh.URLTypePR, Identifier: "699"}
 	prWT := canonicalWorktreePath(cfg, prParsed, branch)
 	require.NoError(t, os.MkdirAll(filepath.Dir(prWT), 0o755))
 	mustJJ(t, clone, "workspace", "add", "--name", pin, "-r", pin, prWT)
@@ -211,16 +211,16 @@ func TestLookupExistingCheckoutFindsPRWorkspaceBelowScanDepth(t *testing.T) {
 	c := newCountingJJ()
 
 	// Repeat `wgo to <PR-URL>`: canonical stat hits without listing workspaces.
-	got, _ := lookupExistingCheckout(c, cfg, "opentdf", "tests", workspaceBookmarkNames(prParsed, branch), prWT)
+	got, _ := lookupExistingCheckout(c, cfg, "acme", "tests", workspaceBookmarkNames(prParsed, branch), prWT)
 	assert.Equal(t, prWT, got)
 	assert.Equal(t, int64(0), c.listWorkspaces.Load(), "canonical hit must not list all workspaces")
 
-	// Branch lookup (`wgo to opentdf/tests@<branch>`): canonical branch path
+	// Branch lookup (`wgo to acme/tests@<branch>`): canonical branch path
 	// does not exist, so lookup falls back to the main clone and still finds
 	// the depth-4 PR workspace.
 	c.reset()
-	branchParsed := &gh.ParsedURL{Owner: "opentdf", Repo: "tests", Type: gh.URLTypeBranch, Identifier: branch}
-	gotBranch := findExistingCheckoutForBranch(c, cfg, clone, "opentdf", "tests",
+	branchParsed := &gh.ParsedURL{Owner: "acme", Repo: "tests", Type: gh.URLTypeBranch, Identifier: branch}
+	gotBranch := findExistingCheckoutForBranch(c, cfg, clone, "acme", "tests",
 		[]string{branch}, canonicalWorktreePath(cfg, branchParsed, branch))
 	assert.Equal(t, absResolved(prWT), absResolved(gotBranch))
 }

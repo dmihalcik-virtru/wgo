@@ -21,7 +21,6 @@ import (
 var (
 	specLsStatus   string
 	specLsMine     bool
-	specLsPair     bool
 	specLsTeam     bool
 	specLsJSON     bool
 	specAllRepos   bool
@@ -106,7 +105,6 @@ func init() {
 
 	specLsCmd.Flags().StringVar(&specLsStatus, "status", "", "Filter by lifecycle state (draft/in_progress/shipped/abandoned)")
 	specLsCmd.Flags().BoolVar(&specLsMine, "mine", false, "Filter to specs I authored")
-	specLsCmd.Flags().BoolVar(&specLsPair, "pair", false, "Filter to specs authored by me and my pair")
 	specLsCmd.Flags().BoolVar(&specLsTeam, "team", false, "Show all specs regardless of authorship")
 	specLsCmd.Flags().BoolVar(&specLsJSON, "json", false, "JSON output")
 	specLsCmd.Flags().BoolVar(&specAllRepos, "all-repos", false, "Walk all discovered repos")
@@ -410,15 +408,7 @@ func runSpecLs() error {
 			if specLsStatus != "" && string(sf.Frontmatter.Status) != specLsStatus {
 				continue
 			}
-			if specLsPair {
-				if !cfg.HasPair() {
-					return fmt.Errorf("pair not configured: set [pair] teammate in ~/.wgo/config.toml")
-				}
-				if !containsAuthor(sf.Frontmatter.Authors, cfg.Author) ||
-					!containsAuthor(sf.Frontmatter.Authors, cfg.Pair.Teammate) {
-					continue
-				}
-			} else if !specLsTeam {
+			if !specLsTeam {
 				if cfg.Author != "" && !containsAuthor(sf.Frontmatter.Authors, cfg.Author) {
 					continue
 				}

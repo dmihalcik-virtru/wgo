@@ -32,7 +32,7 @@ const closedInventoryFactor = 6
 func ClosedInventoryTTL(ttl time.Duration) time.Duration { return closedInventoryFactor * ttl }
 
 // noPeopleDetail is github_inventory's detail while nobody is known to
-// follow: no [[dash.people]], no [pair] teammate, and no cached login yet.
+// follow: no [[dash.people]] and no cached login yet.
 const noPeopleDetail = "nobody to follow yet: the authenticated GitHub user is looked up in the background; or list people in [[dash.people]]"
 
 // invPR is one PR the inventory found, merged across sets and people.
@@ -72,7 +72,7 @@ func (c *Collector) addInventory(b *builder, ls *localState, wsEffort map[string
 	if c.cfg.Identity != nil {
 		login, jiraID = c.cfg.Identity()
 	}
-	people := ResolvePeople(c.cfg.People, c.cfg.Pair, login, jiraID)
+	people := ResolvePeople(c.cfg.People, login, jiraID)
 	canAsk := c.cfg.GitHubUnavailable == ""
 	if canAsk && login == "" && c.cfg.Identity != nil {
 		addJob(Job{Kind: JobIdentity})

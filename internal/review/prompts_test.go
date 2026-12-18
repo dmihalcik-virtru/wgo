@@ -23,7 +23,6 @@ func TestRenderAllPromptStages(t *testing.T) {
 		assert.NotContains(t, body, "collect.py", "%s must not reference collect.py", st.Name)
 		assert.NotContains(t, body, "slice.py", "%s must not reference slice.py", st.Name)
 		assert.NotContains(t, body, "mcp__plugin_atlassian", "%s must not hardcode Claude MCP tool names", st.Name)
-		assert.NotContains(t, body, "virtru-internal", "%s must not hardcode org bots", st.Name)
 	}
 
 	// Empty stage defaults to workflow.

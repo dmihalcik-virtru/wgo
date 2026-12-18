@@ -6,15 +6,14 @@ Contributions welcome! Please:
 2. Create a feature branch
 3. Add tests for new functionality
 4. Ensure all tests pass (`go test ./...`)
-5. Optionally install local CI hooks with `./scripts/setup-local-hooks.sh install`
-6. Submit a pull request
+5. Submit a pull request
 ## Development Practices for This Project
 
-**These rules apply to developing `wgo` itself, NOT to projects that use `wgo`.** Contributors to the `virtru/wgo` repository must follow these standards:
+**These rules apply to developing `wgo` itself, NOT to projects that use `wgo`.** Contributors to the `dmihalcik-virtru/wgo` repository must follow these standards:
 
 ### Required Commit Standards
 
-All commits to `virtru/wgo` **MUST** follow both Conventional Commits and Gitmoji:
+All commits to `dmihalcik-virtru/wgo` **MUST** follow both Conventional Commits and Gitmoji:
 
 **Format:**
 ```

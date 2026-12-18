@@ -29,14 +29,14 @@ func withVerifyFlags(t *testing.T, format string) {
 
 func TestPrintRigVerifyReportsACleanRig(t *testing.T) {
 	withVerifyFlags(t, "text")
-	rep := &rig.Report{Rig: "dsp-2.7.1", Compared: 42}
+	rep := &rig.Report{Rig: "app-2.7.1", Compared: 42}
 
 	out := captureStdout(t, func() {
-		require.NoError(t, printRigVerify(rep, "/rigs/dsp-2.7.1"))
+		require.NoError(t, printRigVerify(rep, "/rigs/app-2.7.1"))
 	})
 
-	assert.Contains(t, out, "dsp-2.7.1")
-	assert.Contains(t, out, "/rigs/dsp-2.7.1")
+	assert.Contains(t, out, "app-2.7.1")
+	assert.Contains(t, out, "/rigs/app-2.7.1")
 	// The count is the difference between "checked 42 modules, all matched" and
 	// "checked nothing and said nothing was wrong".
 	assert.Contains(t, out, "42")
@@ -46,7 +46,7 @@ func TestPrintRigVerifyReportsACleanRig(t *testing.T) {
 func TestPrintRigVerifyTabulatesDrift(t *testing.T) {
 	withVerifyFlags(t, "text")
 	rep := &rig.Report{
-		Rig:      "dsp-2.7.1",
+		Rig:      "app-2.7.1",
 		Compared: 40,
 		Frozen:   []string{"github.com/spf13/cobra"},
 		Drifts: []rig.Drift{
@@ -56,7 +56,7 @@ func TestPrintRigVerifyTabulatesDrift(t *testing.T) {
 	}
 
 	out := captureStdout(t, func() {
-		require.NoError(t, printRigVerify(rep, "/rigs/dsp-2.7.1"))
+		require.NoError(t, printRigVerify(rep, "/rigs/app-2.7.1"))
 	})
 
 	assert.Contains(t, out, "google.golang.org/grpc")
@@ -77,18 +77,18 @@ func TestPrintRigVerifyTabulatesDrift(t *testing.T) {
 func TestPrintRigVerifyJSONIsMachineReadable(t *testing.T) {
 	withVerifyFlags(t, "json")
 	rep := &rig.Report{
-		Rig:      "dsp-2.7.1",
+		Rig:      "app-2.7.1",
 		Compared: 40,
 		Drifts:   []rig.Drift{{Path: "google.golang.org/grpc", Kind: rig.DriftUpgraded, Baseline: "v1.68.0", Actual: "v1.69.2"}},
 	}
 
 	out := captureStdout(t, func() {
-		require.NoError(t, printRigVerify(rep, "/rigs/dsp-2.7.1"))
+		require.NoError(t, printRigVerify(rep, "/rigs/app-2.7.1"))
 	})
 
 	var got rig.Report
 	require.NoError(t, json.Unmarshal([]byte(out), &got))
-	assert.Equal(t, "dsp-2.7.1", got.Rig)
+	assert.Equal(t, "app-2.7.1", got.Rig)
 	assert.Equal(t, 40, got.Compared)
 	require.Len(t, got.Drifts, 1)
 	assert.Equal(t, rig.DriftUpgraded, got.Drifts[0].Kind)

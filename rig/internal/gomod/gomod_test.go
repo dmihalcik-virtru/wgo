@@ -15,51 +15,51 @@ func TestParseOrigin(t *testing.T) {
 		want    Origin
 		wantErr error
 	}{
-		// The trap pair: these two differ only in whether "otdfctl" is the repo
+		// The trap pair: these two differ only in whether "cli-tool" is the repo
 		// or a subdirectory, which prefix matching cannot distinguish.
 		{
 			name: "separate repo, root module",
-			path: "github.com/opentdf/otdfctl",
-			want: Origin{Host: "github.com", Owner: "opentdf", Repo: "otdfctl"},
+			path: "github.com/acme/cli-tool",
+			want: Origin{Host: "github.com", Owner: "acme", Repo: "cli-tool"},
 		},
 		{
 			name: "same-named module inside a monorepo",
-			path: "github.com/opentdf/platform/otdfctl",
-			want: Origin{Host: "github.com", Owner: "opentdf", Repo: "platform", Subdir: "otdfctl"},
+			path: "github.com/acme/platform/cli-tool",
+			want: Origin{Host: "github.com", Owner: "acme", Repo: "platform", Subdir: "cli-tool"},
 		},
 
 		{
 			name: "single-element subdir",
-			path: "github.com/opentdf/platform/service",
-			want: Origin{Host: "github.com", Owner: "opentdf", Repo: "platform", Subdir: "service"},
+			path: "github.com/acme/platform/service",
+			want: Origin{Host: "github.com", Owner: "acme", Repo: "platform", Subdir: "service"},
 		},
 		{
 			name: "multi-element subdir",
-			path: "github.com/opentdf/platform/protocol/go",
-			want: Origin{Host: "github.com", Owner: "opentdf", Repo: "platform", Subdir: "protocol/go"},
+			path: "github.com/acme/platform/protocol/go",
+			want: Origin{Host: "github.com", Owner: "acme", Repo: "platform", Subdir: "protocol/go"},
 		},
 		{
 			name: "nested lib subdir",
-			path: "github.com/opentdf/platform/lib/ocrypto",
-			want: Origin{Host: "github.com", Owner: "opentdf", Repo: "platform", Subdir: "lib/ocrypto"},
+			path: "github.com/acme/platform/lib/ocrypto",
+			want: Origin{Host: "github.com", Owner: "acme", Repo: "platform", Subdir: "lib/ocrypto"},
 		},
 
 		// Major-version suffixes are part of the module path, never the repo
 		// layout, so they must be stripped before the two-element rule runs.
 		{
 			name: "root module with major suffix",
-			path: "github.com/virtru-corp/data-security-platform/v2",
-			want: Origin{Host: "github.com", Owner: "virtru-corp", Repo: "data-security-platform", Major: "v2"},
+			path: "github.com/beta-corp/app-server/v2",
+			want: Origin{Host: "github.com", Owner: "beta-corp", Repo: "app-server", Major: "v2"},
 		},
 		{
 			name: "subdir module with major suffix",
-			path: "github.com/virtru-corp/data-security-platform/sdk/v2",
-			want: Origin{Host: "github.com", Owner: "virtru-corp", Repo: "data-security-platform", Subdir: "sdk", Major: "v2"},
+			path: "github.com/beta-corp/app-server/sdk/v2",
+			want: Origin{Host: "github.com", Owner: "beta-corp", Repo: "app-server", Subdir: "sdk", Major: "v2"},
 		},
 
 		{
 			name:    "owner only",
-			path:    "github.com/opentdf",
+			path:    "github.com/acme",
 			wantErr: ErrNotRepoPath,
 		},
 		{
@@ -99,9 +99,9 @@ func TestParseOrigin(t *testing.T) {
 }
 
 func TestOriginSlug(t *testing.T) {
-	o, err := ParseOrigin("github.com/opentdf/platform/service")
+	o, err := ParseOrigin("github.com/acme/platform/service")
 	require.NoError(t, err)
-	assert.Equal(t, "opentdf/platform", o.Slug())
+	assert.Equal(t, "acme/platform", o.Slug())
 }
 
 func TestTagFor(t *testing.T) {
@@ -111,19 +111,19 @@ func TestTagFor(t *testing.T) {
 		version string
 		want    string
 	}{
-		{"root module", "github.com/opentdf/otdfctl", "v0.26.2", "v0.26.2"},
-		{"single-element subdir", "github.com/opentdf/platform/service", "v0.11.6", "service/v0.11.6"},
-		{"multi-element subdir", "github.com/opentdf/platform/protocol/go", "v0.13.0", "protocol/go/v0.13.0"},
-		{"nested lib", "github.com/opentdf/platform/lib/ocrypto", "v0.7.0", "lib/ocrypto/v0.7.0"},
+		{"root module", "github.com/acme/cli-tool", "v0.26.2", "v0.26.2"},
+		{"single-element subdir", "github.com/acme/platform/service", "v0.11.6", "service/v0.11.6"},
+		{"multi-element subdir", "github.com/acme/platform/protocol/go", "v0.13.0", "protocol/go/v0.13.0"},
+		{"nested lib", "github.com/acme/platform/lib/ocrypto", "v0.7.0", "lib/ocrypto/v0.7.0"},
 		// The major-version element lives in the module path only. Emitting
 		// "sdk/v2/v2.7.1" here would resolve to nothing.
-		{"subdir with major suffix", "github.com/virtru-corp/data-security-platform/sdk/v2", "v2.7.1", "sdk/v2.7.1"},
-		{"root with major suffix", "github.com/virtru-corp/data-security-platform/v2", "v2.7.1", "v2.7.1"},
+		{"subdir with major suffix", "github.com/beta-corp/app-server/sdk/v2", "v2.7.1", "sdk/v2.7.1"},
+		{"root with major suffix", "github.com/beta-corp/app-server/v2", "v2.7.1", "v2.7.1"},
 		// +incompatible is metadata about the module, not part of the version.
 		// No git tag ever carries it, and an unresolvable tag is read further up
 		// as a wrong module->repo mapping.
-		{"incompatible root", "github.com/opentdf/otdfctl", "v2.0.0+incompatible", "v2.0.0"},
-		{"incompatible subdir", "github.com/opentdf/platform/service", "v2.0.0+incompatible", "service/v2.0.0"},
+		{"incompatible root", "github.com/acme/cli-tool", "v2.0.0+incompatible", "v2.0.0"},
+		{"incompatible subdir", "github.com/acme/platform/service", "v2.0.0+incompatible", "service/v2.0.0"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -163,7 +163,7 @@ func TestPseudoCommit(t *testing.T) {
 }
 
 func TestRevset(t *testing.T) {
-	svc, err := ParseOrigin("github.com/opentdf/platform/service")
+	svc, err := ParseOrigin("github.com/acme/platform/service")
 	require.NoError(t, err)
 
 	// Tags resolve through present(tags(exact:…)) so that a same-named bookmark
@@ -171,7 +171,7 @@ func TestRevset(t *testing.T) {
 	assert.Equal(t, `present(tags(exact:"service/v0.11.6"))`, svc.Revset("v0.11.6"))
 
 	// Pseudo-versions carry their own commit, so no tag lookup is needed.
-	dsp, err := ParseOrigin("github.com/virtru-corp/data-security-platform/sdk/v2")
+	dsp, err := ParseOrigin("github.com/beta-corp/app-server/sdk/v2")
 	require.NoError(t, err)
 	assert.Equal(t, "87305bdcc192", dsp.Revset("v2.7.1-0.20260108153148-87305bdcc192"))
 
@@ -182,22 +182,22 @@ func TestRevset(t *testing.T) {
 }
 
 func TestInOrg(t *testing.T) {
-	prefixes := []string{"github.com/opentdf", "github.com/virtru-corp/"}
+	prefixes := []string{"github.com/acme", "github.com/beta-corp/"}
 
-	assert.True(t, InOrg("github.com/opentdf/platform/service", prefixes))
-	assert.True(t, InOrg("github.com/opentdf/otdfctl", prefixes))
-	assert.True(t, InOrg("github.com/virtru-corp/data-security-platform/v2", prefixes))
+	assert.True(t, InOrg("github.com/acme/platform/service", prefixes))
+	assert.True(t, InOrg("github.com/acme/cli-tool", prefixes))
+	assert.True(t, InOrg("github.com/beta-corp/app-server/v2", prefixes))
 	// Exact match on the prefix itself.
-	assert.True(t, InOrg("github.com/opentdf", prefixes))
+	assert.True(t, InOrg("github.com/acme", prefixes))
 
 	// Element-boundary matching: a longer owner name that merely starts with
 	// the prefix must not match.
-	assert.False(t, InOrg("github.com/opentdfx/thing", prefixes))
-	assert.False(t, InOrg("github.com/opentdf-fork/platform", prefixes))
+	assert.False(t, InOrg("github.com/acmex/thing", prefixes))
+	assert.False(t, InOrg("github.com/acme-fork/platform", prefixes))
 	assert.False(t, InOrg("github.com/spf13/cobra", prefixes))
 
-	assert.False(t, InOrg("github.com/opentdf/platform", nil))
-	assert.False(t, InOrg("github.com/opentdf/platform", []string{"", "  ", "/"}))
+	assert.False(t, InOrg("github.com/acme/platform", nil))
+	assert.False(t, InOrg("github.com/acme/platform", []string{"", "  ", "/"}))
 }
 
 func TestMaxGoVersion(t *testing.T) {
@@ -233,22 +233,22 @@ func TestLocalReplaceTargets(t *testing.T) {
 		{
 			name:   "root module replacing a sibling subdir",
 			subdir: "",
-			gomod: `module github.com/virtru-corp/data-security-platform/v2
+			gomod: `module github.com/beta-corp/app-server/v2
 go 1.24.5
-replace github.com/virtru-corp/data-security-platform/sdk/v2 => ./sdk
+replace github.com/beta-corp/app-server/sdk/v2 => ./sdk
 `,
 			wantInRepo: []string{"sdk"},
 		},
 		{
 			name:   "nested module replacing upward",
 			subdir: "test/integration",
-			gomod: `module github.com/opentdf/platform/test/integration
+			gomod: `module github.com/acme/platform/test/integration
 go 1.24.5
 replace (
-	github.com/opentdf/platform/lib/fixtures => ../../lib/fixtures
-	github.com/opentdf/platform/lib/ocrypto => ../../lib/ocrypto
-	github.com/opentdf/platform/protocol/go => ../../protocol/go
-	github.com/opentdf/platform/sdk => ../../sdk
+	github.com/acme/platform/lib/fixtures => ../../lib/fixtures
+	github.com/acme/platform/lib/ocrypto => ../../lib/ocrypto
+	github.com/acme/platform/protocol/go => ../../protocol/go
+	github.com/acme/platform/sdk => ../../sdk
 )
 `,
 			wantInRepo: []string{"lib/fixtures", "lib/ocrypto", "protocol/go", "sdk"},

@@ -181,7 +181,7 @@ type Manifest struct {
 	Primary string `toml:"primary"`
 	// PrimaryUse mirrors the primary repo's own go.work `use` list, as
 	// repo-relative directories. A repo that ships a go.work (as
-	// data-security-platform does) builds against a different build list than
+	// app-server does) builds against a different build list than
 	// its root module alone, so the rig must reproduce that list to match.
 	PrimaryUse []string `toml:"primary_use,omitempty"`
 

@@ -14,8 +14,8 @@ import (
 
 func twoRepos() []claudemd.RepoEntry {
 	return []claudemd.RepoEntry{
-		{Dir: "platform", Label: "virtru/platform"},
-		{Dir: "cli", Label: "virtru/cli"},
+		{Dir: "platform", Label: "acme/platform"},
+		{Dir: "cli", Label: "acme/cli"},
 	}
 }
 
@@ -38,9 +38,9 @@ func TestWriteSharedClaudeMDSkipsSingleRepo(t *testing.T) {
 	dir := t.TempDir()
 	err := writeSharedClaudeMD(sharedClaudeMD{
 		Root:        dir,
-		Ticket:      "DSPX-1",
+		Ticket:      "TEAM-1",
 		Description: "desc",
-		Repos:       []claudemd.RepoEntry{{Dir: "platform", Label: "virtru/platform"}},
+		Repos:       []claudemd.RepoEntry{{Dir: "platform", Label: "acme/platform"}},
 	})
 	require.NoError(t, err)
 	_, statErr := os.Stat(filepath.Join(dir, "CLAUDE.md"))
@@ -49,16 +49,16 @@ func TestWriteSharedClaudeMDSkipsSingleRepo(t *testing.T) {
 
 func TestWriteSharedClaudeMDLinksExistingSpec(t *testing.T) {
 	dir := t.TempDir()
-	writeSpec(t, dir, "platform", "DSPX-1.md")
+	writeSpec(t, dir, "platform", "TEAM-1.md")
 
 	require.NoError(t, writeSharedClaudeMD(sharedClaudeMD{
-		Root: dir, Ticket: "DSPX-1", Description: "desc", Repos: twoRepos(),
+		Root: dir, Ticket: "TEAM-1", Description: "desc", Repos: twoRepos(),
 	}))
 
 	content := readClaudeMD(t, dir)
-	assert.Contains(t, content, "platform/spec/DSPX-1.md")
-	assert.Contains(t, content, "virtru/platform")
-	assert.Contains(t, content, "virtru/cli")
+	assert.Contains(t, content, "platform/spec/TEAM-1.md")
+	assert.Contains(t, content, "acme/platform")
+	assert.Contains(t, content, "acme/cli")
 }
 
 // Regression: tickets are uppercased on the way in (ParseTicketFromBranch),
@@ -84,17 +84,17 @@ func TestWriteSharedClaudeMDUsesOnDiskSpecCase(t *testing.T) {
 func TestWriteSharedClaudeMDNoSpecFound(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, writeSharedClaudeMD(sharedClaudeMD{
-		Root: dir, Ticket: "DSPX-1", Description: "desc text", Repos: twoRepos(),
+		Root: dir, Ticket: "TEAM-1", Description: "desc text", Repos: twoRepos(),
 	}))
 	assert.Contains(t, readClaudeMD(t, dir), "desc text")
 }
 
-// Reachable via `wgo add DSPX-1 --no-spec -r a -r b` with no description: the
+// Reachable via `wgo add TEAM-1 --no-spec -r a -r b` with no description: the
 // Goal section must say something rather than render empty.
 func TestWriteSharedClaudeMDNoSpecNoDescription(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, writeSharedClaudeMD(sharedClaudeMD{
-		Root: dir, Ticket: "DSPX-1", Repos: twoRepos(),
+		Root: dir, Ticket: "TEAM-1", Repos: twoRepos(),
 	}))
 	assert.Contains(t, readClaudeMD(t, dir), "No goal recorded yet")
 }
@@ -103,19 +103,19 @@ func TestWriteSharedClaudeMDSpecRepoDirWinsTieBreak(t *testing.T) {
 	dir := t.TempDir()
 	// Both repos carry the spec; "cli" sorts first, so without the hint the
 	// link would disagree with the repo add actually wrote the spec into.
-	writeSpec(t, dir, "cli", "DSPX-1.md")
-	writeSpec(t, dir, "platform", "DSPX-1.md")
+	writeSpec(t, dir, "cli", "TEAM-1.md")
+	writeSpec(t, dir, "platform", "TEAM-1.md")
 
 	require.NoError(t, writeSharedClaudeMD(sharedClaudeMD{
-		Root: dir, Ticket: "DSPX-1", SpecRepoDir: "platform", Repos: twoRepos(),
+		Root: dir, Ticket: "TEAM-1", SpecRepoDir: "platform", Repos: twoRepos(),
 	}))
-	assert.Contains(t, readClaudeMD(t, dir), "platform/spec/DSPX-1.md")
+	assert.Contains(t, readClaudeMD(t, dir), "platform/spec/TEAM-1.md")
 
 	require.NoError(t, os.Remove(filepath.Join(dir, "CLAUDE.md")))
 	require.NoError(t, writeSharedClaudeMD(sharedClaudeMD{
-		Root: dir, Ticket: "DSPX-1", Repos: twoRepos(),
+		Root: dir, Ticket: "TEAM-1", Repos: twoRepos(),
 	}))
-	assert.Contains(t, readClaudeMD(t, dir), "cli/spec/DSPX-1.md", "no hint: alphabetical order decides")
+	assert.Contains(t, readClaudeMD(t, dir), "cli/spec/TEAM-1.md", "no hint: alphabetical order decides")
 }
 
 // A broken spec/ in one repo must not hide a sibling's spec.
@@ -124,18 +124,18 @@ func TestWriteSharedClaudeMDKeepsScanningPastBrokenSpecDir(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(dir, "cli"), 0o755))
 	// spec is a regular file, so ReadDir fails with ENOTDIR, not ENOENT.
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "cli", "spec"), []byte("x"), 0o644))
-	writeSpec(t, dir, "platform", "DSPX-1.md")
+	writeSpec(t, dir, "platform", "TEAM-1.md")
 
 	require.NoError(t, writeSharedClaudeMD(sharedClaudeMD{
-		Root: dir, Ticket: "DSPX-1", Repos: twoRepos(),
+		Root: dir, Ticket: "TEAM-1", Repos: twoRepos(),
 	}))
-	assert.Contains(t, readClaudeMD(t, dir), "platform/spec/DSPX-1.md")
+	assert.Contains(t, readClaudeMD(t, dir), "platform/spec/TEAM-1.md")
 }
 
 func TestWriteSharedClaudeMDSortsReposDeterministically(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, writeSharedClaudeMD(sharedClaudeMD{
-		Root: dir, Ticket: "DSPX-1", Description: "d", Repos: twoRepos(),
+		Root: dir, Ticket: "TEAM-1", Description: "d", Repos: twoRepos(),
 	}))
 	content := readClaudeMD(t, dir)
 	assert.Less(t, strings.Index(content, "`cli/`"), strings.Index(content, "`platform/`"),
@@ -147,32 +147,32 @@ func TestWriteSharedClaudeMDSortsReposDeterministically(t *testing.T) {
 func TestWriteSharedClaudeMDRegenerationReplacesStaleRepoList(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, writeSharedClaudeMD(sharedClaudeMD{
-		Root: dir, Ticket: "DSPX-1", Description: "d", Repos: twoRepos(),
+		Root: dir, Ticket: "TEAM-1", Description: "d", Repos: twoRepos(),
 	}))
 
 	require.NoError(t, writeSharedClaudeMD(sharedClaudeMD{
-		Root: dir, Ticket: "DSPX-1", Description: "d",
-		Repos: []claudemd.RepoEntry{{Dir: "sdk", Label: "virtru/sdk"}, {Dir: "web", Label: "virtru/web"}},
+		Root: dir, Ticket: "TEAM-1", Description: "d",
+		Repos: []claudemd.RepoEntry{{Dir: "sdk", Label: "acme/sdk"}, {Dir: "web", Label: "acme/web"}},
 	}))
 
 	content := readClaudeMD(t, dir)
-	assert.Contains(t, content, "virtru/sdk")
-	assert.NotContains(t, content, "virtru/platform", "stale repo list must be replaced, not appended to")
+	assert.Contains(t, content, "acme/sdk")
+	assert.NotContains(t, content, "acme/platform", "stale repo list must be replaced, not appended to")
 	assert.Equal(t, 1, strings.Count(content, "## Repos in this workspace"))
 }
 
 // A spec that lands between runs must upgrade the Goal section.
 func TestWriteSharedClaudeMDRegenerationPicksUpNewSpec(t *testing.T) {
 	dir := t.TempDir()
-	req := sharedClaudeMD{Root: dir, Ticket: "DSPX-1", Description: "desc text", Repos: twoRepos()}
+	req := sharedClaudeMD{Root: dir, Ticket: "TEAM-1", Description: "desc text", Repos: twoRepos()}
 	require.NoError(t, writeSharedClaudeMD(req))
 	assert.Contains(t, readClaudeMD(t, dir), "desc text")
 
-	writeSpec(t, dir, "platform", "DSPX-1.md")
+	writeSpec(t, dir, "platform", "TEAM-1.md")
 	require.NoError(t, writeSharedClaudeMD(req))
 
 	content := readClaudeMD(t, dir)
-	assert.Contains(t, content, "platform/spec/DSPX-1.md")
+	assert.Contains(t, content, "platform/spec/TEAM-1.md")
 	assert.NotContains(t, content, "desc text")
 }
 
@@ -184,7 +184,7 @@ func TestWriteSharedClaudeMDDoesNotClobberHandWrittenFile(t *testing.T) {
 	require.NoError(t, os.WriteFile(path, []byte(handWritten), 0o644))
 
 	require.NoError(t, writeSharedClaudeMD(sharedClaudeMD{
-		Root: dir, Ticket: "DSPX-1", Description: "d", Repos: twoRepos(),
+		Root: dir, Ticket: "TEAM-1", Description: "d", Repos: twoRepos(),
 	}), "an unrecognized file is skipped, not an error")
 
 	assert.Equal(t, handWritten, readClaudeMD(t, dir))
@@ -195,7 +195,7 @@ func TestWriteSharedClaudeMDOverwritesItsOwnFile(t *testing.T) {
 	// Descriptions are distinctive on purpose: the template's boilerplate
 	// contains ordinary words like "first", so a NotContains on one would fail
 	// against the prose rather than against a stale description.
-	req := sharedClaudeMD{Root: dir, Ticket: "DSPX-1", Description: "goal-before-regen", Repos: twoRepos()}
+	req := sharedClaudeMD{Root: dir, Ticket: "TEAM-1", Description: "goal-before-regen", Repos: twoRepos()}
 	require.NoError(t, writeSharedClaudeMD(req))
 
 	req.Description = "goal-after-regen"
@@ -238,7 +238,7 @@ func TestDiscoverSharedRepos(t *testing.T) {
 
 	fake := &fakeRepoDiscoveryClient{
 		remotes: map[string]map[string]string{
-			platformDir: {"origin": "https://github.com/virtru/platform.git"},
+			platformDir: {"origin": "https://github.com/acme/platform.git"},
 			cliDir:      {},
 		},
 	}
@@ -251,7 +251,7 @@ func TestDiscoverSharedRepos(t *testing.T) {
 	for _, r := range repos {
 		byDir[r.Dir] = r
 	}
-	assert.Equal(t, "virtru/platform", byDir["platform"].Label)
+	assert.Equal(t, "acme/platform", byDir["platform"].Label)
 	assert.Equal(t, "cli", byDir["cli"].Label, "falls back to dir name when no remote resolves")
 }
 
@@ -303,19 +303,19 @@ func TestDiscoverSharedReposRemotePreference(t *testing.T) {
 	}{
 		{
 			name:    "origin wins over other remotes",
-			remotes: map[string]string{"origin": "git@github.com:virtru/platform.git", "upstream": "git@github.com:other/platform.git"},
-			want:    "virtru/platform",
+			remotes: map[string]string{"origin": "git@github.com:acme/platform.git", "upstream": "git@github.com:other/platform.git"},
+			want:    "acme/platform",
 		},
 		{
 			name:    "no origin falls back to first remote by name",
-			remotes: map[string]string{"upstream": "git@github.com:virtru/platform.git", "zed": "git@github.com:other/platform.git"},
-			want:    "virtru/platform",
+			remotes: map[string]string{"upstream": "git@github.com:acme/platform.git", "zed": "git@github.com:other/platform.git"},
+			want:    "acme/platform",
 		},
 		{
 			name: "unparseable origin still tries other remotes",
 			// The old code stopped at origin and fell all the way to the dir name.
-			remotes: map[string]string{"origin": "/local/mirror/path", "upstream": "git@github.com:virtru/platform.git"},
-			want:    "virtru/platform",
+			remotes: map[string]string{"origin": "/local/mirror/path", "upstream": "git@github.com:acme/platform.git"},
+			want:    "acme/platform",
 		},
 		{
 			name:    "no remote resolves falls back to dir name",
@@ -361,7 +361,7 @@ func TestDiscoverSharedReposPropagatesReadDirError(t *testing.T) {
 func TestIsManagedWorkspaceRoot(t *testing.T) {
 	base := t.TempDir()
 	worktrees := filepath.Join(base, "worktrees")
-	shared := filepath.Join(worktrees, "DSPX-1-slug")
+	shared := filepath.Join(worktrees, "TEAM-1-slug")
 	require.NoError(t, os.MkdirAll(filepath.Join(shared, "platform"), 0o755))
 
 	assert.True(t, isManagedWorkspaceRoot(worktrees, shared))
@@ -402,22 +402,22 @@ func TestNoClaudeMDFlagRegistered(t *testing.T) {
 
 func TestWriteSharedAgentsMDLifecycle(t *testing.T) {
 	dir := t.TempDir()
-	writeSpec(t, dir, "platform", "DSPX-1.md")
+	writeSpec(t, dir, "platform", "TEAM-1.md")
 
-	req := sharedClaudeMD{Root: dir, Ticket: "DSPX-1", Description: "before", Repos: twoRepos()}
+	req := sharedClaudeMD{Root: dir, Ticket: "TEAM-1", Description: "before", Repos: twoRepos()}
 	require.NoError(t, writeSharedAgentsMD(req))
 
 	gotBytes, err := os.ReadFile(filepath.Join(dir, "AGENTS.md"))
 	require.NoError(t, err)
 	got := string(gotBytes)
 	assert.True(t, strings.HasPrefix(got, claudemd.AgentsMarker))
-	assert.Contains(t, got, "platform/spec/DSPX-1.md")
+	assert.Contains(t, got, "platform/spec/TEAM-1.md")
 
 	// Hand-written AGENTS.md is never overwritten.
 	dir2 := t.TempDir()
 	handWritten := "# Custom AGENTS.md\n"
 	require.NoError(t, os.WriteFile(filepath.Join(dir2, "AGENTS.md"), []byte(handWritten), 0o644))
-	require.NoError(t, writeSharedAgentsMD(sharedClaudeMD{Root: dir2, Ticket: "DSPX-1", Repos: twoRepos()}))
+	require.NoError(t, writeSharedAgentsMD(sharedClaudeMD{Root: dir2, Ticket: "TEAM-1", Repos: twoRepos()}))
 	kept, err := os.ReadFile(filepath.Join(dir2, "AGENTS.md"))
 	require.NoError(t, err)
 	assert.Equal(t, handWritten, string(kept))

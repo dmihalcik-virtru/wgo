@@ -33,7 +33,7 @@ files at the workspace root listing every repo. Files that wgo did not generate
 are never overwritten; pass --no-claude-md or --no-agents-md to skip them.
 
 Output goes to stdout so you can use it with cd:
-  cd $(wgo join virtru/cli)`,
+  cd $(wgo join acme/cli)`,
 	Args:         cobra.ExactArgs(1),
 	SilenceUsage: true,
 	RunE: func(cmd *cobra.Command, args []string) error {

@@ -1163,7 +1163,7 @@ func TestWorkspaceAddMessage(t *testing.T) {
 	if err := c.WorkspaceAdd(repo, dest, jj.WorkspaceAddOpts{
 		Name:    "rig-service",
 		Revset:  "@-",
-		Message: "wgo rig: opentdf/platform service/v0.11.6",
+		Message: "wgo rig: acme/platform service/v0.11.6",
 	}); err != nil {
 		t.Fatalf("WorkspaceAdd: %v", err)
 	}

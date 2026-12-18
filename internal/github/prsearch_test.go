@@ -545,29 +545,3 @@ func TestViewer(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "alice", login)
 }
-
-// TestListPRsByAuthorFollowsPages: the REST search follows every page, up to
-// SearchLimit results.
-func TestListPRsByAuthorFollowsPages(t *testing.T) {
-	const total = 237
-	var pages []string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "/search/issues", r.URL.Path)
-		q := r.URL.Query()
-		pages = append(pages, q.Get("page"))
-		per, _ := strconv.Atoi(q.Get("per_page"))
-		page, _ := strconv.Atoi(q.Get("page"))
-		var items []string
-		for i := (page-1)*per + 1; i <= min(page*per, total); i++ {
-			items = append(items, fmt.Sprintf(`{"number":%d,"title":"t","html_url":"https://github.com/o/r/pull/%d","state":"open",
-				"updated_at":"2025-01-01T00:00:00Z","repository_url":"https://api.github.com/repos/o/r"}`, i, i))
-		}
-		fmt.Fprintf(w, `{"total_count":%d,"items":[%s]}`, total, strings.Join(items, ","))
-	}))
-	defer srv.Close()
-	prs, err := newTestClient(t, srv, "o/r").ListPRsByAuthor("alice")
-	require.NoError(t, err)
-	assert.Len(t, prs, total)
-	assert.Equal(t, []string{"1", "2", "3"}, pages)
-	assert.Equal(t, total, prs[total-1].Number)
-}

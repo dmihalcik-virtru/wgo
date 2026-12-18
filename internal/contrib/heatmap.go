@@ -88,19 +88,3 @@ func RenderHeatmap(total DayCount, weeks int, now time.Time) string {
 
 	return b.String()
 }
-
-// TopRepos returns up to n repos sorted by total commits descending.
-func TopRepos(activities []RepoActivity, n int) []RepoActivity {
-	// Simple insertion sort (small N)
-	sorted := make([]RepoActivity, len(activities))
-	copy(sorted, activities)
-	for i := 1; i < len(sorted); i++ {
-		for j := i; j > 0 && sorted[j].Total > sorted[j-1].Total; j-- {
-			sorted[j], sorted[j-1] = sorted[j-1], sorted[j]
-		}
-	}
-	if n > len(sorted) {
-		n = len(sorted)
-	}
-	return sorted[:n]
-}
