@@ -420,9 +420,8 @@ func sortedKeys[V any](m map[string]V) []string {
 	return keys
 }
 
-// render writes the document back. extra, when non-empty, is a generated
-// section inserted after Active Branches (see RenderWithPair).
-func (p *Plan) render(extra []string) string {
+// render writes the document back.
+func (p *Plan) render() string {
 	d := p.doc
 	if d == nil {
 		// A plan built in code renders onto the default skeleton.
@@ -472,25 +471,12 @@ func (p *Plan) render(extra []string) string {
 		}
 	}
 
-	extraDone := len(extra) == 0
 	for _, sec := range d.sections {
 		if sec.owned {
 			out = append(out, insertBefore[sec.name]...)
-			if !extraDone && sec.name == sectionNotes {
-				out = append(out, extra...)
-				extraDone = true
-			}
 		}
 		out = append(out, sec.header)
 		out = append(out, p.renderBody(sec)...)
-		if !extraDone && sec.owned && sec.name == sectionActiveBranches {
-			out = ensureBlankEnd(out)
-			out = append(out, extra...)
-			extraDone = true
-		}
-	}
-	if !extraDone {
-		trailingNew = append(extra, trailingNew...)
 	}
 	if len(trailingNew) > 0 {
 		out = ensureBlankEnd(out)

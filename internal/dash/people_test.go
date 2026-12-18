@@ -9,24 +9,16 @@ import (
 func TestResolvePeople(t *testing.T) {
 	alice := Person{Login: "alice", Jira: "acct-alice", Name: "Alice"}
 	bob := Person{Login: "bob", Jira: "acct-bob", Name: "Bob"}
-	pair := Person{Login: "bob", Jira: "bob@example.com", Name: "Bobby"}
 	for _, tc := range []struct {
 		name        string
 		configured  []Person
-		pair        Person
 		login, jira string
 		want        []Person
 	}{
 		{name: "nobody known"},
 		{name: "default is me", login: "alice",
 			want: []Person{{Login: "alice", Jira: JiraCurrentUser, Me: true}}},
-		{name: "default is me and the pair", pair: pair, login: "alice", jira: "acct-alice",
-			want: []Person{{Login: "alice", Jira: "acct-alice", Me: true}, pair}},
-		{name: "pair alone while my login is unknown", pair: pair,
-			want: []Person{pair}},
-		{name: "pair who is me", pair: Person{Login: "Alice", Name: "Al"}, login: "alice",
-			want: []Person{{Login: "Alice", Name: "Al", Jira: JiraCurrentUser, Me: true}}},
-		{name: "configured replaces the pair", configured: []Person{bob}, pair: Person{Login: "carol"}, login: "alice",
+		{name: "me with configured teammate", configured: []Person{bob}, login: "alice",
 			want: []Person{{Login: "alice", Jira: JiraCurrentUser, Me: true}, bob}},
 		{name: "configured me keeps its place and jira", configured: []Person{bob, alice}, login: "ALICE", jira: "other",
 			want: []Person{bob, {Login: "alice", Jira: "acct-alice", Name: "Alice", Me: true}}},
@@ -38,7 +30,7 @@ func TestResolvePeople(t *testing.T) {
 			want: []Person{alice, bob}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := ResolvePeople(tc.configured, tc.pair, tc.login, tc.jira)
+			got := ResolvePeople(tc.configured, tc.login, tc.jira)
 			if !reflect.DeepEqual(got, tc.want) {
 				t.Fatalf("got %+v, want %+v", got, tc.want)
 			}
