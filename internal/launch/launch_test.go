@@ -110,6 +110,29 @@ func TestResumeAllowlist(t *testing.T) {
 	}
 }
 
+func TestCodexSessionResumeArgv(t *testing.T) {
+	const id = "01932d84-3033-7448-8031-888888888888"
+	for session, arg := range map[string]string{id: id, "": "--last"} {
+		argv, err := ResumeSessionArgv("codex", session)
+		if err != nil || !slices.Equal(argv, []string{"codex", "resume", arg}) {
+			t.Errorf("session %q: %q %v", session, argv, err)
+		}
+	}
+	for _, bad := range []string{"--last", "ses_abc", "codex-123", id[:35], id + ";echo", id + "\n"} {
+		if _, err := ResumeSessionArgv("codex", bad); err == nil {
+			t.Errorf("accepted %q as a Codex session ID", bad)
+		}
+	}
+
+	f := &fakeRunner{}
+	r := NewSystem(Config{Resume: "codex"}, f).Launch(context.Background(), Action{
+		Kind: KindResume, Dir: nasty, SessionID: id,
+	})
+	if r.Launched || r.Copy != CDCommand(nasty)+" && codex resume "+id || len(f.calls) != 0 {
+		t.Fatalf("selected session copy: %+v %q", r, f.calls)
+	}
+}
+
 func TestOpenCodeSessionResumeArgv(t *testing.T) {
 	argv, err := ResumeSessionArgv("opencode", "ses_dcd690ff8ffek1qGWY3IlIMgcY")
 	if err != nil || !slices.Equal(argv, []string{"opencode", "-s", "ses_dcd690ff8ffek1qGWY3IlIMgcY"}) {

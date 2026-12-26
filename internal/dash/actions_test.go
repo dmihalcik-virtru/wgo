@@ -366,6 +366,52 @@ func TestResumeDisabledLaunchesNothing(t *testing.T) {
 	}
 }
 
+func TestCodexResumeSelectedAgent(t *testing.T) {
+	f := newActionFixture(t, "codex")
+	f.srv.Close()
+	const first = "01932d84-3033-7448-8031-888888888888"
+	const second = "01932d84-3033-7448-8031-999999999999"
+	ws := f.ids["ws"]
+	snapshot := &Snapshot{}
+	for _, id := range []string{first, second, "", "--last"} {
+		snapshot.Nodes = append(snapshot.Nodes, Node{ID: agentNodeID(id), Kind: KindAgent, Agent: &AgentInfo{
+			SessionID: id, Tool: "codex", Path: f.ws, WorkspaceID: ws,
+		}})
+	}
+	f.srv = newServerOpts(t, HandlerOptions{Source: StaticSource{V: &View{Snapshot: snapshot}}, Token: testToken,
+		Actions: &ActionOptions{Resolver: f.resolver, Launcher: f.launcher, Roots: []string{f.root}, Resume: "codex"}})
+
+	for i, id := range []string{first, second, ""} {
+		body := actionBody("resume", ws)
+		if id != "" {
+			body = actionBodyAgent("resume", ws, agentNodeID(id))
+		}
+		status, _, out := f.post(t, ActionPath, body, nil)
+		got := f.launcher.launches()
+		if status != 200 || len(got) != i+1 || got[i] != (launch.Action{Kind: launch.KindResume, Dir: f.ws, SessionID: id}) {
+			t.Fatalf("session %q: %d %v %+v", id, status, out, got)
+		}
+	}
+
+	for _, tc := range []struct {
+		name, workspace, id string
+		mod                 func(*http.Request)
+		want                int
+	}{
+		{"missing token", ws, first, func(r *http.Request) { r.Header.Del(TokenHeader) }, 403},
+		{"foreign origin", ws, first, func(r *http.Request) { r.Header.Set("Origin", "https://example.org") }, 403},
+		{"other workspace", f.ids["main"], first, nil, 404},
+		{"expired", ws, "01932d84-3033-7448-8031-000000000000", nil, 404},
+		{"missing ID", ws, "", nil, 400},
+		{"invalid ID", ws, "--last", nil, 400},
+	} {
+		status, _, out := f.post(t, ActionPath, actionBodyAgent("resume", tc.workspace, agentNodeID(tc.id)), tc.mod)
+		if status != tc.want || len(f.launcher.launches()) != 3 {
+			t.Fatalf("%s: %d %v %+v", tc.name, status, out, f.launcher.launches())
+		}
+	}
+}
+
 func TestOpenCodeResumeSelectedAgentAndWorkspaceFallback(t *testing.T) {
 	f := newActionFixture(t, "opencode")
 	f.srv.Close()

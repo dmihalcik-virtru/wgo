@@ -513,18 +513,24 @@
   L.actionButtons = function (boot) {
     if (!boot || !boot.token || !boot.action_api) return [];
     var out = [{ kind: "terminal", label: "Open tab", title: "Open a terminal tab in this workspace" }];
-    if (boot.resume) out.push({ kind: "resume", label: "Resume " + boot.resume, title: "Open a terminal tab here and resume the last " + boot.resume + " session" });
+    if (boot.resume) {
+      var label = boot.resume === "codex" ? "Resume latest Codex session" : "Resume " + boot.resume;
+      out.push({ kind: "resume", label: label, title: "Open a terminal tab here and resume the last " + boot.resume + " session" });
+    }
     out.push({ kind: "editor", label: "Editor", title: "Open this workspace in your editor" });
     out.push({ kind: "plan", label: "Plan", title: "Open this bookmark's entry in ~/.wgo/plan.md" });
     out.push({ kind: "spec", label: "Spec", title: "Open spec/<ticket>.md for this bookmark's ticket" });
     return out;
   };
-  // A selected OpenCode agent can resume its own conversation. The server
+  // A selected Codex or OpenCode agent can resume its own conversation. The server
   // checks the current snapshot and validates the session ID again.
   L.agentResumeButton = function (boot, agent) {
-    if (!boot || !boot.token || !boot.action_api || boot.resume !== "opencode" || !agent ||
-        agent.tool !== "opencode" || !agent.workspace_id ||
-        typeof agent.session_id !== "string" || !/^ses_[A-Za-z0-9]+$/.test(agent.session_id)) return null;
+    if (!boot || !boot.token || !boot.action_api || !agent || agent.tool !== boot.resume ||
+        !agent.workspace_id || typeof agent.session_id !== "string") return null;
+    if (boot.resume === "codex" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(agent.session_id)) {
+      return { kind: "resume", label: "Resume this Codex session", title: "Open this Codex conversation in a terminal tab" };
+    }
+    if (boot.resume !== "opencode" || !/^ses_[A-Za-z0-9]+$/.test(agent.session_id)) return null;
     return { kind: "resume", label: "Resume this session", title: "Open this OpenCode conversation in a terminal tab" };
   };
   // actionResult turns an action response into what the page shows: ok is

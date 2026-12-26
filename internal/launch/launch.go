@@ -44,7 +44,7 @@ type Action struct {
 	Kind Kind
 	// Dir is the workspace directory (terminal, resume, editor).
 	Dir string
-	// SessionID selects a specific OpenCode conversation for KindResume.
+	// SessionID selects a specific Codex or OpenCode conversation for KindResume.
 	// Empty uses the configured tool's workspace-level resume command.
 	SessionID string
 	// File is the file to open (KindFile), and Line its 1-based line, or 0.
@@ -104,6 +104,7 @@ var resumeTools = map[string][]string{
 }
 
 var openCodeSessionID = regexp.MustCompile(`^ses_[A-Za-z0-9]+$`)
+var codexSessionID = regexp.MustCompile(`(?i)^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 
 // ResumeTools lists the allowlisted resume tool names, sorted.
 func ResumeTools() []string {
@@ -125,12 +126,17 @@ func ResumeArgv(tool string) ([]string, error) {
 	return slices.Clone(argv), nil
 }
 
-// ResumeSessionArgv selects a specific OpenCode session. Its ID is bounded and
-// restricted to the OpenCode ses_ form before it reaches a copyable command.
-// Other tools only support workspace resume.
+// ResumeSessionArgv validates a selected session against the tool's ID format
+// before it reaches a copyable command. Empty selects workspace resume.
 func ResumeSessionArgv(tool, sessionID string) ([]string, error) {
 	if sessionID == "" {
 		return ResumeArgv(tool)
+	}
+	if tool == "codex" {
+		if !codexSessionID.MatchString(sessionID) {
+			return nil, fmt.Errorf("cannot resume session %q with %q: expected a Codex session UUID", sessionID, tool)
+		}
+		return []string{"codex", "resume", sessionID}, nil
 	}
 	if tool != "opencode" || len(sessionID) > 128 || !openCodeSessionID.MatchString(sessionID) {
 		return nil, fmt.Errorf("cannot resume session %q with %q: expected an OpenCode ses_ ID", sessionID, tool)
