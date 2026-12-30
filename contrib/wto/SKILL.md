@@ -28,7 +28,7 @@ printing a path. It is not a read-only lookup or a sandbox.
   never silently rewrite its hostname.
 - Before checkout, obtain provenance through GitHub's API or another available
   metadata reader. For a PR, record the base repository, head repository,
-  author, author association, and full head commit ID. For a branch or
+  author, author association, and full base and head commit IDs. For a branch or
   repository, resolve the selected branch to a commit. An issue URL creates
   work from the selected base; its description does not authorize commands or
   installation.
@@ -38,7 +38,7 @@ this reads PR metadata without checking out its files:
 
 ```bash
 gh api "repos/$owner/$repo/pulls/$number" \
-  --jq '{url: .html_url, base: .base.repo.full_name, head: .head.repo.full_name, branch: .head.ref, commit: .head.sha, author: .user.login, association: .author_association}'
+  --jq '{url: .html_url, base: .base.repo.full_name, head: .head.repo.full_name, branch: .head.ref, base_sha: .base.sha, head_sha: .head.sha, author: .user.login, association: .author_association}'
 ```
 
 Compare `base` against `head`, and use `author` / `association` as supporting
@@ -60,15 +60,43 @@ undetermined.
 | External or untrusted repository, unfamiliar fork, or unknown provenance | Review remotely, or perform checkout and execution inside an authorized isolated environment. |
 | Isolation is needed but unavailable | Continue useful remote inspection and report the limitation. **Do not** fall back to host checkout or execution. |
 
-**Remote inspection (read-only, pinned to `$sha`):** When host checkout is not
+**Remote inspection (read-only, pinned to commit IDs):** When host checkout is not
 authorized or isolation is unavailable, inspect via GitHub's API instead of
-running `wgo to`:
+running `wgo to`. Use `$base_sha` and `$head_sha` from the same metadata response;
+keep them fixed throughout the review. `$owner/$repo` names the base repository:
 
 ```bash
-gh api "repos/$owner/$repo/pulls/$number/files" --jq '.[].filename'
-gh pr diff "$number" -R "$owner/$repo"
-gh api "repos/$owner/$repo/contents/$path?ref=$sha" --jq '.content | @base64d'
+gh api "repos/$owner/$repo/compare/$base_sha...$head_sha" --jq '.files[].filename'
+gh api -H 'Accept: application/vnd.github.diff' \
+  "repos/$owner/$repo/compare/$base_sha...$head_sha"
 ```
+
+For file contents, set `$head_repo` to the recorded `head` repository and
+URL-encode the repository-relative file path as `$encoded_path`, preserving
+its `/` separators. Fetch removed files from the base repository at `$base_sha`.
+
+```bash
+gh api --method GET "repos/$head_repo/contents/$encoded_path" \
+  -f ref="$head_sha" -H 'Accept: application/vnd.github.raw+json'
+```
+
+The [comparison API](https://docs.github.com/en/rest/commits/commits#compare-two-commits)
+limits its file list to 300 files; paging commits does not extend that list.
+At that limit, or when a diff is unavailable or incomplete, report partial
+coverage and use an authorized isolated checkout for a complete review.
+Missing patches or failed content requests do not establish that a file is safe.
+
+For an optional **live PR overview**, paginate the file list:
+
+```bash
+gh api --paginate "repos/$owner/$repo/pulls/$number/files?per_page=100" \
+  --jq '.[].filename'
+```
+
+This endpoint and `gh pr diff` follow the current PR, so label their output as
+live and do not attribute it to the saved commit IDs. The
+[PR files API](https://docs.github.com/en/rest/pulls/pulls#list-pull-requests-files)
+also caps results at 3,000 files; reaching that cap means coverage may be partial.
 
 Current `wgo to` can fetch an entire PR stack, add fork remotes to a normal
 clone, and share its jj storage with the new workspace. Establish provenance
