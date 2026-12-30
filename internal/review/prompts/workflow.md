@@ -133,7 +133,7 @@ wgo review slice <RUN> --focus "<term>, <synonym>, <TICKET-1>, <repo>"
 
 1. Run `evidence-auditor` (`wgo review prompt evidence-auditor --run <RUN>`) on `<RUN>/draft.md`.
 2. Apply every `cut` and `rewrite` from `<RUN>/lenses/audit.json` verbatim, and apply `understated` upgrades where evidence holds.
-3. Write the final report to `~/.wgo/reviews/<LABEL>.md`. Ask before writing anywhere else.
+3. Write the final report to the user's requested path, or `~/.wgo/reviews/<LABEL>.md` by default.
 4. Optionally generate the interactive HTML graph with `wgo review graph <LABEL> --format html` (writes `~/.wgo/reviews/<LABEL>.graph.html`).
 5. Reply to the user with:
    - report path (and graph path if generated)
@@ -144,8 +144,8 @@ wgo review slice <RUN> --focus "<term>, <synonym>, <TICKET-1>, <repo>"
 
 ## Guardrails
 
-- **Read-only everywhere** except `~/.wgo/cache/review` and `~/.wgo/reviews`. Never comment on, transition, push, or edit PRs or tickets.
-- **No claim without a URL from the ledger** (except Confluence pages from `lenses/gaps.json` under Data caveats). The auditor enforces this.
+- **Read-only everywhere** except `~/.wgo/cache/review`, `~/.wgo/reviews`, and user-requested output paths. Never comment on, transition, push, or edit PRs or tickets.
+- **Cite item-level claims** with ledger URLs (except Confluence pages from `lenses/gaps.json` under Data caveats). Verify aggregate claims against run data such as `stats.json`. The auditor checks both.
 - **Keep orchestrator context small.** Never read `ledger.jsonl` or whole slice files in full; use `jq` for targeted fields.
 - **Graceful degradation.** If Jira or Confluence is unavailable, continue with remaining sources and note it in Data caveats.
 - **People neutrality.** Focus on the reviewed developer's work; mention collaborators only where interactions appear in the data, and never rate other people.

@@ -4,7 +4,7 @@ Every review analysis stage scores against this rubric so slices analyzed at dif
 
 ## Evidence rules (apply to everything)
 
-1. Every claim cites at least one URL taken from the ledger, slice, card, or digest (a PR, ticket, review, or cross-reference).
+1. Item-level claims cite at least one URL taken from the ledger, slice, card, or digest (a PR, ticket, review, or cross-reference). Aggregate claims must be traceable to run data such as `stats.json`.
 2. Numbers are copied from the data, never estimated. If a number isn't in the data, leave it out.
 3. If there is no evidence either way, write **"no signal"**. Don't infer impact from size, title, or seniority.
 4. Separate *what happened* (merged, resolved, referenced) from *what it means* (enabled, unblocked). Meaning needs its own evidence: a downstream PR, a dependent ticket, or a reviewer's comment.
