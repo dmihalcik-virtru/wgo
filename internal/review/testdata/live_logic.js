@@ -286,6 +286,17 @@ test("action buttons need the page token; Resume only when configured", () => {
   assert.equal(L.actionButtons({ token: "t", action_api: "/a" })[0].label, "Open tab");
 });
 
+test("selected Codex agent offers a session resume action", () => {
+  const boot = { token: "t", action_api: "/api/action", resume: "codex" };
+  const agent = { tool: "codex", workspace_id: "ws-0123456789abcdef", session_id: "01932d84-3033-7448-8031-888888888888" };
+  assert.equal(L.agentResumeButton(boot, agent).label, "Resume this Codex session");
+  assert.equal(L.agentResumeButton({ ...boot, resume: "opencode" }, agent), null);
+  assert.equal(L.agentResumeButton(boot, { ...agent, tool: "claude" }), null);
+  for (const session_id of ["", "--last", "codex-123", "ses_abc", agent.session_id + " "]) {
+    assert.equal(L.agentResumeButton(boot, { ...agent, session_id }), null);
+  }
+});
+
 test("selected OpenCode agent offers a session resume action", () => {
   const boot = { token: "t", action_api: "/api/action", resume: "opencode" };
   const agent = { tool: "opencode", workspace_id: "ws-0123456789abcdef", session_id: "ses_abc123" };
@@ -374,7 +385,7 @@ test("every repo and sprint group in the analysis fixture has tracked PRs or tic
 
 test("Resume is labelled with the configured tool", () => {
   const r = L.actionButtons({ token: "t", action_api: "/api/action", resume: "codex" }).find((a) => a.kind === "resume");
-  assert.equal(r.label, "Resume codex");
+  assert.equal(r.label, "Resume latest Codex session");
   assert.match(r.title, /last codex session/);
 });
 

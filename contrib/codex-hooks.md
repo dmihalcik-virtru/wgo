@@ -78,6 +78,14 @@ Codex reads `AGENTS.md` for project instructions. This repository has one, and
 `wgo add`, `wgo join`, and `wgo rig` generate a shared `AGENTS.md` alongside
 `CLAUDE.md` for multi-repo workspaces and rigs.
 
+## Resume a conversation in `wgo dash`
+
+Set `resume = "codex"` under `[dash]` in `~/.wgo/config.toml`. Select an
+agent with a Codex session UUID and choose **Resume this Codex session** for
+`codex resume <session-id>`. On the workspace, **Resume latest Codex session** uses
+`codex resume --last` even when several conversations share the directory.
+Paste the command shown by the dashboard into the terminal.
+
 ## Optional task context
 
 Add this group to the `hooks.SessionStart` array in `hooks.json` and trust it

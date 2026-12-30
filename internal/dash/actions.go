@@ -264,13 +264,14 @@ func (s *server) planAction(ctx context.Context, req actionRequest) (launch.Acti
 
 // resumeSessionID resolves a selected agent node against the current
 // snapshot and the freshly resolved workspace. Workspace Resume has no
-// AgentID and uses the configured tool's --continue fallback.
+// AgentID and uses the configured tool's workspace fallback.
 func (s *server) resumeSessionID(req actionRequest, dir string) (string, *httpError) {
 	if req.AgentID == "" {
 		return "", nil
 	}
-	if s.opts.Actions.Resume != "opencode" {
-		return "", reject(http.StatusBadRequest, "selected-session Resume requires dash.resume = \"opencode\"")
+	tool := s.opts.Actions.Resume
+	if tool != "opencode" && tool != "codex" {
+		return "", reject(http.StatusBadRequest, "selected-session Resume requires dash.resume = \"opencode\" or \"codex\"")
 	}
 	if s.opts.Source == nil {
 		return "", reject(http.StatusNotFound, "the selected agent is not in the current dashboard snapshot; reload the page")
@@ -284,15 +285,15 @@ func (s *server) resumeSessionID(req actionRequest, dir string) (string, *httpEr
 			continue
 		}
 		a := n.Agent
-		if a.Tool != "opencode" || a.WorkspaceID != req.WorkspaceID || canonicalPath(a.Path) != dir || n.ID != agentNodeID(a.SessionID) {
+		if a.Tool != tool || a.WorkspaceID != req.WorkspaceID || canonicalPath(a.Path) != dir || n.ID != agentNodeID(a.SessionID) {
 			break
 		}
-		if _, err := launch.ResumeSessionArgv("opencode", a.SessionID); err != nil {
-			return "", reject(http.StatusBadRequest, "the selected OpenCode session has an invalid ID")
+		if _, err := launch.ResumeSessionArgv(tool, a.SessionID); a.SessionID == "" || err != nil {
+			return "", reject(http.StatusBadRequest, "the selected session has an invalid ID")
 		}
 		return a.SessionID, nil
 	}
-	return "", reject(http.StatusNotFound, "the selected OpenCode agent is no longer in this workspace; reload the page")
+	return "", reject(http.StatusNotFound, "the selected agent is no longer in this workspace; reload the page")
 }
 
 // planFile opens the plan at the workspace's Active Branches entry, or the
