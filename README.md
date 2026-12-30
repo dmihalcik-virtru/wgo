@@ -149,6 +149,8 @@ wgo setup opencode                # install the OpenCode plugin and slash comman
 ```
 
 Integration guides for hooks and skills live in `contrib/`:
+
+- [wto skill](contrib/wto/SKILL.md): prepare GitHub workspaces across projects, check provenance, and choose isolation for unfamiliar forks.
 - [Claude Code](contrib/claude-code-hooks.md)
 - [OpenCode](contrib/opencode/README.md)
 - [Codex](contrib/codex-hooks.md)
