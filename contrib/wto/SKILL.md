@@ -145,5 +145,7 @@ establish safety. Package installation, tests, and agent tools can execute code.
 Report the source URL, actual revision or mismatch, workspace location, and
 execution environment. Say whether checkout, inspection, or execution completed.
 Reuse the same source and environment checks for editor launches, agent resumes,
-and later visits. This skill guides agent behavior; enforceable protection must
-come from wgo's runtime checks and the execution environment.
+and later visits. When recommending a harness launch command or hardening
+config, consult `references/opencode.md` or `references/codex.md` as applicable.
+This skill guides agent behavior; enforceable protection must come from wgo's
+runtime checks and the execution environment.
